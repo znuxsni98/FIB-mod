@@ -209,7 +209,7 @@ public class NukeEntity extends Entity implements GeoEntity {
         Vec3 center = new Vec3(target.getX() + 0.5D,
                 target.getY() + 1.0D + this.blastHeight, target.getZ() + 0.5D);
         NukeExplosion.detonate(level, center, this.owner);
-        NukeExplosion.releaseForceLoad(level, target, this);
+        NukeExplosion.releaseForceLoad(level, target);
         this.discard();
     }
 
@@ -243,7 +243,7 @@ public class NukeEntity extends Entity implements GeoEntity {
     @Override
     public void remove(RemovalReason reason) {
         if (!this.level().isClientSide && this.level() instanceof ServerLevel level) {
-            NukeExplosion.releaseForceLoad(level, this.getTarget(), this);
+            NukeExplosion.releaseForceLoad(level, this.getTarget());
         }
         super.remove(reason);
     }

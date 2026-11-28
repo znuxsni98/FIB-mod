@@ -28,7 +28,6 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -695,7 +694,7 @@ public final class NukeExplosion {
     }
 
     /** 核弹爆炸或消失后释放强加载票据。 */
-    public static void releaseForceLoad(ServerLevel level, BlockPos center, Object holder) {
+    public static void releaseForceLoad(ServerLevel level, BlockPos center) {
         Set<Long> set = FORCED.get(level);
         if (set == null) {
             return;

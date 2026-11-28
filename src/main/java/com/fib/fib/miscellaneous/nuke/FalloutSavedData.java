@@ -7,7 +7,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 
@@ -62,8 +61,10 @@ public class FalloutSavedData extends SavedData {
 
         /** 该区块的中心点（XZ 中心，Y 取爆心高度）。 */
         public Vec3 center() {
-            return new Vec3(ChunkPos.getX(chunkX) == 0 ? chunkX * 16 + 8 : chunkX * 16 + 8,
-                    y, chunkZ * 16 + 8);
+            // chunkX/chunkZ 是区块坐标，转方块坐标要 *16 再取区块内中心 +8。
+            // 原写法 `ChunkPos.getX(chunkX) == 0 ? ... : ...` 两支相同，条件形同虚设；
+            // 且把区块坐标误当成区块内坐标传给了 ChunkPos.getX。
+            return new Vec3(chunkX * 16 + 8, y, chunkZ * 16 + 8);
         }
 
         public boolean matches(int otherChunkX, int otherChunkZ) {

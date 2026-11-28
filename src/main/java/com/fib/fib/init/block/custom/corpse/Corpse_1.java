@@ -1,7 +1,6 @@
 package com.fib.fib.init.block.custom.corpse;
 
 
-import com.fib.fib.blockentity.CrateBlockEntity;
 import com.fib.fib.blockentity.corpse.Corpse1BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

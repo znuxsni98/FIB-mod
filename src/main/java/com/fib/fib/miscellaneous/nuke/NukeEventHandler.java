@@ -25,7 +25,7 @@ import net.minecraftforge.event.TickEvent;
  * <p>职责：</p>
  * <ol>
  *   <li>辐射效果到期时「降一级」而不是直接消失（{@link #onEffectExpired}）</li>
- *   <li>辐射 3 级以上时削弱自然回血（{@link #onLivingHurt} 兜底、{@link #onHeal} 见 mixin）</li>
+ *   <li>辐射 3 级以上时削弱自然回血（{@link #onHeal}；减伤兜底见 Mixin）</li>
  *   <li>火球内被气化生物的死亡提示（{@link #onLivingDeath}）</li>
  *   <li>辐射尘区域内：繁殖更容易失败、骨粉失效、树苗无法生长</li>
  *   <li>服务端 tick：驱动核爆队列</li>

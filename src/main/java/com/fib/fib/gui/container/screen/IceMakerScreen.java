@@ -56,7 +56,6 @@ public class IceMakerScreen extends AbstractContainerScreen<IceMakerMenu> {
     private static final int ARROW_SRC_X = 177;
     private static final int ARROW_SRC_Y = 0;
 
-    private static final int LABEL_COLOR = 0xFF404040;
     private static final int VALUE_COLOR = 0xFF1A5FB4;
 
 

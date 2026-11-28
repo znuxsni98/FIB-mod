@@ -39,13 +39,10 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class NukeCallerClientHandler {
 
-    /** 相机最低高度（相对玩家）。 */
-    public static final double MIN_HEIGHT = 4.0D;
     /** 相机最高高度。 */
     public static final double MAX_HEIGHT = 200.0D;
     /** 默认高度。 */
     public static final double DEFAULT_HEIGHT = 48.0D;
-    /** WASD 平移速度（格/tick）。 */
     /** 基础平移速度（格/tick）。 */
     private static final double PAN_SPEED = 0.35D;
     /** 按住冲刺键时的倍率（旁观模式手感）。 */
@@ -302,7 +299,7 @@ public class NukeCallerClientHandler {
     /**
      * WASD 平移相机（玩家原地不动），空格 / Shift 升降。
      *
-     * <p>只改相机自己的 {@link #offsetX}/{@link #offsetZ}，
+     * <p>只改相机自己的 {@code offsetX}/{@code offsetZ}（局部变量），
      * 不碰玩家实体的坐标，所以不会出现「移动的还是玩家」。</p>
      */
     private static void updateCameraMovement(Minecraft mc) {

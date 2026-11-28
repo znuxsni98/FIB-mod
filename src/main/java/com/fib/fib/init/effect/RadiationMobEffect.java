@@ -23,8 +23,9 @@ import org.jetbrains.annotations.NotNull;
  *   <li>5 级：4 级全部 + 更快的扣血 + 反胃（等级最高、时长最短）</li>
  * </ul>
  *
- * <p>「等级高的持续短，时间结束后降一级」的逻辑由 {@link #curativeItemStack()} /
- * {@link RadiationDecayHandler} 统一处理：效果自然到期时不会直接消失，而是换成低一级的新效果实例。</p>
+ * <p>「等级高的持续短」由 {@code RadiationHelper.durationForLevel()} 决定；
+ * 「时间结束后降一级」由 {@code NukeEventHandler#onEffectExpired} 处理：
+ * 效果自然到期时不会直接消失，而是换成低一级的新效果实例。</p>
  */
 public class RadiationMobEffect extends MobEffect {
 

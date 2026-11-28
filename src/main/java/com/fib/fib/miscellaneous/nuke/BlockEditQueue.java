@@ -3,10 +3,8 @@ package com.fib.fib.miscellaneous.nuke;
 import com.fib.fib.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -197,35 +195,6 @@ public final class BlockEditQueue {
                 }
             }
         }
-    }
-
-    /**
-     * 用 heightmap 得到的地表高度做少量校正。
-     *
-     * <p>{@code MOTION_BLOCKING_NO_LEAVES} 会跳过草、花、雪层这类无碰撞方块，
-     * 而热辐射恰恰要处理它们。所以从 heightmap 结果往上探几格，找到真正的最顶方块。</p>
-     */
-    private static int correctSkyline(ServerLevel level, BlockPos.MutableBlockPos cursor,
-                                      int x, int z, int guess, int maxY) {
-        // 先往下探：heightmap 可能以为某格有方块但实际已被破坏
-        int y = Math.min(guess, maxY);
-        for (int i = 0; i < 4 && y > level.getMinBuildHeight(); i++) {
-            cursor.set(x, y, z);
-            if (!level.getBlockState(cursor).isAir()) {
-                return y;
-            }
-            y--;
-        }
-        // 再往上探：补上被 heightmap 忽略的无碰撞方块
-        y = Math.min(guess + 1, maxY);
-        for (int i = 0; i < 4 && y <= maxY; i++) {
-            cursor.set(x, y, z);
-            if (!level.getBlockState(cursor).isAir()) {
-                return y;
-            }
-            y++;
-        }
-        return guess;
     }
 
     /**

@@ -14,7 +14,7 @@ import net.minecraftforge.registries.RegistryObject;
  * <p>原版粒子（{@code LARGE_SMOKE} 等）寿命只有 1~2 秒、尺寸固定，
  * 做不出参考视频里那种能撑几十秒、翻滚膨胀的蘑菇云。
  * 这里注册几个自定义粒子，由 {@code NukeSmokeParticle} 统一驱动，
- * 通过 {@link #SMOKE} 的 lifetime/scale 参数区分用途。</p>
+ * 通过 {@link #NUKE_SMOKE} 的 lifetime/scale 参数区分用途。</p>
  */
 public class ModParticles {
 

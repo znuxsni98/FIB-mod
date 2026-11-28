@@ -425,7 +425,6 @@ public class GrapplingHookGunItem extends Item {
     }
     private static ItemStack insertPrioritized(ItemStackHandler handler, ItemStack stack) {
         ItemStack remaining = stack.copy();
-        int limit = Math.min(remaining.getMaxStackSize(), handler.getSlotLimit(0));
 
         // 第一遍：合并到同类未满槽
         for (int i = 0; i < handler.getSlots() && !remaining.isEmpty(); i++) {
@@ -1492,7 +1491,6 @@ public class GrapplingHookGunItem extends Item {
 
         ItemStackHandler upgrades = getUpgradesHandler(stack);
         tooltip.add(Component.translatable("fib_mod.hook.upgrades_header").withStyle(ChatFormatting.GRAY));
-        String[] slotNames = {"hook", "module_1", "module_2", "function", "improvement", "hook_module"};
         for (int i = 0; i < 6; i++) {
             ItemStack up = upgrades.getStackInSlot(i);
             if (!up.isEmpty()) {

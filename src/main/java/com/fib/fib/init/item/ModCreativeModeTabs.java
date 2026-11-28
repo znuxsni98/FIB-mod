@@ -46,16 +46,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.ITEM_PROTECTION_MODULE.get());
                         pOutput.accept(ModItems.MINING_MODULE.get());
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
-
-                        // ---------- 核武相关 ----------
                         pOutput.accept(ModItems.NUKE_CALLER.get());
-
-                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));
-                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.LONG_FREEZING.get()));
-                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), ModPotions.FREEZING.get()));
-                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.LINGERING_POTION), ModPotions.FREEZING.get()));
-
-
                         pOutput.accept(ModBlocks.ICE_MAKER.get());
                         pOutput.accept(ModBlocks.RADIO_STATION.get());
                         pOutput.accept(ModBlocks.BOWL_BLOCK.get());
@@ -73,6 +64,13 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.ROTATING_WARNING_LIGHT.get());
                         pOutput.accept(ModBlocks.SOLAR_PANEL.get());
                         pOutput.accept(ModBlocks.RTG.get());
+
+
+                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));
+                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.LONG_FREEZING.get()));
+                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), ModPotions.FREEZING.get()));
+                        pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.LINGERING_POTION), ModPotions.FREEZING.get()));
+
 
                         // 核爆产物方块
                         pOutput.accept(ModBlocks.CARBONIZED_LOG.get());

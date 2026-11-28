@@ -240,8 +240,6 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
     @Nullable
     private UUID pendingTargetUuid = null;
     
-    /** 目标查找宽限期（tick）：刚加载时实体可能还没进入 level，等 100 tick 没找到才判定丢失。 */
-    private int targetLookupGraceTicks = 0;
     /**
      * 收回目标 UUID：默认 null 表示飞向发射者。
      * 跨玩家回收时设为回收者 UUID —— 钩爪视觉上飞向回收者，而非原发射者。
@@ -859,12 +857,17 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                     }
                     return;
                 }
-                // 未配对/孤钩：原返还 + discard 逻辑
-                if (everPaired) {
+                // 未配对/孤钩：原返还 + discard 逻辑。
+                // 注意：走到这里时 everPaired 必为 false（true 的情况已被上面的
+                // B1 分支 return 掉），所以不能再拿 everPaired 当条件，否则整块是死代码。
+                // 这里真正的条件是「有配对伙伴 UUID，且本钩是替对方负责返还的那一枚」。
+                {
                     UUID other = getPairPartnerUuid();
                     if (other != null && getUUID().compareTo(other) < 0
                             && level() instanceof ServerLevel sl) {
-                        // 玩家已死亡/离线，无枪可走存储仓：直接掉单钩材质                         Block.popResource(sl, BlockPos.containing(position()),                                 GrapplingHookGunItem.singleHookForDual(getDualHookStack()));
+                        // 玩家已死亡/离线，无枪可走存储仓：直接掉单钩材质
+                        Block.popResource(sl, BlockPos.containing(position()),
+                                GrapplingHookGunItem.singleHookForDual(getDualHookStack()));
                     }
                     markPairRefunded();
                 }
@@ -937,7 +940,15 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                 if (orphanState != State.RETRACTING && orphanState != State.DROPPING
                         && everPaired && getPartnerHook() == null && pendingPartnerUuid == null) {
                     orphanTicks++;
-                    if (orphanTicks > ORPHAN_TIMEOUT_TICKS) {                         ItemStack held = getHeldGun(shooter);                         GrapplingHookGunItem.refundOrphanAsSingleHook(                                 level(), shooter, held != null ? held : ItemStack.EMPTY, getDualHookStack());                         markPairRefunded();                         clearPartnerHook();                         setRetracting();                         return;                     }
+                    if (orphanTicks > ORPHAN_TIMEOUT_TICKS) {
+                        ItemStack held = getHeldGun(shooter);
+                        GrapplingHookGunItem.refundOrphanAsSingleHook(
+                                level(), shooter, held != null ? held : ItemStack.EMPTY, getDualHookStack());
+                        markPairRefunded();
+                        clearPartnerHook();
+                        setRetracting();
+                        return;
+                    }
                 } else {
                     orphanTicks = 0;
                 }

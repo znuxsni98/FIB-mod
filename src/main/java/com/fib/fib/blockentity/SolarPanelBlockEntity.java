@@ -40,7 +40,6 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
     // 时间节点 (Minecraft dayTime % 24000)
     private static final long DAWN_START = 600L;        // 发电开始
     private static final long DAY_END = 12000L;         // 发电结束
-    private static final long NIGHT_START = 18000L;     // 深夜安全阈值（18000~24000 视为夜间）
 
     // ==================== 能量存储 ====================
     private final CustomEnergyStorage energyStorage = new CustomEnergyStorage(MAX_ENERGY);
