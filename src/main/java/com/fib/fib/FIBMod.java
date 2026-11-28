@@ -39,8 +39,8 @@ public class FIBMod {
     /** 全局统一日志输出工具，方便在后台排查 Bug */
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 调试模式开关 */
-    public static final boolean DEBUG = true;
+    /** 调试模式开关（可由 /fibnuke debug 运行时切换）。 */
+    public static boolean DEBUG = true;
 
     /**
      * 模组主构造函数。
@@ -62,6 +62,7 @@ public class FIBMod {
         ModVillager.register(modEventBus);           // 村民职业与工作站
         ModMenuTypes.register(modEventBus);          // 容器菜单网络同步
         ModEntities.register(modEventBus);           // 生物与投射物实体
+        com.fib.fib.init.ModParticles.register(modEventBus);  // 核爆粒子
         ModEffects.register(modEventBus);            // 状态药水效果
         ModPotions.register(modEventBus);            // 药水
         ModRecipes.register(modEventBus);            // 自定义合成与配方类型
@@ -75,7 +76,7 @@ public class FIBMod {
 
     /**
      * 通用初始化阶段 (FMLCommonSetupEvent)。
-     * 在物品和方块都注册完毕后触发，客户端与服务端都会执行。适合做跨模组通用网络包、数据准备等。
+     * 在物品和方块都注册完毕后触发，客户端与服务端都会执行。
      */
     private void commonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(com.fib.fib.network.ModMessages::register);

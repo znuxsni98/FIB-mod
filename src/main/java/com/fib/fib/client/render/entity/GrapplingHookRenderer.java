@@ -1,5 +1,6 @@
 package com.fib.fib.client.render.entity;
 
+import net.minecraft.world.phys.AABB;
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.entity.custom.GrapplingHookEntity;
 import com.fib.fib.init.item.custom.GrapplingHookGunItem;
@@ -57,7 +58,39 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
 
     @Override
     public boolean shouldRender(GrapplingHookEntity entity, Frustum frustum, double camX, double camY, double camZ) {
-        return true;
+        if (!entity.shouldRenderAtSqrDistance(entity.distanceToSqr(camX, camY, camZ))) {
+            return false;
+        }
+        // 1. 钩爪本体在视锥内：正常渲染
+        if (frustum.isVisible(entity.getBoundingBoxForCulling())) {
+            return true;
+        }
+        // 2. 第一人称下玩家看不到自己的手绳起点，直接不渲染
+        if (Minecraft.getInstance().options.getCameraType().isFirstPerson()
+                && entity.getShooter() == Minecraft.getInstance().player) {
+            return false;
+        }
+        // 3. 第三人称：本体不可见但绳索可能跨视锥，检查绳段包围盒
+        GrapplingHookEntity partner = entity.getPartnerHook();
+        if (partner != null && !partner.isRemoved()
+                && frustum.isVisible(aabbBetween(entity.position(), partner.position()))) {
+            return true;
+        }
+        if (entity.getPartnerHook() == null && !entity.isEverPaired()) {
+            Player shooter = entity.getShooter();
+            if (shooter != null
+                    && frustum.isVisible(aabbBetween(entity.position(), shooter.position()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static AABB aabbBetween(Vec3 a, Vec3 b) {
+        return new AABB(
+                Math.min(a.x, b.x) - 0.25, Math.min(a.y, b.y) - 0.25, Math.min(a.z, b.z) - 0.25,
+                Math.max(a.x, b.x) + 0.25, Math.max(a.y, b.y) + 0.25, Math.max(a.z, b.z) + 0.25
+        );
     }
 
     @Override
@@ -230,7 +263,11 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
         // 绳只连两钩之间，绝不能退回到"玩家手 → 钩爪"，否则会画出假连接。
         // 注意：双钩模块发射的第 1 枚在配对前 partner id 仍为 -1，
         // 此时它本质是"手上枪发出的单钩"，必须画玩家手绳；配对后才改画两钩间的绳。
-        if (entity.getPartnerHookId() != -1) {
+
+        // 已配对或曾配对的双钩，即使 partner 暂时未加载、
+        // 或 getPartnerHook() 把 partnerHookId 清成 -1，
+        // 也绝不能回退到「玩家手 → 钩爪」的渲染。
+        if (entity.getPartnerHookId() != -1 || entity.isEverPaired()) {
             return;
         }
 

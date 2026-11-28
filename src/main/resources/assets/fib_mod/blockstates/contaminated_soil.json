@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "fib_mod:block/contaminated_soil" }
+  }
+}

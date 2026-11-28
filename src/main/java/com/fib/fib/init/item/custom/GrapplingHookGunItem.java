@@ -1,5 +1,7 @@
 package com.fib.fib.init.item.custom;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import com.fib.fib.gui.container.menu.GrapplingHookMenu;
 import com.fib.fib.init.block.ModBlocks;
 import com.fib.fib.init.entity.custom.GrapplingHookEntity;
@@ -174,6 +176,25 @@ public class GrapplingHookGunItem extends Item {
         return consumeEnergy(stack, remaining);
     }
 
+    /**
+     * 为钩爪实体生成精简的枪快照：
+     * 保留升级槽 + 模式标记（钩爪运行时需要），
+     * 清除能量 / 存储仓 / 双钩装填 / 装双钩前模式 / 耐久（钩爪不消费，纯存档垃圾）。
+     *
+     * 单钩与配对双钩都走此方法；配对双钩在 setPartnerHook 时会进一步置空 gunStack。
+     */
+    public static ItemStack stripForHookSnapshot(ItemStack gun) {
+        ItemStack copy = gun.copy();
+        CompoundTag tag = copy.getTag();
+        if (tag != null) {
+            tag.remove("fib_energy");
+            tag.remove("fib_storage");
+            tag.remove("fib_loaded_hooks");
+            tag.remove("fib_pre_dual_mode");
+        }
+        copy.setDamageValue(0);
+        return copy;
+    }
     public static Mode getMode(ItemStack stack) {
         CompoundTag tag = stack.getTag();
         int idx = (tag != null && tag.contains(TAG_MODE)) ? tag.getInt(TAG_MODE) : -1;
@@ -366,6 +387,42 @@ public class GrapplingHookGunItem extends Item {
      * 向 ItemStackHandler 插入物品，严格按「先合并同类未满槽 -> 再放入空槽」的顺序。
      * 与 ItemHandlerHelper.insertItem 不同：后者按槽位顺序，空槽可能排在同类槽之前。
      */
+    /**
+     * 双钩物品 -> 对应的单钩材质（孤钩返还用）。
+     * 孤钩 = 一对双钩丢失半对，按「1 个双钩 = 2 个单钩」守恒返还 1 个单钩材质。
+     * 未知变体回落基础单钩。
+     */
+    public static ItemStack singleHookForDual(ItemStack dualHookItem) {
+        if (dualHookItem.getItem() == com.fib.fib.init.item.ModItems.WOOL_DUAL_HOOK.get()) {
+            return new ItemStack(com.fib.fib.init.item.ModItems.WOOL_HOOK.get());
+        }
+        return new ItemStack(com.fib.fib.init.item.ModItems.BASIC_HOOK.get());
+    }
+
+    /**
+     * 孤钩返还：返还 1 个对应单钩材质（而非 1 个 DualHookItem）。
+     * 优先级与 refundDualHookRaw 一致：枪存储仓 -> 背包 -> 掉落。
+     * 无枪（gun 为空）时直接掉落到世界。
+     */
+    public static void refundOrphanAsSingleHook(Level level, Player player,
+                                                ItemStack gun, ItemStack dualHookItem) {
+        if (level.isClientSide) return;
+        ItemStack refund = singleHookForDual(dualHookItem);
+        if (player == null || gun.isEmpty()) {
+            Vec3 pos = player != null ? player.position() : Vec3.ZERO;
+            Block.popResource((ServerLevel) level, BlockPos.containing(pos), refund);
+            return;
+        }
+        ItemStackHandler storage = getStorageHandler(gun);
+        refund = insertPrioritized(storage, refund);
+        if (!refund.isEmpty() && player.getInventory().add(refund)) {
+            refund = ItemStack.EMPTY;
+        }
+        if (!refund.isEmpty()) {
+            player.drop(refund, false);
+        }
+        saveStorageHandler(gun, storage);
+    }
     private static ItemStack insertPrioritized(ItemStackHandler handler, ItemStack stack) {
         ItemStack remaining = stack.copy();
         int limit = Math.min(remaining.getMaxStackSize(), handler.getSlotLimit(0));
@@ -678,8 +735,8 @@ public class GrapplingHookGunItem extends Item {
      *  - 多枚钩爪时，准星对准哪一枚就只回收哪一枚。
      */
     private InteractionResultHolder<ItemStack> handleSneakRightClick(Level level, Player player,
-                                                                     ItemStack stack,
-                                                                     List<GrapplingHookEntity> activeHooks) {
+                                                          ItemStack stack,
+                                                          List<GrapplingHookEntity> activeHooks) {
         // 1. 快速模式：回收全部快速钩爪 + 清理已落地的钩爪
         if (getMode(stack) == Mode.QUICK) {
             if (!level.isClientSide) {
@@ -688,8 +745,6 @@ public class GrapplingHookGunItem extends Item {
                         h.setRetracting();
                     }
                 }
-                // 已落地（DROPPING）的钩爪不会出现在 activeHooks 中，需单独清理，
-                // 否则快速模式下的落地钩爪永远无法清除。
                 for (GrapplingHookEntity d : level.getEntitiesOfClass(
                         GrapplingHookEntity.class,
                         player.getBoundingBox().inflate(16.0),
@@ -718,16 +773,10 @@ public class GrapplingHookGunItem extends Item {
         if (!hasDualHookModule(stack)) {
             activeHooks.removeIf(h -> h.isPaired() || h.isEverPaired());
         } else {
-            // 双钩模块：孤钩不参与成对回收（无 partner 可回收），留给孤钩检测返还
             activeHooks.removeIf(h -> h.isEverPaired() && !h.isPaired());
         }
 
         // 4. 双钩模块：需靠近 + 对准（本人钩爪）
-        //
-        // 逻辑顺序（避免抢占）：
-        //   - 本人有可回收的钩爪且对准 -> 优先回收本人的
-        //   - 本人没有可回收的钩爪 / 本人钩爪没对准 -> 检查跨玩家（回收他人的）
-        //   - 都没有 -> pass
         boolean ownHookReady = !activeHooks.isEmpty();
         if (ownHookReady && hasDualHookModule(stack)) {
             boolean nearAny = false;
@@ -743,7 +792,6 @@ public class GrapplingHookGunItem extends Item {
         }
 
         // 5. 跨玩家回收：本人没有可回收的钩爪时，尝试回收附近其它玩家的已配对双钩。
-        //    不限双钩模块：任何潜行右键都能尝试（没模块的枪回收 → 物品按"先背包后掉落"处理）。
         if (!ownHookReady && !level.isClientSide) {
             List<GrapplingHookEntity> othersPaired = level.getEntitiesOfClass(
                     GrapplingHookEntity.class,
@@ -771,26 +819,31 @@ public class GrapplingHookGunItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
 
-        // 5. 多枚钩爪时，准星对准的那一枚优先
+        // 6. 多枚钩爪时，准星对准的那一枚优先
         GrapplingHookEntity targetedHook = findAimedHook(player, activeHooks);
         if (targetedHook != null) {
+            if (targetedHook.isDualMode() && !targetedHook.isPaired() && !targetedHook.isEverPaired()) {
+                player.displayClientMessage(
+                        Component.translatable("fib_mod.hook.single_hook_cannot_retract")
+                                .withStyle(ChatFormatting.YELLOW), true);
+                return InteractionResultHolder.pass(stack);
+            }
             if (!level.isClientSide) {
-                // 双钩成对回收：连同 partner 一起回收，只回收一对
                 GrapplingHookEntity partner = targetedHook.getPartnerHook();
-                targetedHook.setRetracting();
                 boolean wasPair = partner != null && !partner.isRemoved();
+                targetedHook.setRetracting();
                 if (wasPair) {
                     partner.setRetracting();
                 }
                 targetedHook.clearPartnerHook();
-                // 只有成对回收才返还；单枚未配对的钩爪不返还
                 if (wasPair) {
                     refundDualHook(level, player, stack, 1, targetedHook.getDualHookStack());
-                    // 标记已返还，避免回收途中玩家死亡/重载时再返还一次
                     targetedHook.markPairRefunded();
                     partner.markPairRefunded();
+                } else if (targetedHook.isEverPaired()) {
+                    refundOrphanAsSingleHook(level, player, stack, targetedHook.getDualHookStack());
+                    targetedHook.markPairRefunded();
                 }
-                // 回收后立即尝试补充，避免槽位空置
                 tryAutoRefillDualHook(stack);
             }
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -801,32 +854,36 @@ public class GrapplingHookGunItem extends Item {
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
 
-        // 6. 全部回收
+        // 7. 全部回收
         if (!level.isClientSide) {
-            // 逐对回收并返还：每对按「实际消耗的那一对」变体返还 1 个物品
             int pairCount = 0;
+            int orphanCount = 0;
             java.util.Set<GrapplingHookEntity> visited = new java.util.HashSet<>();
             for (GrapplingHookEntity hook : activeHooks) {
                 if (visited.contains(hook)) continue;
+                if (hook.isDualMode() && !hook.isPaired() && !hook.isEverPaired()) continue;
                 GrapplingHookEntity partner = hook.getPartnerHook();
                 visited.add(hook);
                 if (partner != null && !partner.isRemoved() && activeHooks.contains(partner)) {
                     visited.add(partner);
                     pairCount++;
                     refundDualHook(level, player, stack, 1, hook.getDualHookStack());
+                } else if (hook.isEverPaired()) {
+                    orphanCount++;
+                    refundOrphanAsSingleHook(level, player, stack, hook.getDualHookStack());
                 }
             }
             for (GrapplingHookEntity hook : activeHooks) {
+                if (hook.isDualMode() && !hook.isPaired() && !hook.isEverPaired()) continue;
                 hook.setRetracting();
                 hook.clearPartnerHook();
             }
-            // 标记所有钩爪的配对已处理，避免回收途中玩家死亡/重载时再返还一次
-            if (pairCount > 0) {
+            if (pairCount > 0 || orphanCount > 0) {
                 for (GrapplingHookEntity hook : activeHooks) {
+                    if (hook.isDualMode() && !hook.isPaired() && !hook.isEverPaired()) continue;
                     hook.markPairRefunded();
                 }
             }
-            // 回收后立即尝试补充，避免槽位空置
             tryAutoRefillDualHook(stack);
         }
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -964,7 +1021,6 @@ public class GrapplingHookGunItem extends Item {
             GrapplingHookEntity anchorHook = null;
             for (GrapplingHookEntity h : activeHooks) {
                 if (h.getPartnerHook() != null) continue;
-                if (h.tickCount > PAIR_ANCHOR_MAX_AGE_TICKS) continue;
                 if (anchorHook == null || h.getId() > anchorHook.getId()) {
                     anchorHook = h;
                 }
@@ -1000,7 +1056,6 @@ public class GrapplingHookGunItem extends Item {
             GrapplingHookEntity anchorHook = null;
             for (GrapplingHookEntity h : activeHooks) {
                 if (h.getPartnerHook() != null) continue;
-                if (h.tickCount > PAIR_ANCHOR_MAX_AGE_TICKS) continue;   // 跳过孤儿
                 if (anchorHook == null || h.getId() > anchorHook.getId()) {
                     anchorHook = h;
                 }
@@ -1025,12 +1080,6 @@ public class GrapplingHookGunItem extends Item {
     /** 回收钩爪所需的最近距离（格）。 */
     private static final double RETRACT_RANGE = 1.5;
 
-    /**
-     * 配对锚点最大存活时长（tick）：10 秒。
-     * 超过这个时间的未配对钩爪视为"上一对的残留"，不再作为新对第 2 枚的配对目标，
-     * 避免跨对串线。玩家发第 1 枚后 10 秒内未发第 2 枚，会被视为重新开始一对。
-     */
-    private static final int PAIR_ANCHOR_MAX_AGE_TICKS = 200;
 
     /** 在多个钩爪中，找出准星最对准的那一枚（无命中返回 null）。 */
     @Nullable

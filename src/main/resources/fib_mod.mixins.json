@@ -9,6 +9,8 @@
     "EntityMixin"
   ],
   "client": [
+    "CameraMixin",
+    "InputMixin"
   ],
   "injectors": {
     "defaultRequire": 1

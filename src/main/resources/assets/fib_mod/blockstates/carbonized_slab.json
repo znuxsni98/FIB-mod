@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "type=bottom": { "model": "fib_mod:block/carbonized_slab" },
+    "type=top":    { "model": "fib_mod:block/carbonized_slab_top" },
+    "type=double": { "model": "fib_mod:block/carbonized_planks" }
+  }
+}

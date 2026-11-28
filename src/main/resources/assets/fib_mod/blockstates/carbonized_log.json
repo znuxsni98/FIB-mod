@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=y": { "model": "fib_mod:block/carbonized_log" },
+    "axis=z": { "model": "fib_mod:block/carbonized_log", "x": 90 },
+    "axis=x": { "model": "fib_mod:block/carbonized_log", "x": 90, "y": 90 }
+  }
+}

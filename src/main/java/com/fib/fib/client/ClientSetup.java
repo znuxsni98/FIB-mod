@@ -2,6 +2,7 @@ package com.fib.fib.client;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.client.render.block.RuMengDollBlockEntityRenderer;
+import com.fib.fib.client.render.custom.nuke.NukeCallerOverlay;
 import com.fib.fib.client.render.entity.DimensionalCrackRenderer;
 import com.fib.fib.client.render.entity.HajjiAuthorRenderer;
 import com.fib.fib.client.render.entity.IceBallRenderer;
@@ -57,6 +58,12 @@ public class ClientSetup {
                 RuMengDollBlockEntityRenderer::new
         );
 
+        // 碳化木堆：GeckoLib 3D 造型（小堆 2 根 / 大堆 3 根交叉木板）
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.CHARRED_WOOD_PILE_BE.get(),
+                ctx -> new com.fib.fib.client.render.block.CharredWoodPileRenderer()
+        );
+
 
         // 2. 注册普通实体渲染器
         // 冰球投射物（ThrownItemRenderer 自动渲染物品贴图）
@@ -83,6 +90,12 @@ public class ClientSetup {
                 ModEntities.GRAPPLING_HOOK.get(),
                 com.fib.fib.client.render.entity.GrapplingHookRenderer::new
         );
+
+        // 核弹实体渲染器
+        event.registerEntityRenderer(
+                ModEntities.NUKE.get(),
+                com.fib.fib.client.render.entity.NukeRenderer::new
+        );
     }
 
     /**
@@ -92,6 +105,9 @@ public class ClientSetup {
     public static void onRegisterOverlays(net.minecraftforge.client.event.RegisterGuiOverlaysEvent event) {
         event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
                 "grappling_hook_hud", GrapplingHookOverlay.HUD);
+        // 呼叫器锁定 HUD（圆圈进度条）
+        event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
+                "nuke_caller_hud", NukeCallerOverlay.HUD);
     }
 
     /**

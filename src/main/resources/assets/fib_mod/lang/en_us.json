@@ -142,7 +142,7 @@
   "fib_mod.hook_upgrade.netherite_hook.desc": "Forged from netherite; high damage, can hook obsidian and ancient debris.",
   "fib_mod.hook_upgrade.pressurized_module.desc": "+50% velocity, +8 range, but doubles energy consumption.",
   "fib_mod.hook_upgrade.smart_module.desc": "Unlocks [R] mode switching (Pull/Climb/Pickup) and grants +1 module slot.",
-  "fib_mod.hook_upgrade.dual_hook_module.desc": "Allows firing a 2nd hook to create a tether up to 20 blocks. Ignores item drops and disables mining.",
+  "fib_mod.hook_upgrade.dual_hook_module.desc": "Allows firing a 2nd hook to create a tether up to 30 blocks. Ignores item drops and disables mining.",
   "fib_mod.hook_upgrade.item_protection_module.desc": "Protects hooked items from fire, lava, cactus and void.",
   "fib_mod.hook_upgrade.mining_module.desc": "Unlocks [G] mining mode. Remotely drills blocks into 16-slot storage and damages living targets.",
   "fib_mod.hook_upgrade.grapple_module.desc": "Installed in Hook Module Slot. [G] toggles Stable Mode (player stays still, maximum pull on entities, immediately retracts on blocks) and Pull-to-Target Mode (pulls player to target unless tiny).",
@@ -197,5 +197,48 @@
   "sounds.fib_mod.hook_hit_entity": "Hook: Hit Entity",
   "sounds.fib_mod.hook_pull": "Hook: Pull",
   "sounds.fib_mod.hook_retract": "Hook: Retract",
-  "sounds.fib_mod.hook_drill": "Hook Drill: Drilling"
+  "sounds.fib_mod.hook_drill": "Hook Drill: Drilling",
+  "fib_mod.hook.single_hook_cannot_retract": "Single hook cannot be retracted",
+  "fib_mod.hook.single_hook_cannot_shear": "A single hook cannot be sheared. Fire the second hook to pair.",
+
+  "item.fib_mod.nuke_caller": "Strike Caller",
+    "item.fib_mod.nuke_caller.desc": "Hold right-click for 5s to lock a strike coordinate; press V for the free-camera aim view (rebindable).",
+  "item.fib_mod.nuke_caller.desc2": "3 minutes after locking, the warhead falls from 400 blocks above the target.",
+
+  "entity.fib_mod.nuke": "Warhead",
+
+  "effect.fib_mod.radiation": "Radiation",
+
+  "death.attack.nuke": "%1$s was vaporized",
+  "death.attack.nuke.player": "%1$s was vaporized",
+  "death.attack.nuke_fire": "%1$s was vaporized",
+  "death.attack.nuke_fire.player": "%1$s was vaporized",
+  "death.attack.radiation": "%1$s died of radiation sickness",
+  "death.attack.radiation.player": "%1$s died of radiation sickness",
+
+  "fib_mod.nuke.vaporized": "You were vaporized",
+  "fib_mod.fallout.no_growth": "Nothing grows in the fallout",
+
+  "fib_mod.caller.too_far": "Target out of range",
+  "fib_mod.caller.no_target": "No block under the pointer",
+  "fib_mod.caller.locked": "Coordinate locked: %s %s %s",
+  "fib_mod.caller.countdown": "Warhead arrival in %s s",
+  "fib_mod.caller.launched": "Warhead launched",
+    "fib_mod.caller.freecam_enter": "Free camera: WASD pan · %s up · %s down · scroll blast height · %s exit",
+  "fib_mod.caller.freecam_exit": "Free camera closed",
+    "fib_mod.caller.hint": "Hold %s to lock / %s free camera",
+    "fib_mod.caller.hint_freecam": "WASD pan / %s up %s down / scroll height / %s lock / %s exit",
+  "fib_mod.caller.countdown_hud": "Warhead arrival in %s",
+
+  "block.fib_mod.carbonized_log": "Carbonized Log",
+  "block.fib_mod.carbonized_planks": "Carbonized Planks",
+  "block.fib_mod.carbonized_stairs": "Carbonized Stairs",
+  "block.fib_mod.carbonized_slab": "Carbonized Slab",
+  "block.fib_mod.charred_wood_pile": "Charred Wood Pile",
+  "block.fib_mod.large_charred_wood_pile": "Large Charred Wood Pile",
+  "block.fib_mod.contaminated_soil": "Contaminated Soil",
+  "block.fib_mod.radioactive_dust": "Radioactive Dust",
+    "key.fib_mod.nuke_topdown": "Strike Caller: Free Camera",
+    "key.fib_mod.nuke_cam_down": "Strike Caller: Camera Down",
+    "key.fib_mod.nuke_cam_up": "Strike Caller: Camera Up"
 }

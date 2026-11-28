@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "fib_mod:block/carbonized_log_top",
+    "side": "fib_mod:block/carbonized_log"
+  }
+}

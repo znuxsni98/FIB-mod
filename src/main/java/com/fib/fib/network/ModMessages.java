@@ -87,6 +87,37 @@ public class ModMessages {
                 .encoder(com.fib.fib.network.packet.OffhandGunUsePacket::toBytes)
                 .consumerMainThread(com.fib.fib.network.packet.OffhandGunUsePacket::handle)
                 .add();
+
+        // ---------- 核爆相关 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.NukeFlashPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.NukeFlashPacket::new)
+                .encoder(com.fib.fib.network.packet.NukeFlashPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.NukeFlashPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.CallerLockSyncPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.CallerLockSyncPacket::new)
+                .encoder(com.fib.fib.network.packet.CallerLockSyncPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.CallerLockSyncPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.CallerInputPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.CallerInputPacket::new)
+                .encoder(com.fib.fib.network.packet.CallerInputPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.CallerInputPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.CallerTargetPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.CallerTargetPacket::new)
+                .encoder(com.fib.fib.network.packet.CallerTargetPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.CallerTargetPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.FalloutSyncPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.FalloutSyncPacket::new)
+                .encoder(com.fib.fib.network.packet.FalloutSyncPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.FalloutSyncPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

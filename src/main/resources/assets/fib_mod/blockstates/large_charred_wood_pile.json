@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,large=true": {
+      "model": "fib_mod:block/charred_wood_pile"
+    },
+    "facing=east,large=true": {
+      "model": "fib_mod:block/charred_wood_pile",
+      "y": 90
+    },
+    "facing=south,large=true": {
+      "model": "fib_mod:block/charred_wood_pile",
+      "y": 180
+    },
+    "facing=west,large=true": {
+      "model": "fib_mod:block/charred_wood_pile",
+      "y": 270
+    },
+    "facing=north,large=false": {
+      "model": "fib_mod:block/charred_wood_pile"
+    },
+    "facing=east,large=false": {
+      "model": "fib_mod:block/charred_wood_pile",
+      "y": 90
+    },
+    "facing=south,large=false": {
+      "model": "fib_mod:block/charred_wood_pile",
+      "y": 180
+    },
+    "facing=west,large=false": {
+      "model": "fib_mod:block/charred_wood_pile",
+      "y": 270
+    }
+  }
+}

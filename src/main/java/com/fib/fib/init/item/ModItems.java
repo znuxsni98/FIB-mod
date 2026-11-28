@@ -81,6 +81,11 @@ public class ModItems {
     public static final RegistryObject<Item> GRAPPLE_MODULE =
             ITEMS.register("grapple_module", () -> new com.fib.fib.init.item.custom.hook.GrappleModuleItem(new Item.Properties().stacksTo(1)));
 
+    /** 打击呼叫器：可重复使用、无耐久，按住右键 5 秒锁定核爆坐标。 */
+    public static final RegistryObject<Item> NUKE_CALLER =
+            ITEMS.register("nuke_caller", () -> new com.fib.fib.init.item.custom.NukeCallerItem(
+                    new Item.Properties().stacksTo(1)));
+
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
     }

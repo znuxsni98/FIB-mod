@@ -1,0 +1,117 @@
+{
+	"format_version": "1.21.110",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.large_pile_of_carbonized_wood",
+				"texture_width": 16,
+				"texture_height": 16,
+				"visible_bounds_width": 4,
+				"visible_bounds_height": 2.5,
+				"visible_bounds_offset": [0, 0.75, 0]
+			},
+			"bones": [
+				{
+					"name": "bb_main",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-3.87433, 2.65923, -1],
+							"size": [16, 4, 4],
+							"pivot": [4.12567, 4.65923, 1],
+							"rotation": [-50.38756, -64.48061, 54.60845],
+							"uv": {
+								"north": {"uv": [0, 1], "uv_size": [16, 4]},
+								"east": {"uv": [4, 9], "uv_size": [4, 4]},
+								"south": {"uv": [0, 5], "uv_size": [16, 4]},
+								"west": {"uv": [0, 9], "uv_size": [4, 4]},
+								"up": {"uv": [12, 16], "uv_size": [-4, -16], "uv_rotation": 90},
+								"down": {"uv": [16, 16], "uv_size": [-4, -16], "uv_rotation": 270}
+							}
+						},
+						{
+							"origin": [-1.40923, 0, -8.37433],
+							"size": [4, 4, 16],
+							"pivot": [0.59077, 2, -0.37433],
+							"rotation": [0, -45, 0],
+							"uv": {
+								"north": {"uv": [4, 1], "uv_size": [4, 4]},
+								"east": {"uv": [0, 5], "uv_size": [16, 4]},
+								"south": {"uv": [0, 1], "uv_size": [4, 4]},
+								"west": {"uv": [0, 9], "uv_size": [16, 4]},
+								"up": {"uv": [12, 16], "uv_size": [-4, -16]},
+								"down": {"uv": [16, 16], "uv_size": [-4, -16]}
+							}
+						},
+						{
+							"origin": [-11.12433, 2.65923, -2.25],
+							"size": [16, 4, 4],
+							"pivot": [-3.12433, 4.65923, -0.25],
+							"rotation": [24.47881, -48.23167, -32.60687],
+							"uv": {
+								"north": {"uv": [0, 1], "uv_size": [16, 4]},
+								"east": {"uv": [4, 9], "uv_size": [4, 4]},
+								"south": {"uv": [0, 5], "uv_size": [16, 4]},
+								"west": {"uv": [0, 9], "uv_size": [4, 4]},
+								"up": {"uv": [12, 16], "uv_size": [-4, -16], "uv_rotation": 90},
+								"down": {"uv": [16, 16], "uv_size": [-4, -16], "uv_rotation": 270}
+							}
+						}
+					]
+				}
+			],
+			"item_display_transforms": {
+				"thirdperson_righthand": {
+					"rotation": [0, 75, 0],
+					"translation": [0, 2.5, -0.25],
+					"scale": [0.3, 0.3, 0.3],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0]
+				},
+				"thirdperson_lefthand": {
+					"rotation": [0, 25, 0],
+					"translation": [0, 2.5, -0.25],
+					"scale": [0.3, 0.3, 0.3],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0]
+				},
+				"firstperson_righthand": {
+					"rotation": [0, 75, 0],
+					"translation": [0, 4, -0.25],
+					"scale": [0.6, 0.6, 0.6],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0]
+				},
+				"firstperson_lefthand": {
+					"rotation": [0, 25, 0],
+					"translation": [0, 4, -0.25],
+					"scale": [0.6, 0.6, 0.6],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0]
+				},
+				"ground": {
+					"rotation": [0, 0, 0],
+					"translation": [0, 4.25, 0],
+					"scale": [0.5, 0.5, 0.5],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0]
+				},
+				"gui": {
+					"rotation": [22.5, -20, 0],
+					"translation": [0, 1, 0],
+					"scale": [0.7, 0.7, 0.7],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0],
+					"fit_to_frame": false
+				},
+				"fixed": {
+					"rotation": [0, 0, 0],
+					"translation": [0, 3.25, 0],
+					"scale": [1, 1, 1],
+					"rotation_pivot": [0, 0, 0],
+					"scale_pivot": [0, 0, 0]
+				}
+			}
+		}
+	]
+}

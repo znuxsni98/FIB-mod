@@ -108,6 +108,21 @@ public class ModBlockEntities {
 //                    ).build(null)
 //            );
 
+    /** 碳化木堆：只为 GeckoLib 的 3D 渲染而存在。 */
+    public static final RegistryObject<BlockEntityType<CharredWoodPileBlockEntity>>
+            CHARRED_WOOD_PILE_BE =
+            BLOCK_ENTITIES.register("charred_wood_pile_be", () ->
+
+                    BlockEntityType.Builder.of(
+                            CharredWoodPileBlockEntity::new,
+                            // 两种注册项都必须登记：
+                            // 少了 LARGE_CHARRED_WOOD_PILE，放置大木堆时它就没有方块实体，
+                            // 表现为「大木堆完全不渲染」。
+                            ModBlocks.CHARRED_WOOD_PILE.get(),
+                            ModBlocks.LARGE_CHARRED_WOOD_PILE.get()
+                    ).build(null)
+            );
+
 
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);

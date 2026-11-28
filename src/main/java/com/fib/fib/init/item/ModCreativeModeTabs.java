@@ -47,6 +47,9 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.MINING_MODULE.get());
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
 
+                        // ---------- 核武相关 ----------
+                        pOutput.accept(ModItems.NUKE_CALLER.get());
+
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.LONG_FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), ModPotions.FREEZING.get()));
@@ -70,6 +73,16 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.ROTATING_WARNING_LIGHT.get());
                         pOutput.accept(ModBlocks.SOLAR_PANEL.get());
                         pOutput.accept(ModBlocks.RTG.get());
+
+                        // 核爆产物方块
+                        pOutput.accept(ModBlocks.CARBONIZED_LOG.get());
+                        pOutput.accept(ModBlocks.CARBONIZED_PLANKS.get());
+                        pOutput.accept(ModBlocks.CARBONIZED_STAIRS.get());
+                        pOutput.accept(ModBlocks.CARBONIZED_SLAB.get());
+                        pOutput.accept(ModBlocks.CHARRED_WOOD_PILE.get());
+                        pOutput.accept(ModBlocks.LARGE_CHARRED_WOOD_PILE.get());
+                        pOutput.accept(ModBlocks.CONTAMINATED_SOIL.get());
+                        pOutput.accept(ModBlocks.CONTAMINATED_SOIL.get());
                     }).build());
 
     public static void register(IEventBus eventBus) {

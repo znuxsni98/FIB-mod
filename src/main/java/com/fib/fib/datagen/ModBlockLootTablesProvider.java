@@ -31,6 +31,17 @@ public class ModBlockLootTablesProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.RU_MENG_DOLL.get());
         dropSelf(ModBlocks.ROTATING_WARNING_LIGHT.get());
         dropSelf(ModBlocks.RTG.get());
+
+        // 核爆产物方块（手写战利品表在 data/fib_mod/loot_tables/blocks 下已有同名文件，
+        // 这里仍然登记，保证 datagen 的 knownBlocks 校验不会报「缺表」）
+        dropSelf(ModBlocks.CARBONIZED_LOG.get());
+        dropSelf(ModBlocks.CARBONIZED_PLANKS.get());
+        dropSelf(ModBlocks.CONTAMINATED_SOIL.get());
+        dropSelf(ModBlocks.CONTAMINATED_SOIL.get());
+        dropSelf(ModBlocks.CARBONIZED_STAIRS.get());
+        dropSelf(ModBlocks.CARBONIZED_SLAB.get());
+        dropSelf(ModBlocks.CHARRED_WOOD_PILE.get());
+        dropSelf(ModBlocks.LARGE_CHARRED_WOOD_PILE.get());
     }
 
     @Override

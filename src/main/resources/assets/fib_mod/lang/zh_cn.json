@@ -141,7 +141,7 @@
   "fib_mod.hook_upgrade.netherite_hook.desc": "下界合金锻造，伤害大幅提升，可锚定黑曜石等极高硬度方块。",
   "fib_mod.hook_upgrade.pressurized_module.desc": "发射初速 +50%，射程 +8，但发射与牵引能量消耗翻倍。",
   "fib_mod.hook_upgrade.smart_module.desc": "解锁 [R] 键模式切换（普通 / 攀岩 / 拾取），并额外提供 1 个性能模块槽。",
-  "fib_mod.hook_upgrade.dual_hook_module.desc": "允许发射第 2 枚钩爪建立拴绳连接（最远 20 格）。激活期间无法钩掉落物，挖掘模块停用。",
+  "fib_mod.hook_upgrade.dual_hook_module.desc": "允许发射第 2 枚钩爪建立拴绳连接（最远 30 格）。激活期间无法钩掉落物，挖掘模块停用。",
   "fib_mod.hook_upgrade.item_protection_module.desc": "保护牵引中的掉落物免遭岩浆、火焰、仙人掌及虚空销毁。",
   "fib_mod.hook_upgrade.mining_module.desc": "解锁 [G] 键挖掘模式（三态切换）。远程破坏方块并将产物存入内置 16 格仓，对生物持续磨血。",
   "fib_mod.hook_upgrade.grapple_module.desc": "安装于钩爪模块槽，按 [G] 键切换稳固模式（自身固定不动并极大增强拉怪力，遇方块等不可拉取物立即收回）与拉向模式（除小碰撞箱生物外一律拉向目标）。",
@@ -196,5 +196,48 @@
   "sounds.fib_mod.hook_hit_entity": "钩爪：命中实体",
   "sounds.fib_mod.hook_pull": "钩爪：收卷牵引",
   "sounds.fib_mod.hook_retract": "钩爪：回收",
-  "sounds.fib_mod.hook_drill": "钩爪钻头：运转"
+  "sounds.fib_mod.hook_drill": "钩爪钻头：运转",
+  "fib_mod.hook.single_hook_cannot_retract": "单钩无法回收",
+  "fib_mod.hook.single_hook_cannot_shear": "单钩无法用剪刀回收，请发射第二枚完成配对",
+
+  "item.fib_mod.nuke_caller": "打击呼叫器",
+    "item.fib_mod.nuke_caller.desc": "长按右键 5 秒锁定核爆坐标；按 V 切到高空自由视角瞄准（按键可在控制里改）。",
+  "item.fib_mod.nuke_caller.desc2": "锁定后 3 分钟，核弹将从目标上方 400 格落下。",
+
+  "entity.fib_mod.nuke": "核武器",
+
+  "effect.fib_mod.radiation": "辐射",
+
+  "death.attack.nuke": "%1$s 被气化了",
+  "death.attack.nuke.player": "%1$s 被气化了",
+  "death.attack.nuke_fire": "%1$s 被气化了",
+  "death.attack.nuke_fire.player": "%1$s 被气化了",
+  "death.attack.radiation": "%1$s 死于辐射病",
+  "death.attack.radiation.player": "%1$s 死于辐射病",
+
+  "fib_mod.nuke.vaporized": "你被核爆气化了",
+  "fib_mod.fallout.no_growth": "辐射尘中植物无法生长",
+
+  "fib_mod.caller.too_far": "目标超出呼叫器射程",
+  "fib_mod.caller.no_target": "指针没有指向任何方块",
+  "fib_mod.caller.locked": "坐标已锁定：%s %s %s",
+  "fib_mod.caller.countdown": "核弹将在 %s 秒后抵达",
+  "fib_mod.caller.launched": "核弹已投放",
+    "fib_mod.caller.freecam_enter": "已进入自由视角：WASD 平移 · %s 上升 · %s 下降 · 滚轮调爆炸高度 · %s 退出",
+  "fib_mod.caller.freecam_exit": "已退出自由视角",
+    "fib_mod.caller.hint": "按住 %s 锁定 / %s 自由视角",
+    "fib_mod.caller.hint_freecam": "WASD 平移 / %s↑ %s↓ / 滚轮高度 / %s 锁定 / %s 退出",
+  "fib_mod.caller.countdown_hud": "核弹抵达倒计时 %s",
+
+  "block.fib_mod.carbonized_log": "碳化原木",
+  "block.fib_mod.carbonized_planks": "碳化木板",
+  "block.fib_mod.carbonized_stairs": "碳化楼梯",
+  "block.fib_mod.carbonized_slab": "碳化半砖",
+  "block.fib_mod.charred_wood_pile": "碳化木堆",
+  "block.fib_mod.large_charred_wood_pile": "大型碳化木堆",
+  "block.fib_mod.contaminated_soil": "污染土",
+  "block.fib_mod.radioactive_dust": "放射性尘埃",
+    "key.fib_mod.nuke_topdown": "打击呼叫器：自由视角开关",
+    "key.fib_mod.nuke_cam_down": "打击呼叫器：相机下降",
+    "key.fib_mod.nuke_cam_up": "打击呼叫器：相机上升"
 }

@@ -1,5 +1,7 @@
 package com.fib.fib.init.entity.custom;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.entity.ModEntities;
 import com.fib.fib.init.item.custom.GrapplingHookGunItem;
@@ -35,7 +37,6 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -55,6 +56,12 @@ import java.util.UUID;
  * 负责方块/生物碰撞检测、物理移动矢量同步及音效粒子表现。
  */
 public class GrapplingHookEntity extends Projectile implements IEntityAdditionalSpawnData {
+
+    /** 双钩最大绳长（两枚钩爪锚点之间的最大距离）。 */
+    public static final double MAX_LEASH_LENGTH = 22.0;
+
+    /** 连接长度（单向刚性：距离不得超过此值）。上限 {@link #MAX_LEASH_LENGTH}。 */
+    private double leashLength = MAX_LEASH_LENGTH;
 
     public enum State {
         FLYING,
@@ -89,7 +96,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_TARGET_ENTITY_ID =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> DATA_ROPE_LENGTH =
+    private static final EntityDataAccessor<Float>   DATA_ROPE_LENGTH =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> DATA_AUTO_ASCEND =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.BOOLEAN);
@@ -97,14 +104,16 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_HOOK_MATERIAL_ID =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> DATA_ANCHOR_X =
+    private static final EntityDataAccessor<Float>   DATA_ANCHOR_X =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> DATA_ANCHOR_Y =
+    private static final EntityDataAccessor<Float>   DATA_ANCHOR_Y =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> DATA_ANCHOR_Z =
+    private static final EntityDataAccessor<Float>   DATA_ANCHOR_Z =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> DATA_OWNER_ID =
             SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_EVER_PAIRED =
+            SynchedEntityData.defineId(GrapplingHookEntity.class, EntityDataSerializers.BOOLEAN);
 
     private ItemStack gunStack = ItemStack.EMPTY;
     /** 发射时那把枪在服务端的唯一标识（用于区分多把钩爪枪）。 */
@@ -140,7 +149,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                 return;
             }
         }
-        this.gunStack = held.copy();
+        this.gunStack = GrapplingHookGunItem.stripForHookSnapshot(held);
     }
 
     /**
@@ -150,6 +159,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
      * - 快速模式 / 双钩模式：各有独立状态机，不参与同步。
      */
     private void syncStateWithMode() {
+        if (isDualHookMode()) return; // P1-7.4: 配对双钩走独立状态机，不参与模式同步
         if (quickMode) return;
         if (getTargetType() != TargetType.BLOCK) return;
         State st = getHookState();
@@ -330,8 +340,8 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         this(ModEntities.GRAPPLING_HOOK.get(), level);
         setOwner(shooter);
         entityData.set(DATA_OWNER_ID, shooter.getId());
-        this.gunStack = gunStack.copy();
-        this.sourceGun = gunStack.copy();
+        this.gunStack = GrapplingHookGunItem.stripForHookSnapshot(gunStack);
+        this.sourceGun = GrapplingHookGunItem.stripForHookSnapshot(gunStack);
         this.sourceSlot = sourceSlot;
         // 记录发射时钩爪槽里的那一对双钩物品（含羊毛/普通变体），供回收时原样返还。
         // 必须在槽位被 clearHookSlot 清空之前抓取，之后 gunStack 会被刷新。
@@ -365,6 +375,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         entityData.define(DATA_ANCHOR_Y, 0.0f);
         entityData.define(DATA_ANCHOR_Z, 0.0f);
         entityData.define(DATA_OWNER_ID, -1);
+        entityData.define(DATA_EVER_PAIRED, false);
     }
 
     public State getHookState() {
@@ -448,8 +459,6 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         entityData.set(DATA_AUTO_ASCEND, !current);
     }
 
-    /** 连接长度（单向刚性：距离不得超过此值）。上限 20。 */
-    private double leashLength = 20.0;
 
     /**
      * 建立连接（保证双向唯一）：
@@ -466,18 +475,30 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         this.partnerHook = partner;
         entityData.set(DATA_PARTNER_HOOK_ID, partner.getId());
         this.everPaired = true;
+        entityData.set(DATA_EVER_PAIRED, true);
         // pendingPartnerUuid 保留为 partner 的 UUID（不是清空）：
         // 供玩家死亡 / 存档保存 / 重载时做 UUID 裁决，不依赖实体是否已加载。
         this.pendingPartnerUuid = partner.getUUID();
         partner.partnerHook = this;
         partner.entityData.set(DATA_PARTNER_HOOK_ID, this.getId());
         partner.everPaired = true;
+        partner.entityData.set(DATA_EVER_PAIRED, true);
         partner.pendingPartnerUuid = this.getUUID();
+
+        // P1-7.3: 配对完成：双钩是独立部署装置，不再依赖发射它的枪
+        this.sourceGun = ItemStack.EMPTY;
+        this.sourceSlot = -1;
+        this.leftSourceGun = false;
+        this.gunStack = ItemStack.EMPTY;
+        partner.sourceGun = ItemStack.EMPTY;
+        partner.sourceSlot = -1;
+        partner.leftSourceGun = false;
+        partner.gunStack = ItemStack.EMPTY;
 
         // leashLength 在命中锚定后由 refreshLeashLength() 重新计算。
         // 这里给一个基于当前距离的安全兜底，防止某些极端情况未被计算。
         double d = position().distanceTo(partner.position());
-        this.leashLength = Math.min(20.0, Math.max(1.0, d));
+        this.leashLength = Math.min(MAX_LEASH_LENGTH, Math.max(1.0, d));
         partner.leashLength = this.leashLength;
     }
 
@@ -490,7 +511,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         // 小于 1 格的间距通常是不正常的，直接跳过，保留原值。
         if (d < 1.0) return;
         
-        double len = Math.min(20.0, Math.max(1.0, d));
+        double len = Math.min(MAX_LEASH_LENGTH, Math.max(1.0, d));
         this.leashLength = len;
         partner.leashLength = len;
     }
@@ -534,6 +555,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                         entityData.set(DATA_PARTNER_HOOK_ID, hook.getId());
                         pendingPartnerUuid = null;
                         everPaired = true;
+                        entityData.set(DATA_EVER_PAIRED, true);
                         
                         // 重进游戏后，两端同步 leashLength。
                         // 如果某一方是默认值 20，而另一方是准确保存的 2，则用 2。
@@ -550,10 +572,14 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                 }
             }
         }
-        // 缓存指向已移除的实体 -> 视为断开
         if (partnerHook != null && partnerHook.isRemoved()) {
             partnerHook = null;
-            entityData.set(DATA_PARTNER_HOOK_ID, -1);
+            // 客户端：partner 可能只是区块卸载/视野外，不能清 id，
+            // 否则渲染器会误判成未配对单钩，回退画「玩家手 → 钩爪」假绳。
+            // 服务端：partner 确实移除，按原逻辑清 id。
+            if (!level().isClientSide) {
+                entityData.set(DATA_PARTNER_HOOK_ID, -1);
+            }
         }
         return partnerHook;
     }
@@ -563,11 +589,11 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         GrapplingHookEntity partner = this.partnerHook;
         this.partnerHook = null;
         entityData.set(DATA_PARTNER_HOOK_ID, -1);
-        this.leashLength = 20.0;
+        this.leashLength = MAX_LEASH_LENGTH;
         if (partner != null && partner.partnerHook == this) {
             partner.partnerHook = null;
             partner.entityData.set(DATA_PARTNER_HOOK_ID, -1);
-            partner.leashLength = 20.0;
+            partner.leashLength = MAX_LEASH_LENGTH;
         }
     }
 
@@ -582,7 +608,8 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
      * 孤钩必须与已配对双钩同等对待 —— 否则会被普通交互回收且不返还。
      */
     public boolean isEverPaired() {
-        return everPaired;
+        // 服务端看本地字段；客户端本地字段恒为 false，必须叠加同步字段
+        return everPaired || entityData.get(DATA_EVER_PAIRED);
     }
 
     /**
@@ -591,6 +618,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
      */
     public void markPairRefunded() {
         this.everPaired = false;
+        entityData.set(DATA_EVER_PAIRED, false);
         this.orphanTicks = 0;
         this.pendingPartnerUuid = null;
     }
@@ -621,9 +649,19 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         if (!held.is(Items.SHEARS)) {
             return InteractionResult.PASS;
         }
-        // 已 RETRACTING 的钩爪不能剪：提前拦截，避免"音效播放但物品没掉"的错觉
         if (getHookState() == State.RETRACTING) {
             return InteractionResult.PASS;
+        }
+        // 真单钩（双钩模块发射但未配对）拒绝剪刀，防止物品复制
+        if (isDualMode() && !isPaired() && !isEverPaired()) {
+            if (!level().isClientSide) {
+                level().playSound(null, getX(), getY(), getZ(),
+                        SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0f, 1.0f);
+                player.displayClientMessage(
+                        Component.translatable("fib_mod.hook.single_hook_cannot_shear")
+                                .withStyle(ChatFormatting.YELLOW), true);
+            }
+            return InteractionResult.SUCCESS;
         }
         if (level().isClientSide) {
             return InteractionResult.SUCCESS;
@@ -646,15 +684,29 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
     public void shearIntoItem() {
         if (level().isClientSide) return;
         if (getHookState() == State.RETRACTING) return;
+        if (isDualMode() && !isPaired() && !isEverPaired()) return;
         if (!(level() instanceof ServerLevel sl)) return;
 
-        // 物品守恒：一对双钩 = 1 个 DualHookItem 物品。
-        // 剪一刀只掉 1 个（不是两枚各掉 1 个），否则 1 个物品会变成 2 个。
-        // 按发射时消耗的实际变体掉落（羊毛双钩不会变成普通双钩）。
+        // 孤钩：返还 1 个单钩材质（半对价值）
+        if (isEverPaired() && !isPaired()) {
+            Player shooter = getShooter();
+            ItemStack gun = shooter != null ? getHeldGun(shooter) : null;
+            if (shooter != null && gun != null) {
+                GrapplingHookGunItem.refundOrphanAsSingleHook(level(), shooter, gun, getDualHookStack());
+            } else {
+                // 无枪兜底：掉单钩材质到世界
+                Block.popResource(sl, BlockPos.containing(position()),
+                        GrapplingHookGunItem.singleHookForDual(getDualHookStack()));
+            }
+            markPairRefunded();
+            clearPartnerHook();
+            discard();
+            return;
+        }
+
+        // 已配对：整对返还 DualHookItem（原逻辑不变）
         ItemStack drop = getDualHookStack();
         Block.popResource(sl, BlockPos.containing(position()), drop);
-
-        // partner 一并剪断（成对消失），不再额外掉落
         GrapplingHookEntity partner = getPartnerHook();
         if (partner != null && !partner.isRemoved() && partner.getHookState() != State.RETRACTING) {
             partner.clearPartnerHook();
@@ -812,8 +864,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                     UUID other = getPairPartnerUuid();
                     if (other != null && getUUID().compareTo(other) < 0
                             && level() instanceof ServerLevel sl) {
-                        ItemStack refund = getDualHookStack();
-                        Block.popResource(sl, BlockPos.containing(position()), refund);
+                        // 玩家已死亡/离线，无枪可走存储仓：直接掉单钩材质                         Block.popResource(sl, BlockPos.containing(position()),                                 GrapplingHookGunItem.singleHookForDual(getDualHookStack()));
                     }
                     markPairRefunded();
                 }
@@ -852,6 +903,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                     && !isPaired()
                     && !everPaired      // 孤钩必须留给下方孤钩检测返还，不能被 80 格先收走
                     && !quickMode
+                && !GrapplingHookGunItem.hasDualHookModule(gunStack)   // A: 双钩模块豁免
                     && position().distanceTo(shooter.position()) > 80.0) {
                 setRetracting();
             }
@@ -885,17 +937,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                 if (orphanState != State.RETRACTING && orphanState != State.DROPPING
                         && everPaired && getPartnerHook() == null && pendingPartnerUuid == null) {
                     orphanTicks++;
-                    if (orphanTicks > ORPHAN_TIMEOUT_TICKS) {
-                        ItemStack held = getHeldGun(shooter);
-                        if (held != null) {
-                            GrapplingHookGunItem.refundDualHookRaw(level(), shooter, held, 1, getDualHookStack());
-                        }
-                        // 清除 everPaired / pendingPartnerUuid，避免后续死亡/重载再次返还
-                        markPairRefunded();
-                        clearPartnerHook();
-                        setRetracting();
-                        return;
-                    }
+                    if (orphanTicks > ORPHAN_TIMEOUT_TICKS) {                         ItemStack held = getHeldGun(shooter);                         GrapplingHookGunItem.refundOrphanAsSingleHook(                                 level(), shooter, held != null ? held : ItemStack.EMPTY, getDualHookStack());                         markPairRefunded();                         clearPartnerHook();                         setRetracting();                         return;                     }
                 } else {
                     orphanTicks = 0;
                 }
@@ -925,7 +967,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             }
 
             // ===== 双钩「拴绳式」连接（单向刚性）=====
-            // 连接建立时记录两端距离 leashLength（上限 20）；
+            // 连接建立时记录两端距离 leashLength（上限 MAX_LEASH_LENGTH）；
             // 距离超过 leashLength 才把两端被钩住的实体拉近，允许靠近。
             {
                 GrapplingHookEntity partner = getPartnerHook();
@@ -951,8 +993,6 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             if (entityData.get(DATA_PARTNER_HOOK_ID) != -1 && partnerHook == null) {
                 getPartnerHook();
             }
-            // DROPPING：客户端直接采用服务端同步来的位置（不额外吸附）
-            // 其它锚定类状态：吸附到锚点/目标实体，保证视觉稳定
             if (isHooked()) {
                 if (getTargetType() == TargetType.BLOCK) {
                     Vec3 anchor = getAnchorPos();
@@ -960,12 +1000,15 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
                         setPos(anchor.x, anchor.y, anchor.z);
                     }
                 } else if (getTargetType() == TargetType.LIVING || getTargetType() == TargetType.ITEM) {
-                    int targetId = entityData.get(DATA_TARGET_ENTITY_ID);
-                    if (targetId != -1) {
-                        Entity ent = level().getEntity(targetId);
-                        if (ent != null) {
-                            setPos(ent.getX(), ent.getY() + ent.getBbHeight() / 2.0, ent.getZ());
-                        }
+                    // 客户端每 tick 主动读目标实体位置并 setPos。
+                    // 不依赖服务端发包的 lerpTo（其 setPos 会让 xo==x，渲染无插值 → 每 tick 硬跳）。
+                    // 客户端 tick 开头 xo = 上一 tick 位置，本方法 setPos 到本 tick 目标，
+                    // 渲染 getPosition(partialTick) 在 xo 与 x 之间插值，连续平滑。
+                    Entity target = level().getEntity(entityData.get(DATA_TARGET_ENTITY_ID));
+                    if (target != null && target.isAlive()) {
+                        Vec3 goal = target.position().add(0, target.getBbHeight() / 2.0, 0);
+                        setPos(goal.x, goal.y, goal.z);
+                        setAnchorPos(goal);
                     }
                 }
             }
@@ -1003,7 +1046,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             UUID other = pendingPartnerUuid;
             ItemStack held = getHeldGun(shooter);
             if (held != null && (other == null || getUUID().compareTo(other) < 0)) {
-                GrapplingHookGunItem.refundDualHookRaw(level(), shooter, held, 1, getDualHookStack());
+                GrapplingHookGunItem.refundOrphanAsSingleHook(level(), shooter, held, getDualHookStack());
             }
             markPairRefunded();
         }
@@ -1081,12 +1124,33 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
         if (hitResult.getType() != HitResult.Type.MISS) {
             onHit(hitResult);
-            // 命中后立即停止位移，避免残余速度把钩爪“弹飞”
             setDeltaMovement(Vec3.ZERO);
-        } else {
-            move(MoverType.SELF, getDeltaMovement());
-            handleFlyingCollision();
+            return;   // 命中即结束本 tick，不再 move
         }
+
+        // 低速/静止时补一次 AABB 接触检测（原逻辑保留）
+        if (motion.lengthSqr() < 0.01) {
+            AABB checkBox = getBoundingBox().inflate(0.3);
+            BlockPos nearby = HookGeometry.findSolidBlockNearby(level(), checkBox.getCenter());
+            if (nearby != null) {
+                Vec3 surface = HookGeometry.clampToBlockSurface(level(), checkBox.getCenter(), nearby);
+                onHit(new BlockHitResult(surface, Direction.UP, nearby, false));
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
+            // P5-A 修复：低速悬停补充实体检测，防止穿过生物
+            java.util.List<LivingEntity> nearbyLiving = level().getEntitiesOfClass(
+                    LivingEntity.class, checkBox, this::canHitEntity);
+            if (!nearbyLiving.isEmpty()) {
+                onHitEntity(new EntityHitResult(nearbyLiving.get(0)));
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
+        }
+
+        move(MoverType.SELF, getDeltaMovement());
+        handleFlyingCollision();
+
     }
 
     /**
@@ -1539,6 +1603,13 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             }
             Vec3 pos = hookedEntity.position().add(0, hookedEntity.getBbHeight() / 2.0, 0);
             setPos(pos.x, pos.y, pos.z);
+            /** 强制本 tick 发送位置包。
+             * -setPos 不会置 hasImpulse，走 ServerEntity 默认 updateInterval=3 的低频同步；
+             * -而生物每 tick 在 LivingEntity.travel() 里 setDeltaMovement 置 hasImpulse 每 tick 发包。
+             * -两者节奏不一致时，客户端钩爪每 3 tick 才收到一个新目标点，相对生物表现为"每 3 tick 跳一次"。
+             * -ServerEntity.sendChanges() 发完会自动把 hasImpulse 复位 false，下一 tick 由本方法重新置 true。
+             */
+            this.hasImpulse = true;
             setAnchorPos(pos);
         }
     }
@@ -2166,7 +2237,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         Vec3 self = position();
         Vec3 partnerPos = partner.position();
         double dist = self.distanceTo(partnerPos);
-        double limit = Math.min(20.0, Math.max(leashLength, partner.leashLength));
+        double limit = Math.min(MAX_LEASH_LENGTH, Math.max(leashLength, partner.leashLength));
 
         Vec3 motion = getDeltaMovement().add(0.0, -0.04, 0.0);
         if (motion.y < -1.2) {
@@ -2195,6 +2266,20 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
             onHit(hit);
             setDeltaMovement(Vec3.ZERO);
             return;
+        }
+
+        // 低速/静止时的 AABB 补充检测：
+        // 速度衰减到接近 0 后，上面的射线长度也接近 0，穿不过附近生物的 AABB，
+        // 导致悬空（LOOSE）的钩爪钩不到走近的生物。这里补一次接触检测。
+        if (motion.lengthSqr() < 0.01) {
+            AABB checkBox = getBoundingBox().inflate(0.5);
+            List<LivingEntity> nearby = level().getEntitiesOfClass(
+                    LivingEntity.class, checkBox, this::canHitEntity);
+            if (!nearby.isEmpty()) {
+                onHitEntity(new EntityHitResult(nearby.get(0)));
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
         }
 
         // 静止时跳过 move()（避免无意义的物理计算）。
@@ -2320,12 +2405,12 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
 
     /**
      * 双钩拴绳约束（单向刚性）：
-     * - 连接建立时记录长度 leashLength（上限 20）；
+     * - 连接建立时记录长度 leashLength（上限 {@link #MAX_LEASH_LENGTH}）；
      * - 两钩距离不超过 leashLength，超出即把两端“被钩住的东西”拉近；
      * - 距离小于 leashLength 时不做任何事（允许靠近）。
      */
     private static void constrainPair(GrapplingHookEntity a, GrapplingHookEntity b, double dist) {
-        double limit = Math.min(20.0, Math.min(a.leashLength, b.leashLength));
+        double limit = Math.min(MAX_LEASH_LENGTH, Math.min(a.leashLength, b.leashLength));
         if (DEBUG_LOG) {
             FIBMod.LOGGER.info("[FIB-HOOK-PAIR] a={} b={} dist={} limit={} aState={} bState={} aTarget={} bTarget={} aEnt={} bEnt={}",
                     a.getId(), b.getId(), String.format("%.2f", dist), String.format("%.2f", limit),
@@ -2401,6 +2486,7 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         buffer.writeBoolean(quickMode);
         buffer.writeBoolean(quickSecond);
         buffer.writeBoolean(dualMode);
+        buffer.writeBoolean(this.everPaired);
     }
 
     @Override
@@ -2433,6 +2519,8 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         this.quickMode = additionalData.readBoolean();
         this.quickSecond = additionalData.readBoolean();
         this.dualMode = additionalData.readBoolean();
+        this.everPaired = additionalData.readBoolean();
+        entityData.set(DATA_EVER_PAIRED, this.everPaired);
     }
 
     @Override
@@ -2441,18 +2529,27 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         entityData.set(DATA_TARGET_TYPE, tag.getInt("TargetType"));
         entityData.set(DATA_ROPE_LENGTH, tag.getFloat("RopeLength"));
         entityData.set(DATA_HOOK_MATERIAL_ID, tag.getInt("MaterialId"));
+        this.quickMode = tag.getBoolean("QuickMode");
+        this.quickSecond = tag.getBoolean("QuickSecond");
+        this.dualMode = tag.getBoolean("DualMode");
         if (tag.contains("GunStack")) {
-            gunStack = ItemStack.of(tag.getCompound("GunStack"));
+            gunStack = GrapplingHookGunItem.stripForHookSnapshot(ItemStack.of(tag.getCompound("GunStack")));
         }
         if (tag.contains("SourceGun")) {
-            sourceGun = ItemStack.of(tag.getCompound("SourceGun"));
+            sourceGun = GrapplingHookGunItem.stripForHookSnapshot(ItemStack.of(tag.getCompound("SourceGun")));
+        }
+        if (tag.contains("DualHookStack")) {
+            dualHookStack = ItemStack.of(tag.getCompound("DualHookStack"));
+        } else if (!gunStack.isEmpty()) {
+            ItemStack slot0 = GrapplingHookGunItem.getUpgradesHandler(gunStack).getStackInSlot(0);
+            if (slot0.getItem() instanceof com.fib.fib.init.item.custom.hook.DualHookItem) {
+                dualHookStack = slot0.copyWithCount(1);
+            }
         }
         if (tag.contains("HookedBlockPos")) {
             this.hookedBlockPos = BlockPos.of(tag.getLong("HookedBlockPos"));
         }
         this.dropLanded = tag.getBoolean("DropLanded");
-
-        // 发射者恢复：同样不能立即解析（玩家实体可能尚未加载），存 UUID 延迟解析。
         if (tag.contains("TargetEntityId")) {
             entityData.set(DATA_TARGET_ENTITY_ID, tag.getInt("TargetEntityId"));
         }
@@ -2462,28 +2559,18 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         if (tag.contains("LeashLength")) {
             this.leashLength = tag.getDouble("LeashLength");
         }
-        if (DEBUG_LOG) FIBMod.LOGGER.info("[FIB-HOOK] 存档加载: id={}, state={}, targetType={}, targetUuid={}, partnerUuid={}, everPaired={}", 
-                getId(), getHookState(), getTargetType(), pendingTargetUuid, pendingPartnerUuid, everPaired);
+        if (DEBUG_LOG) FIBMod.LOGGER.info("[FIB-HOOK] 存档加载: id={}, state={}, targetType={}, targetUuid={}, partnerUuid={}, everPaired={}", getId(), getHookState(), getTargetType(), pendingTargetUuid, pendingPartnerUuid, everPaired);
         if (tag.hasUUID("OwnerUuid")) {
             this.pendingOwnerUuid = tag.getUUID("OwnerUuid");
             this.cachedOwnerUuid = this.pendingOwnerUuid;
         }
-
-        // 双钩配对恢复：此处不能立即解析 UUID。
-        // 实体从磁盘加载时，同一区块的其它实体可能尚未加入 level 实体表，
-        // sl.getEntity(uuid) 会返回 null —— 若立即判定孤钩，会把本可恢复的配对误杀。
-        // 因此只存 UUID 到字段 + 哨兵 -2，实际解析延迟到 getPartnerHook()（此时双方都已加载）。
         if (tag.hasUUID("PartnerUuid")) {
             this.pendingPartnerUuid = tag.getUUID("PartnerUuid");
             entityData.set(DATA_PARTNER_HOOK_ID, -2);
-            // 关键：从磁盘恢复时必须立刻标记 everPaired = true。
-            // 否则在 partner 尚未加载的窗口期内（getPartnerHook 返回 null），
-            // 孤钩检测条件 everPaired && getPartnerHook() == null 永远不满足，
-            // 5 秒兜底逻辑失效。
             this.everPaired = true;
+            entityData.set(DATA_EVER_PAIRED, true);
         }
     }
-
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("HookState", entityData.get(DATA_STATE));
@@ -2497,11 +2584,12 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         }
         tag.putFloat("RopeLength", entityData.get(DATA_ROPE_LENGTH));
         tag.putInt("MaterialId", entityData.get(DATA_HOOK_MATERIAL_ID));
-        // 双钩配对：运行时实体 id 跨存档会变，必须存 UUID。
-        // 不存会导致重载后 isPaired() 变 false，两枚钩爪退化成不可见、不可操作的幽灵钩。
-        // 注意：partner 未加载时 getPartnerHook() 返回 null，此时用 pendingPartnerUuid 兜底，
-        // 否则会漏存配对关系，重启后仍退化。
-        // 发射者 UUID：优先用当前实体，如果实体已卸载（玩家下线），则用永久缓存
+        tag.putBoolean("QuickMode", this.quickMode);
+        tag.putBoolean("QuickSecond", this.quickSecond);
+        tag.putBoolean("DualMode", this.dualMode);
+        if (!dualHookStack.isEmpty()) {
+            tag.put("DualHookStack", dualHookStack.save(new CompoundTag()));
+        }
         Entity hookOwner = getOwner();
         if (hookOwner != null) {
             tag.putUUID("OwnerUuid", hookOwner.getUUID());
@@ -2511,22 +2599,22 @@ public class GrapplingHookEntity extends Projectile implements IEntityAdditional
         } else if (pendingOwnerUuid != null) {
             tag.putUUID("OwnerUuid", pendingOwnerUuid);
         }
-
         GrapplingHookEntity partner = getPartnerHook();
         UUID pairUuid = (partner != null && !partner.isRemoved()) ? partner.getUUID() : pendingPartnerUuid;
         if (pairUuid != null) {
             tag.putUUID("PartnerUuid", pairUuid);
         }
-        if (!gunStack.isEmpty()) {
-            tag.put("GunStack", gunStack.save(new CompoundTag()));
-        }
-        if (!sourceGun.isEmpty()) {
-            tag.put("SourceGun", sourceGun.save(new CompoundTag()));
-        }
-        // 锚定方块坐标：重载后仍需保留，否则会误判“方块消失”
         if (hookedBlockPos != null) {
             tag.putLong("HookedBlockPos", hookedBlockPos.asLong());
         }
         tag.putBoolean("DropLanded", dropLanded);
+        if (!isPaired() && !isEverPaired()) {
+            if (!gunStack.isEmpty()) {
+                tag.put("GunStack", gunStack.save(new CompoundTag()));
+            }
+            if (!sourceGun.isEmpty()) {
+                tag.put("SourceGun", sourceGun.save(new CompoundTag()));
+            }
+        }
     }
 }

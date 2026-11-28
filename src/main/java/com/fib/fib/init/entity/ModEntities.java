@@ -49,6 +49,17 @@ public class ModEntities {
                             .build("grappling_hook")
             );
 
+    /** 核武器实体：碰撞箱 1.5 × 3 格（模型立起来约 3 格高），追踪距离给足。 */
+    public static final RegistryObject<EntityType<NukeEntity>> NUKE =
+            ENTITIES.register("nuke", () ->
+                    EntityType.Builder.<NukeEntity>of(NukeEntity::new, MobCategory.MISC)
+                            .sized(1.5F, 3.0F)
+                            .clientTrackingRange(32)
+                            .updateInterval(1)
+                            .fireImmune()
+                            .build("nuke")
+            );
+
 
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);

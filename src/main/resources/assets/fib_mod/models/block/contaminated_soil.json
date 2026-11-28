@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "fib_mod:block/contaminated_soil_top",
+    "bottom": "fib_mod:block/contaminated_soil_top",
+    "side": "fib_mod:block/contaminated_soil_side"
+  }
+}
