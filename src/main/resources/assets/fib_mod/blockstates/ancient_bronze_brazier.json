@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "fib_mod:block/ancient_bronze_brazier"
+    },
+    "lit=true": {
+      "model": "fib_mod:block/ancient_bronze_brazier_lit"
+    }
+  }
+}

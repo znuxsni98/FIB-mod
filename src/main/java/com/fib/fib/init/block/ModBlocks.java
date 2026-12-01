@@ -1,8 +1,13 @@
 package com.fib.fib.init.block;
 
 import com.fib.fib.FIBMod;
+import com.fib.fib.init.block.base.HorizontalModelBlock;
+import com.fib.fib.init.block.base.LitHorizontalModelBlock;
+import com.fib.fib.init.block.base.SimpleShapeBlock;
 import com.fib.fib.init.block.custom.corpse.*;
 import com.fib.fib.init.block.custom.*;
+import com.fib.fib.init.block.custom.city.AncientBronzeBrazierBlock;
+import com.fib.fib.init.block.custom.city.CityContainerBlock;
 import com.fib.fib.init.block.custom.nuke.CharredWoodPileBlock;
 import com.fib.fib.init.block.custom.nuke.ContaminatedSoilBlock;
 import com.fib.fib.init.block.custom.nuke.RadioactiveDustBlock;
@@ -13,11 +18,15 @@ import com.fib.fib.init.sound.ModSounds;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -70,13 +79,25 @@ public class ModBlocks {
             registryBlock("chain_link_fence", () ->new Chain_Link_Fence(BlockBehaviour.Properties.of().noOcclusion()));
 
       public static final RegistryObject<Block> ROTATING_WARNING_LIGHT =
-            registryBlock("rotating_warning_light", () ->new Rotating_Warning_Light(BlockBehaviour.Properties.of().noOcclusion()));
+            registryBlock("rotating_warning_light", () -> new Rotating_Warning_Light(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_RED)
+                            .strength(1.0F, 3.0F)
+                            .sound(SoundType.GLASS)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 12 : 0)));
 
       public static final RegistryObject<Block> SOLAR_PANEL =
             registryBlock("solar_panel", () ->new Solar_Panel(BlockBehaviour.Properties.of().noOcclusion()));
 
     public static final RegistryObject<Block> RTG =
-            registryBlock("rtg", () ->new RTG(BlockBehaviour.Properties.of().noOcclusion()));
+            registryBlock("rtg", () -> new RTG(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(3.0F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 7 : 0)));
 
 
       public static final RegistryObject<Block> RU_MENG_DOLL =
@@ -171,6 +192,200 @@ public class ModBlocks {
                             .sound(SoundType.WOOD)
                             .noOcclusion()
                             .randomTicks(), true), true);
+
+    // ==================================================================
+    // 城市建筑与功能方块 (18 项)
+    // ==================================================================
+
+    /** 警示路锥：非满格装饰方块，方便载具与走位绕行。 */
+    public static final RegistryObject<Block> TRAFFIC_CONE =
+            registryBlock("traffic_cone", () -> new SimpleShapeBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_ORANGE)
+                            .strength(0.5F)
+                            .sound(SoundType.WOOD)
+                            .noOcclusion(),
+                    Block.box(2, 0, 2, 14, 14, 14)));
+
+    /** 水泥防撞墩：水平四向放置。 */
+    public static final RegistryObject<Block> CONCRETE_BARRIER =
+            registryBlock("concrete_barrier", () -> new HorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.STONE)
+                            .strength(2.5F, 8.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(0, 0, 2, 16, 14, 14), true));
+
+    /** 老式消防栓：水平四向放置。 */
+    public static final RegistryObject<Block> STREET_HYDRANT =
+            registryBlock("street_hydrant", () -> new HorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_RED)
+                            .strength(2.0F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(3, 0, 3.5, 13, 15, 12), true));
+
+    /** 街边废铁垃圾斗：27 格可战利品化容器方块。 */
+    public static final RegistryObject<Block> RUSTED_DUMPSTER =
+            registryBlock("rusted_dumpster", () -> new CityContainerBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(1, 0, 1, 15, 14, 15), false));
+
+    /** 破损路灯杆：顶部悬臂朝向 facing 方向。 */
+    public static final RegistryObject<Block> BROKEN_STREET_LAMP_POST =
+            registryBlock("broken_street_lamp_post", () -> new HorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(5, 0, 5, 11, 16, 11)));
+
+    /** 下水道井盖：1px 厚地面装饰盖板。 */
+    public static final RegistryObject<Block> MANHOLE_COVER =
+            registryBlock("manhole_cover", () -> new SimpleShapeBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.0F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(1, 0, 1, 15, 1, 15)));
+
+    /** 风化预制混凝土板：完整立方体建筑方块。 */
+    public static final RegistryObject<Block> WEATHERED_CONCRETE_PANEL =
+            registryBlock("weathered_concrete_panel", () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.STONE)
+                            .strength(2.0F, 6.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()));
+
+    /** 破损商业地砖：完整立方体地面方块。 */
+    public static final RegistryObject<Block> CRACKED_TILE_FLOOR =
+            registryBlock("cracked_tile_floor", () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.TERRACOTTA_WHITE)
+                            .strength(1.5F, 5.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()));
+
+    /** 封窗木板 / 防爆百叶：贴墙薄片装饰。 */
+    public static final RegistryObject<Block> SHUTTERED_WINDOW =
+            registryBlock("shuttered_window", () -> new HorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.WOOD)
+                            .strength(1.5F, 4.0F)
+                            .sound(SoundType.WOOD)
+                            .noOcclusion(),
+                    Block.box(0, 0, 13.75, 16, 16, 16), true));
+
+    /** 办公隔断板：2px 宽自动连接隔断墙。 */
+    public static final RegistryObject<Block> OFFICE_CUBICLE_WALL =
+            registryBlock("office_cubicle_wall", () -> new IronBarsBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_LIGHT_GRAY)
+                            .strength(1.0F, 3.0F)
+                            .sound(SoundType.WOOD)
+                            .noOcclusion()));
+
+    /** 医院病床隔帘：可穿过、左右无缝拼接。 */
+    public static final RegistryObject<Block> HOSPITAL_CURTAIN =
+            registryBlock("hospital_curtain", () -> new HorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.WOOL)
+                            .strength(0.5F)
+                            .sound(SoundType.WOOL)
+                            .noCollission()
+                            .noOcclusion(),
+                    Block.box(0, 0, 7, 16, 16, 9), true));
+
+    /** 双门铁皮储物柜：27 格可战利品化容器方块。 */
+    public static final RegistryObject<Block> METAL_LOCKER =
+            registryBlock("metal_locker", () -> new CityContainerBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(0.5, 0, 0.75, 15.5, 16, 15.5), true));
+
+    /** 极地壁挂暖气片：支持右键开关 lit，点亮时微弱发光。 */
+    public static final RegistryObject<Block> POLAR_VENT_RADIATOR =
+            registryBlock("polar_vent_radiator", () -> new LitHorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.0F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 5 : 0),
+                    Block.box(1, 2, 12, 16, 14, 16), true, false));
+
+    /** 极地保温气密门：标准双格重型门。 */
+    public static final RegistryObject<Block> INSULATED_BULKHEAD_DOOR =
+            registryBlock("insulated_bulkhead_door", () -> new DoorBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(3.5F, 8.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    BlockSetType.IRON));
+
+    /** 幸存者商店灯箱：支持右键开关 lit，点亮时提供照明。 */
+    public static final RegistryObject<Block> NEON_SIGN_BOARD =
+            registryBlock("neon_sign_board", () -> new LitHorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(1.5F, 4.0F)
+                            .sound(SoundType.GLASS)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 12 : 0),
+                    Block.box(1, 2, 12.75, 15, 14, 16), true, true));
+
+    /** 刻纹黑曜石断柱：支持三轴旋转。 */
+    public static final RegistryObject<Block> RUINED_OBSIDIAN_PILLAR =
+            registryBlock("ruined_obsidian_pillar", () -> new RotatedPillarBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_BLACK)
+                            .strength(15.0F, 600.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()));
+
+    /** 古代青铜巨型火盆：点亮时 14 级光照并产生火焰粒子。 */
+    public static final RegistryObject<Block> ANCIENT_BRONZE_BRAZIER =
+            registryBlock("ancient_bronze_brazier", () -> new AncientBronzeBrazierBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_ORANGE)
+                            .strength(3.0F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 14 : 0)));
+
+    /** 焦黑遗迹石台：常驻 7 级微光，12px 高石台。 */
+    public static final RegistryObject<Block> CHARRED_RELIC_ALTAR =
+            registryBlock("charred_relic_altar", () -> new SimpleShapeBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_BLACK)
+                            .strength(4.0F, 12.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .lightLevel(state -> 7),
+                    Block.box(0, 0, 0, 16, 12, 16)));
 
 
 

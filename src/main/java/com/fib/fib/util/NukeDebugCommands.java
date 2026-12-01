@@ -180,6 +180,8 @@ public class NukeDebugCommands {
                 ? new Vec3(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D)
                 : src.getPosition();
 
+        boolean spawnMushroom = (what & FX_MUSHROOM) != 0;
+        boolean spawnShockwave = (what & FX_SHOCKWAVE) != 0;
         int sent = 0;
         for (ServerPlayer player : level.players()) {
             double dist = player.position().distanceTo(center);
@@ -188,7 +190,8 @@ public class NukeDebugCommands {
             }
             boolean visible = true;
             com.fib.fib.network.ModMessages.sendToPlayer(
-                    new com.fib.fib.network.packet.NukeFlashPacket(center, 1.0F, visible, dist),
+                    new com.fib.fib.network.packet.NukeFlashPacket(
+                            center, 1.0F, visible, dist, spawnMushroom, spawnShockwave),
                     player);
             sent++;
         }
@@ -270,11 +273,12 @@ public class NukeDebugCommands {
         reply(src, "共 %d 个辐射尘区域（当前时间 %d）：", data.zones().size(), now);
         int i = 0;
         for (FalloutSavedData.Zone z : data.zones()) {
+            final int idx = i;
             long age = now - z.startTick;
             double days = age / (double) FalloutSavedData.TICKS_PER_DAY;
             src.sendSuccess(() -> Component.literal(String.format(
                     "  #%d %s 年龄 %.2f 天 剩余强度 %.2f %s",
-                    data.zones().indexOf(z), fmt(z.center()), days, z.remaining(now),
+                    idx, fmt(z.center()), days, z.remaining(now),
                     z.isExpired(now) ? ChatFormatting.RED + "(已过期)" : "")), false);
             i++;
         }
@@ -411,27 +415,19 @@ public class NukeDebugCommands {
     }
 
     private static int fogToggle(CommandSourceStack src, boolean on) {
-        invokeClientFog("setFogEnabled", new Class<?>[]{boolean.class}, new Object[]{on});
+        ServerLevel level = src.getLevel();
         // 持久化到世界存档
-        com.fib.fib.miscellaneous.nuke.NukeSettings.get(src.getLevel()).setFog(on);
+        com.fib.fib.miscellaneous.nuke.NukeSettings.get(level).setFog(on);
+        // 广播给全服所有在线玩家，使客户端立即生效
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            ServerLevel playerLevel = player.serverLevel();
+            float ash = FalloutSavedData.get(playerLevel).intensityAt(
+                    player.getX(), player.getZ(), playerLevel.getGameTime());
+            com.fib.fib.network.ModMessages.sendToPlayer(
+                    new com.fib.fib.network.packet.FalloutSyncPacket(ash, on), player);
+        }
         reply(src, "辐射区迷雾已%s（已保存）", on ? "开启" : "关闭");
         return 1;
-    }
-
-    /**
-     * 反射调用客户端迷雾开关。
-     *
-     * <p>不能直接 import 客户端类——专用服务器没有 {@code net.minecraft.client.*}，
-     * 类加载会直接抛 {@code NoClassDefFoundError}。</p>
-     */
-    private static Object invokeClientFog(String method, Class<?>[] types, Object[] args) {
-        try {
-            Class<?> cls = Class.forName("com.fib.fib.client.render.custom.nuke.FalloutClientEffects");
-            return cls.getMethod(method, types).invoke(null, args);
-        } catch (Throwable t) {
-            FIBMod.LOGGER.warn("[FIBMod] 无法访问客户端迷雾开关：{}", t.toString());
-            return null;
-        }
     }
 
     // ==================================================================

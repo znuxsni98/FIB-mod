@@ -1,52 +1,226 @@
 {
-	"format_version": "1.9.0",
-	"credit": "Made with Blockbench",
-	"texture_size": [32, 32],
-	"textures": {
-		"0": "chain_link_fence ",
-		"particle": "chain_link_fence "
-	},
-	"elements": [
-		{
-			"from": [8, 0, 0],
-			"to": [8, 16, 8],
-			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
-			"faces": {
-				"north": {"uv": [0, 0, 0, 8], "texture": "#0"},
-				"east": {"uv": [0, 8, 4, 16], "texture": "#0"},
-				"south": {"uv": [0, 0, 0, 8], "texture": "#0"},
-				"west": {"uv": [0, 0, 4, 8], "texture": "#0"},
-				"up": {"uv": [8, 0, 0, 0], "rotation": 270, "texture": "#0"},
-				"down": {"uv": [8, 0, 0, 0], "rotation": 90, "texture": "#0"}
-			}
-		}
-	],
-	"display": {
-		"thirdperson_righthand": {
-			"rotation": [23.75, 0, 0],
-			"translation": [0, 1, 0.5],
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"thirdperson_lefthand": {
-			"rotation": [23.75, 0, 0],
-			"translation": [0, 1, 0.5],
-			"scale": [0.3, 0.3, 0.3]
-		},
-		"firstperson_righthand": {
-			"translation": [0, 1.25, 0],
-			"scale": [0.5, 0.5, 0.5]
-		},
-		"firstperson_lefthand": {
-			"translation": [0, 1.25, 0],
-			"scale": [0.5, 0.5, 0.5]
-		},
-		"ground": {
-			"translation": [0, 5, 0],
-			"scale": [0.4, 0.4, 0.4]
-		},
-		"gui": {
-			"rotation": [0, 28, 0],
-			"scale": [0.8, 0.8, 0.8]
-		}
-	}
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/block",
+  "texture_size": [
+    16,
+    16
+  ],
+  "textures": {
+    "mesh": "fib_mod:block/chain_link_fence",
+    "post": "fib_mod:block/chain_link_fence_post",
+    "barb": "fib_mod:block/chain_link_fence_barb",
+    "particle": "fib_mod:block/chain_link_fence"
+  },
+  "elements": [
+    {
+      "from": [
+        7.25,
+        14.5,
+        0
+      ],
+      "to": [
+        8.75,
+        15.75,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            0.25,
+            8.75,
+            1.5
+          ],
+          "texture": "#post"
+        },
+        "south": {
+          "uv": [
+            7.25,
+            0.25,
+            8.75,
+            1.5
+          ],
+          "texture": "#post"
+        },
+        "east": {
+          "uv": [
+            8,
+            0.25,
+            16.0,
+            1.5
+          ],
+          "texture": "#post"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            0.25,
+            8,
+            1.5
+          ],
+          "texture": "#post"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            0.0,
+            8.75,
+            8
+          ],
+          "texture": "#post"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            8,
+            8.75,
+            16.0
+          ],
+          "texture": "#post"
+        }
+      }
+    },
+    {
+      "from": [
+        7.25,
+        0.75,
+        0
+      ],
+      "to": [
+        8.75,
+        1.75,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            14.25,
+            8.75,
+            15.25
+          ],
+          "texture": "#post"
+        },
+        "south": {
+          "uv": [
+            7.25,
+            14.25,
+            8.75,
+            15.25
+          ],
+          "texture": "#post"
+        },
+        "east": {
+          "uv": [
+            8,
+            14.25,
+            16.0,
+            15.25
+          ],
+          "texture": "#post"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            14.25,
+            8,
+            15.25
+          ],
+          "texture": "#post"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            0.0,
+            8.75,
+            8
+          ],
+          "texture": "#post"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            8,
+            8.75,
+            16.0
+          ],
+          "texture": "#post"
+        }
+      }
+    },
+    {
+      "from": [
+        7.75,
+        1.5,
+        0
+      ],
+      "to": [
+        8.25,
+        14.75,
+        8
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            1.25,
+            8,
+            14.5
+          ],
+          "texture": "#mesh"
+        },
+        "east": {
+          "uv": [
+            8,
+            1.25,
+            16,
+            14.5
+          ],
+          "texture": "#mesh"
+        }
+      }
+    },
+    {
+      "from": [
+        7.75,
+        16,
+        0
+      ],
+      "to": [
+        8.25,
+        19.5,
+        8
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            4,
+            8,
+            12
+          ],
+          "texture": "#barb"
+        },
+        "east": {
+          "uv": [
+            8,
+            4,
+            16,
+            12
+          ],
+          "texture": "#barb"
+        }
+      },
+      "rotation": {
+        "angle": 22.5,
+        "axis": "z",
+        "origin": [
+          8,
+          16,
+          4
+        ]
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
 }

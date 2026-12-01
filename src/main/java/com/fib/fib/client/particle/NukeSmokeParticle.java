@@ -36,9 +36,6 @@ public class NukeSmokeParticle extends TextureSheetParticle {
 
     private final SpriteSet sprites;
 
-    /** 摩擦（区分不同运动类型）。 */
-    private final float friction;
-
     /** 单颗最大不透明度。 */
     private final float maxAlpha;
 

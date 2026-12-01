@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "fib_mod:block/weathered_concrete_panel_0",
+        "weight": 5
+      },
+      {
+        "model": "fib_mod:block/weathered_concrete_panel_1",
+        "weight": 3
+      },
+      {
+        "model": "fib_mod:block/weathered_concrete_panel_2",
+        "weight": 2
+      }
+    ]
+  }
+}

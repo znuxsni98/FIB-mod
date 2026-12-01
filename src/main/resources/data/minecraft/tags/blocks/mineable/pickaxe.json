@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "fib_mod:concrete_barrier",
+    "fib_mod:street_hydrant",
+    "fib_mod:rusted_dumpster",
+    "fib_mod:broken_street_lamp_post",
+    "fib_mod:manhole_cover",
+    "fib_mod:weathered_concrete_panel",
+    "fib_mod:cracked_tile_floor",
+    "fib_mod:metal_locker",
+    "fib_mod:polar_vent_radiator",
+    "fib_mod:insulated_bulkhead_door",
+    "fib_mod:ruined_obsidian_pillar",
+    "fib_mod:ancient_bronze_brazier",
+    "fib_mod:charred_relic_altar",
+    "fib_mod:rtg",
+    "fib_mod:solar_panel",
+    "fib_mod:rotating_warning_light",
+    "fib_mod:chain_link_fence"
+  ]
+}

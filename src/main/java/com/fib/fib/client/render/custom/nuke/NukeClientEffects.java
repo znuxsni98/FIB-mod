@@ -34,6 +34,9 @@ public class NukeClientEffects {
     /** 耳鸣总时长（tick）。 */
     private static final int TINNITUS_DURATION = 200;
 
+    /** 复用抖动随机数实例，避免每帧分配对象。 */
+    private static final RandomSource SHAKE_RANDOM = RandomSource.create();
+
     /** 爆心位置（用于抖动方向与视线判定）。 */
     private static Vec3 center = Vec3.ZERO;
     /** 剩余白屏 tick。 */
@@ -48,8 +51,14 @@ public class NukeClientEffects {
     /** 抖动强度。 */
     private static float shakeIntensity;
 
-    /** 由 {@code NukeFlashPacket} 调用。 */
+    /** 由 {@code NukeFlashPacket} 调用（默认同时生成蘑菇云与冲击波）。 */
     public static void onFlash(Vec3 centerPos, float intensity, boolean visible, double dist) {
+        onFlash(centerPos, intensity, visible, dist, true, true);
+    }
+
+    /** 由 {@code NukeFlashPacket} 调用，可分别控制是否生成蘑菇云与冲击波。 */
+    public static void onFlash(Vec3 centerPos, float intensity, boolean visible, double dist,
+                               boolean spawnMushroom, boolean spawnShockwave) {
         center = centerPos;
         flashIntensity = Mth.clamp(intensity, 0.0F, 1.0F);
         shakeIntensity = flashIntensity;
@@ -62,8 +71,22 @@ public class NukeClientEffects {
         // 蘑菇云与冲击波：只要在广播范围内就生成。
         // 这里不能依赖 visible——站在山后的玩家依然能看到冲天的蘑菇云，
         // 只是看不到爆心的白屏而已。
-        MushroomCloud.spawn(centerPos);
-        ShockwaveEffect.spawn(centerPos);
+        if (spawnMushroom) {
+            MushroomCloud.spawn(centerPos);
+        }
+        if (spawnShockwave) {
+            ShockwaveEffect.spawn(centerPos);
+        }
+    }
+
+    /** 切世界或退出存档时重置客户端核爆特效状态。 */
+    public static void reset() {
+        center = Vec3.ZERO;
+        flashTicks = 0;
+        shakeTicks = 0;
+        tinnitusTicks = 0;
+        flashIntensity = 0.0F;
+        shakeIntensity = 0.0F;
     }
 
     /** 由 {@code CallerLockSyncPacket} 调用，转发给 HUD。 */
@@ -80,6 +103,11 @@ public class NukeClientEffects {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            reset();
+            return;
+        }
         if (flashTicks > 0) {
             flashTicks--;
         }
@@ -90,10 +118,16 @@ public class NukeClientEffects {
             tinnitusTicks--;
             // 每 8 tick 播一声高频「嗡」，模拟耳鸣
             if (tinnitusTicks % 8 == 0) {
-                Minecraft mc = Minecraft.getInstance();
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(
                         SoundEvents.NOTE_BLOCK_PLING.get(), 2.0F, 0.12F));
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            reset();
         }
     }
 
@@ -106,12 +140,11 @@ public class NukeClientEffects {
         if (shakeTicks <= 0) {
             return;
         }
-        RandomSource random = RandomSource.create();
         float progress = (float) shakeTicks / SHAKE_DURATION;
         float amp = shakeIntensity * 4.5F * progress;
-        event.setYaw(event.getYaw() + (random.nextFloat() - 0.5F) * amp * 2.0F);
-        event.setPitch(event.getPitch() + (random.nextFloat() - 0.5F) * amp * 2.0F);
-        event.setRoll(event.getRoll() + (random.nextFloat() - 0.5F) * amp * 1.5F);
+        event.setYaw(event.getYaw() + (SHAKE_RANDOM.nextFloat() - 0.5F) * amp * 2.0F);
+        event.setPitch(event.getPitch() + (SHAKE_RANDOM.nextFloat() - 0.5F) * amp * 2.0F);
+        event.setRoll(event.getRoll() + (SHAKE_RANDOM.nextFloat() - 0.5F) * amp * 1.5F);
     }
 
     // ==================================================================

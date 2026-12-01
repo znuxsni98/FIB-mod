@@ -1,3 +1,6 @@
 {
-  "parent": "fib_mod:block/solar_panel_controller"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "fib_mod:item/solar_panel_controller"
+  }
 }

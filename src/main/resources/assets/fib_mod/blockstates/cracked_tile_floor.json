@@ -1,0 +1,24 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "fib_mod:block/cracked_tile_floor_0",
+        "weight": 4
+      },
+      {
+        "model": "fib_mod:block/cracked_tile_floor_0",
+        "y": 90,
+        "weight": 2
+      },
+      {
+        "model": "fib_mod:block/cracked_tile_floor_1",
+        "weight": 3
+      },
+      {
+        "model": "fib_mod:block/cracked_tile_floor_1",
+        "y": 180,
+        "weight": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "fib_mod:shuttered_window",
+    "fib_mod:office_cubicle_wall",
+    "fib_mod:carbonized_log",
+    "fib_mod:carbonized_planks",
+    "fib_mod:carbonized_stairs",
+    "fib_mod:carbonized_slab",
+    "fib_mod:charred_wood_pile",
+    "fib_mod:large_charred_wood_pile"
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/block",
+  "texture_size": [
+    16,
+    16
+  ],
+  "textures": {
+    "plank": "fib_mod:block/shuttered_window",
+    "particle": "fib_mod:block/shuttered_window"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        14.5
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#plank"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#plank"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            0.0,
+            1.5,
+            16.0
+          ],
+          "texture": "#plank"
+        },
+        "west": {
+          "uv": [
+            14.5,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#plank"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            14.5,
+            16.0,
+            16.0
+          ],
+          "texture": "#plank"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            1.5
+          ],
+          "texture": "#plank"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        6,
+        13.75
+      ],
+      "to": [
+        15.5,
+        10,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            6,
+            15.5,
+            10
+          ],
+          "texture": "#plank"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            6,
+            15.5,
+            10
+          ],
+          "texture": "#plank"
+        },
+        "east": {
+          "uv": [
+            1.5,
+            6,
+            2.25,
+            10
+          ],
+          "texture": "#plank"
+        },
+        "west": {
+          "uv": [
+            13.75,
+            6,
+            14.5,
+            10
+          ],
+          "texture": "#plank"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            13.75,
+            15.5,
+            14.5
+          ],
+          "texture": "#plank"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            1.5,
+            15.5,
+            2.25
+          ],
+          "texture": "#plank"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

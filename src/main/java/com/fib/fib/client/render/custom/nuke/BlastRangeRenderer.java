@@ -35,20 +35,19 @@ public final class BlastRangeRenderer {
     /**
      * 各层半径与颜色。
      *
-     * <p><b>倍率规则</b>：只有火球、爆轰、爆心随装药量 {@link NukeExplosion#POWER_SCALE}
-     * 缩放；辐射 / 冲击波 / 热辐射 / 辐射尘按需求再放大 1.2 倍
-     * （它们的杀伤范围与装药量的关系不是线性的）。</p>
+     * <p><b>倍率规则</b>：{@link NukeExplosion#RADIUS_RADIATION}、
+     * {@link NukeExplosion#RADIUS_SHOCKWAVE}、{@link NukeExplosion#RADIUS_THERMAL}、
+     * {@link NukeExplosion#RADIUS_SHOCKWAVE_2} 在定义处已乘过
+     * {@link NukeExplosion#OUTER_SCALE}（1.2），此处直接使用，避免二次放大。</p>
      */
-    private static final double OUTER_SCALE = 1.2D;
-
     private static final double[][] LAYERS = {
             // {半径, 颜色(ARGB)}
-            {NukeExplosion.RADIUS_FIREBALL, 0xFFFFFFFF},                                  // 火球
-            {NukeExplosion.RADIUS_BLAST, 0xFFFF5533},                                     // 爆轰
-            {NukeExplosion.RADIUS_RADIATION * OUTER_SCALE, 0xFF9BC53D},                   // 辐射
-            {NukeExplosion.RADIUS_SHOCKWAVE * OUTER_SCALE, 0xFF33CCCC},                   // 第一冲击波
-            {NukeExplosion.RADIUS_THERMAL * OUTER_SCALE, 0xFF8866FF},                     // 热辐射
-            {NukeExplosion.RADIUS_SHOCKWAVE_2 * OUTER_SCALE, 0xFFAA88FF}                  // 第二冲击波
+            {NukeExplosion.RADIUS_FIREBALL, 0xFFFFFFFF},       // 火球
+            {NukeExplosion.RADIUS_BLAST, 0xFFFF5533},          // 爆轰
+            {NukeExplosion.RADIUS_RADIATION, 0xFF9BC53D},      // 辐射
+            {NukeExplosion.RADIUS_SHOCKWAVE, 0xFF33CCCC},      // 第一冲击波
+            {NukeExplosion.RADIUS_THERMAL, 0xFF8866FF},        // 热辐射
+            {NukeExplosion.RADIUS_SHOCKWAVE_2, 0xFFAA88FF}     // 第二冲击波
     };
 
     /** 圆的采样段数（越大越圆，开销可忽略）。 */

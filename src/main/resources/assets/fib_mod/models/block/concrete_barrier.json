@@ -1,0 +1,220 @@
+{
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/block",
+  "texture_size": [
+    16,
+    16
+  ],
+  "textures": {
+    "front": "fib_mod:block/concrete_barrier_front",
+    "side": "fib_mod:block/concrete_barrier_side",
+    "top": "fib_mod:block/concrete_barrier_top",
+    "particle": "fib_mod:block/concrete_barrier_front"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        2
+      ],
+      "to": [
+        16,
+        4,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            12,
+            16.0,
+            16.0
+          ],
+          "texture": "#front"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            12,
+            16.0,
+            16.0
+          ],
+          "texture": "#front"
+        },
+        "east": {
+          "uv": [
+            2,
+            12,
+            14,
+            16.0
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            2,
+            12,
+            14,
+            16.0
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            2,
+            16.0,
+            14
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            2,
+            16.0,
+            14
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        4,
+        4
+      ],
+      "to": [
+        16,
+        9,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            7,
+            16.0,
+            12
+          ],
+          "texture": "#front"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            7,
+            16.0,
+            12
+          ],
+          "texture": "#front"
+        },
+        "east": {
+          "uv": [
+            4,
+            7,
+            12,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            4,
+            7,
+            12,
+            12
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            4,
+            16.0,
+            12
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            4,
+            16.0,
+            12
+          ],
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        9,
+        5.5
+      ],
+      "to": [
+        16,
+        14,
+        10.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            2,
+            16,
+            7
+          ],
+          "texture": "#front"
+        },
+        "south": {
+          "uv": [
+            0,
+            2,
+            16,
+            7
+          ],
+          "texture": "#front"
+        },
+        "east": {
+          "uv": [
+            5.5,
+            2,
+            10.5,
+            7
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            5.5,
+            2,
+            10.5,
+            7
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            5.5,
+            16.0,
+            10.5
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            5.5,
+            16.0,
+            10.5
+          ],
+          "texture": "#side"
+        }
+      }
+    }
+  ]
+}

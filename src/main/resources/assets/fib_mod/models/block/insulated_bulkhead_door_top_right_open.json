@@ -1,0 +1,9 @@
+{
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/door_top_right_open",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "bottom": "fib_mod:block/insulated_bulkhead_door_bottom",
+    "top": "fib_mod:block/insulated_bulkhead_door_top"
+  }
+}

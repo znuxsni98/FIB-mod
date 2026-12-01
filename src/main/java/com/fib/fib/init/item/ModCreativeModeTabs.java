@@ -27,16 +27,11 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.SPRING_AND_AUTUMN_INTESTINES.get());
                         pOutput.accept(ModItems.WILD_DOG_MILK.get());
                         pOutput.accept(ModItems.SOLAR_PANEL_CONTROLLER.get());
+                        pOutput.accept(ModItems.ICE_BALL.get());
                         pOutput.accept(ModItems.GRAPPLING_HOOK_GUN.get());
                         pOutput.accept(ModItems.BASIC_HOOK.get());
                         pOutput.accept(ModItems.DUAL_HOOK.get());
                         pOutput.accept(ModItems.WOOL_DUAL_HOOK.get());
-                        pOutput.accept(ModItems.DUAL_HOOK_MODULE.get());
-                        pOutput.accept(ModItems.MINING_MODULE.get());
-                        pOutput.accept(ModItems.GRAPPLE_MODULE.get());
-                        pOutput.accept(ModItems.ICE_BALL.get());
-                        pOutput.accept(ModItems.GRAPPLING_HOOK_GUN.get());
-                        pOutput.accept(ModItems.BASIC_HOOK.get());
                         pOutput.accept(ModItems.PRISMARINE_HOOK.get());
                         pOutput.accept(ModItems.WOOL_HOOK.get());
                         pOutput.accept(ModItems.NETHERITE_HOOK.get());
@@ -80,7 +75,27 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.CHARRED_WOOD_PILE.get());
                         pOutput.accept(ModBlocks.LARGE_CHARRED_WOOD_PILE.get());
                         pOutput.accept(ModBlocks.CONTAMINATED_SOIL.get());
-                        pOutput.accept(ModBlocks.CONTAMINATED_SOIL.get());
+                        pOutput.accept(ModBlocks.RADIOACTIVE_DUST.get());
+
+                        // 城市建筑与功能方块
+                        pOutput.accept(ModBlocks.TRAFFIC_CONE.get());
+                        pOutput.accept(ModBlocks.CONCRETE_BARRIER.get());
+                        pOutput.accept(ModBlocks.STREET_HYDRANT.get());
+                        pOutput.accept(ModBlocks.RUSTED_DUMPSTER.get());
+                        pOutput.accept(ModBlocks.BROKEN_STREET_LAMP_POST.get());
+                        pOutput.accept(ModBlocks.MANHOLE_COVER.get());
+                        pOutput.accept(ModBlocks.WEATHERED_CONCRETE_PANEL.get());
+                        pOutput.accept(ModBlocks.CRACKED_TILE_FLOOR.get());
+                        pOutput.accept(ModBlocks.SHUTTERED_WINDOW.get());
+                        pOutput.accept(ModBlocks.OFFICE_CUBICLE_WALL.get());
+                        pOutput.accept(ModBlocks.HOSPITAL_CURTAIN.get());
+                        pOutput.accept(ModBlocks.METAL_LOCKER.get());
+                        pOutput.accept(ModBlocks.POLAR_VENT_RADIATOR.get());
+                        pOutput.accept(ModBlocks.INSULATED_BULKHEAD_DOOR.get());
+                        pOutput.accept(ModBlocks.NEON_SIGN_BOARD.get());
+                        pOutput.accept(ModBlocks.RUINED_OBSIDIAN_PILLAR.get());
+                        pOutput.accept(ModBlocks.ANCIENT_BRONZE_BRAZIER.get());
+                        pOutput.accept(ModBlocks.CHARRED_RELIC_ALTAR.get());
                     }).build());
 
     public static void register(IEventBus eventBus) {

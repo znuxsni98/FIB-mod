@@ -27,6 +27,12 @@ import com.mojang.logging.LogUtils;
 import java.lang.reflect.Method;
 import java.util.List;
 
+/**
+ * RTG 同位素热发电机方块实体。
+ * <p>
+ * 定期通过反射查询 Legendary Survival Overhaul 环境温度以计算发电量（0°C 基准 3000 FE/t，
+ * 温差每 1°C 增减 60 FE/t），向左侧输出 Forge Energy，并同步 {@code lit} 状态与护目镜实时数据。
+ */
 public class RTGBlockEntity extends BlockEntity implements IHaveGoggleInformation {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float DEFAULT_TEMP = 20.0f;
@@ -96,6 +102,14 @@ public class RTGBlockEntity extends BlockEntity implements IHaveGoggleInformatio
 
         // 3. 输出能量
         pushEnergy();
+
+        // 3.5 根据发电/储能状态同步 lit 方块状态，驱动模型自发光贴图
+        boolean shouldLit = generation > 0 || energyStorage.getEnergyStored() > 0;
+        BlockState currentState = getBlockState();
+        if (currentState.hasProperty(com.fib.fib.init.block.custom.RTG.LIT)
+                && currentState.getValue(com.fib.fib.init.block.custom.RTG.LIT) != shouldLit) {
+            level.setBlock(worldPosition, currentState.setValue(com.fib.fib.init.block.custom.RTG.LIT, shouldLit), 3);
+        }
 
         // 性能关键：只有当电量确实发生变化时才调用 setChanged() 标脏区块，杜绝满电静止时无休止存盘
         boolean energyChanged = (prevEnergy != energyStorage.getEnergyStored());

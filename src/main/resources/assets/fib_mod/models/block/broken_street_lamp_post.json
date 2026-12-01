@@ -1,0 +1,373 @@
+{
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/block",
+  "texture_size": [
+    16,
+    16
+  ],
+  "textures": {
+    "pole": "fib_mod:block/broken_street_lamp_post",
+    "arm": "fib_mod:block/broken_street_lamp_arm",
+    "particle": "fib_mod:block/broken_street_lamp_post"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        2,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            14,
+            11,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "south": {
+          "uv": [
+            5,
+            14,
+            11,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "east": {
+          "uv": [
+            5,
+            14,
+            11,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "west": {
+          "uv": [
+            5,
+            14,
+            11,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#pole"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        2,
+        6.5
+      ],
+      "to": [
+        9.5,
+        15.5,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            14
+          ],
+          "texture": "#pole"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            14
+          ],
+          "texture": "#pole"
+        },
+        "east": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            14
+          ],
+          "texture": "#pole"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            0.5,
+            9.5,
+            14
+          ],
+          "texture": "#pole"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#pole"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            9.5,
+            9.5
+          ],
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        15,
+        6
+      ],
+      "to": [
+        10,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            0.0,
+            10,
+            1
+          ],
+          "texture": "#pole"
+        },
+        "south": {
+          "uv": [
+            6,
+            0.0,
+            10,
+            1
+          ],
+          "texture": "#pole"
+        },
+        "east": {
+          "uv": [
+            6,
+            0.0,
+            10,
+            1
+          ],
+          "texture": "#pole"
+        },
+        "west": {
+          "uv": [
+            6,
+            0.0,
+            10,
+            1
+          ],
+          "texture": "#pole"
+        },
+        "up": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#pole"
+        },
+        "down": {
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ],
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        13.5,
+        0
+      ],
+      "to": [
+        9,
+        15,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            1,
+            9,
+            2.5
+          ],
+          "texture": "#arm"
+        },
+        "south": {
+          "uv": [
+            7,
+            1,
+            9,
+            2.5
+          ],
+          "texture": "#arm"
+        },
+        "east": {
+          "uv": [
+            9,
+            1,
+            16.0,
+            2.5
+          ],
+          "texture": "#arm"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            1,
+            7,
+            2.5
+          ],
+          "texture": "#arm"
+        },
+        "up": {
+          "uv": [
+            7,
+            0.0,
+            9,
+            7
+          ],
+          "texture": "#arm"
+        },
+        "down": {
+          "uv": [
+            7,
+            9,
+            9,
+            16.0
+          ],
+          "texture": "#arm"
+        }
+      },
+      "rotation": {
+        "angle": -22.5,
+        "axis": "x",
+        "origin": [
+          8,
+          14.5,
+          7
+        ]
+      }
+    },
+    {
+      "from": [
+        7.25,
+        11.5,
+        4
+      ],
+      "to": [
+        8.75,
+        12.75,
+        7.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            3.25,
+            8.75,
+            4.5
+          ],
+          "texture": "#arm"
+        },
+        "south": {
+          "uv": [
+            7.25,
+            3.25,
+            8.75,
+            4.5
+          ],
+          "texture": "#arm"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            3.25,
+            12,
+            4.5
+          ],
+          "texture": "#arm"
+        },
+        "west": {
+          "uv": [
+            4,
+            3.25,
+            7.5,
+            4.5
+          ],
+          "texture": "#arm"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            4,
+            8.75,
+            7.5
+          ],
+          "texture": "#arm"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            8.5,
+            8.75,
+            12
+          ],
+          "texture": "#arm"
+        }
+      },
+      "rotation": {
+        "angle": 22.5,
+        "axis": "x",
+        "origin": [
+          8,
+          12,
+          7
+        ]
+      }
+    }
+  ]
+}

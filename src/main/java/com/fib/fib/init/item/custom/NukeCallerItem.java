@@ -1,6 +1,5 @@
 package com.fib.fib.init.item.custom;
 
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -100,16 +99,10 @@ public class NukeCallerItem extends Item implements GeoItem {
      */
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-            private BlockEntityWithoutLevelRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new com.fib.fib.client.render.item.NukeCallerItemRenderer();
-                }
-                return this.renderer;
-            }
-        });
+        // 仅在客户端侧加载渲染器，避免公共 Item 类直接引用客户端类
+        net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> consumer.accept(
+                        com.fib.fib.client.render.item.NukeCallerItemRenderer.createClientExtensions()));
     }
 }

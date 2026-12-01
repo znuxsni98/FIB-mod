@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "fib_mod:block/metal_locker"
+    },
+    "facing=east": {
+      "model": "fib_mod:block/metal_locker",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "fib_mod:block/metal_locker",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "fib_mod:block/metal_locker",
+      "y": 270
+    }
+  }
+}

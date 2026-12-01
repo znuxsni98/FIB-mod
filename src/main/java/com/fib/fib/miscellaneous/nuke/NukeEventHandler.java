@@ -299,8 +299,46 @@ public class NukeEventHandler {
         }
     }
 
+    /** 玩家登录时同步存档中的迷雾开关与当前所在区块的辐射灰化强度。 */
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            syncFalloutToPlayer(player);
+        }
+    }
+
+    /** 玩家切换维度时同步迷雾开关与新维度当前位置的辐射灰化强度。 */
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(
+            net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            syncFalloutToPlayer(player);
+        }
+    }
+
+    private static void syncFalloutToPlayer(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        float ash = FalloutSavedData.get(level).intensityAt(
+                player.getX(), player.getZ(), level.getGameTime());
+        boolean fog = NukeSettings.get(level).isFog();
+        com.fib.fib.network.ModMessages.sendToPlayer(
+                new com.fib.fib.network.packet.FalloutSyncPacket(ash, fog), player);
+    }
+
+    /** 维度卸载时清理该维度的核爆队列与辐射尘管理器，防止静态 Map 泄漏 ServerLevel。 */
+    @SubscribeEvent
+    public static void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel serverLevel) {
+            NukeExplosion.clearAll(serverLevel);
+            FalloutZoneManager.remove(serverLevel);
+        }
+    }
+
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        NukeExplosion.clearAll();
+        BlockEditQueue.clearAll();
         FalloutZoneManager.clearAll();
+        CallerLockManager.clearAll();
     }
 }

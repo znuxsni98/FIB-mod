@@ -1,0 +1,72 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "fib_mod:block/neon_sign_board_off"
+    },
+    "facing=north,lit=true": [
+      {
+        "model": "fib_mod:block/neon_sign_board_med"
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_gear"
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_coffee"
+      }
+    ],
+    "facing=east,lit=false": {
+      "model": "fib_mod:block/neon_sign_board_off",
+      "y": 90
+    },
+    "facing=east,lit=true": [
+      {
+        "model": "fib_mod:block/neon_sign_board_med",
+        "y": 90
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_gear",
+        "y": 90
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_coffee",
+        "y": 90
+      }
+    ],
+    "facing=south,lit=false": {
+      "model": "fib_mod:block/neon_sign_board_off",
+      "y": 180
+    },
+    "facing=south,lit=true": [
+      {
+        "model": "fib_mod:block/neon_sign_board_med",
+        "y": 180
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_gear",
+        "y": 180
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_coffee",
+        "y": 180
+      }
+    ],
+    "facing=west,lit=false": {
+      "model": "fib_mod:block/neon_sign_board_off",
+      "y": 270
+    },
+    "facing=west,lit=true": [
+      {
+        "model": "fib_mod:block/neon_sign_board_med",
+        "y": 270
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_gear",
+        "y": 270
+      },
+      {
+        "model": "fib_mod:block/neon_sign_board_coffee",
+        "y": 270
+      }
+    ]
+  }
+}

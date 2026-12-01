@@ -1,0 +1,356 @@
+{
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/block",
+  "texture_size": [
+    16,
+    16
+  ],
+  "textures": {
+    "curtain": "fib_mod:block/hospital_curtain",
+    "rail": "fib_mod:block/hospital_curtain_rail",
+    "particle": "fib_mod:block/hospital_curtain"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        15,
+        7.25
+      ],
+      "to": [
+        16,
+        16,
+        8.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            1
+          ],
+          "texture": "#rail"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            1
+          ],
+          "texture": "#rail"
+        },
+        "east": {
+          "uv": [
+            7.25,
+            0.0,
+            8.75,
+            1
+          ],
+          "texture": "#rail"
+        },
+        "west": {
+          "uv": [
+            7.25,
+            0.0,
+            8.75,
+            1
+          ],
+          "texture": "#rail"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            7.25,
+            16.0,
+            8.75
+          ],
+          "texture": "#rail"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            7.25,
+            16.0,
+            8.75
+          ],
+          "texture": "#rail"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0.5,
+        7.5
+      ],
+      "to": [
+        4,
+        15,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            1,
+            16.0,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            1,
+            4,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "west": {
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            7.5,
+            4,
+            8.5
+          ],
+          "texture": "#curtain"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            7.5,
+            4,
+            8.5
+          ],
+          "texture": "#curtain"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        0.5,
+        7.25
+      ],
+      "to": [
+        8,
+        15,
+        8.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            1,
+            12,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "south": {
+          "uv": [
+            4,
+            1,
+            8,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "east": {
+          "uv": [
+            7.75,
+            1,
+            8.75,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "west": {
+          "uv": [
+            7.25,
+            1,
+            8.25,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "up": {
+          "uv": [
+            4,
+            7.25,
+            8,
+            8.25
+          ],
+          "texture": "#curtain"
+        },
+        "down": {
+          "uv": [
+            4,
+            7.75,
+            8,
+            8.75
+          ],
+          "texture": "#curtain"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        0.5,
+        7.75
+      ],
+      "to": [
+        12,
+        15,
+        8.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            1,
+            8,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "south": {
+          "uv": [
+            8,
+            1,
+            12,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "east": {
+          "uv": [
+            7.25,
+            1,
+            8.25,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "west": {
+          "uv": [
+            7.75,
+            1,
+            8.75,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "up": {
+          "uv": [
+            8,
+            7.75,
+            12,
+            8.75
+          ],
+          "texture": "#curtain"
+        },
+        "down": {
+          "uv": [
+            8,
+            7.25,
+            12,
+            8.25
+          ],
+          "texture": "#curtain"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        0.5,
+        7.5
+      ],
+      "to": [
+        16,
+        15,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            1,
+            4,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "south": {
+          "uv": [
+            12,
+            1,
+            16.0,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "east": {
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "west": {
+          "uv": [
+            7.5,
+            1,
+            8.5,
+            15.5
+          ],
+          "texture": "#curtain"
+        },
+        "up": {
+          "uv": [
+            12,
+            7.5,
+            16.0,
+            8.5
+          ],
+          "texture": "#curtain"
+        },
+        "down": {
+          "uv": [
+            12,
+            7.5,
+            16.0,
+            8.5
+          ],
+          "texture": "#curtain"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

@@ -42,19 +42,23 @@ public final class BlockEditQueue {
 
     private static final Map<ServerLevel, BlockEditQueue> QUEUES = new ConcurrentHashMap<>();
 
-    private final Deque<BlockPos> thermalEdits = new ArrayDeque<>();
-    /** 待扫描的列（x,z 打包成 long[]），分 tick 消化。 */
-    private final Deque<long[]> pendingColumns = new ArrayDeque<>();
-    /** 扫描参数快照（每 tick 复用）。 */
-    private int scanYLo;
-    private int scanYTop;
-    private double scanRSqr;
-    private final Deque<BlockPos> glassEdits = new ArrayDeque<>();
+    /** 单次核爆的热辐射参数快照，保证多颗核弹并发时互不串扰。 */
+    private record ThermalOrigin(double centerX, double centerY, double centerZ,
+                                 int yLo, int ySearchTop, double rSqr) {
+    }
 
-    /** 当前队列所属爆心，用于热辐射的距离判定。 */
-    private double centerX;
-    private double centerY;
-    private double centerZ;
+    /** 待扫描列及其所属核爆参数。 */
+    private record PendingColumn(int x, int z, ThermalOrigin origin) {
+    }
+
+    /** 待改写方块及其所属核爆参数。 */
+    private record ThermalEdit(BlockPos pos, ThermalOrigin origin) {
+    }
+
+    private final Deque<ThermalEdit> thermalEdits = new ArrayDeque<>();
+    /** 待扫描的列，分 tick 消化。 */
+    private final Deque<PendingColumn> pendingColumns = new ArrayDeque<>();
+    private final Deque<BlockPos> glassEdits = new ArrayDeque<>();
 
     private BlockEditQueue() {
     }
@@ -76,17 +80,17 @@ public final class BlockEditQueue {
      */
     public static void submit(ServerLevel level, BlockPos center) {
         BlockEditQueue queue = get(level);
-        queue.thermalEdits.clear();
-        queue.pendingColumns.clear();
-        queue.centerX = center.getX() + 0.5D;
-        queue.centerY = center.getY() + 0.5D;
-        queue.centerZ = center.getZ() + 0.5D;
+        // 不清空已有队列：多颗核弹同时引爆时各自追加，互不覆盖
+        double cx = center.getX() + 0.5D;
+        double cy = center.getY() + 0.5D;
+        double cz = center.getZ() + 0.5D;
 
         int r = (int) Math.ceil(NukeExplosion.RADIUS_THERMAL);
         int yLo = Math.max(level.getMinBuildHeight(), center.getY() - NukeExplosion.VERTICAL_HALF_HEIGHT);
         // 搜索上界给到爆心上方 96 格：覆盖地表、树、常见建筑，又不至于每列白扫 384 格。
         int ySearchTop = Math.min(level.getMaxBuildHeight() - 1, center.getY() + 96);
         double rSqr = NukeExplosion.RADIUS_THERMAL * NukeExplosion.RADIUS_THERMAL;
+        ThermalOrigin origin = new ThermalOrigin(cx, cy, cz, yLo, ySearchTop, rSqr);
 
         // 只登记需要扫描的列，真正的地表查询分摊到后续 tick。
         //
@@ -94,17 +98,14 @@ public final class BlockEditQueue {
         // 卡住 3~4 秒，日志里就是 `Can't keep up! Running 3837ms or 76 ticks behind`。
         for (int x = center.getX() - r; x <= center.getX() + r; x++) {
             for (int z = center.getZ() - r; z <= center.getZ() + r; z++) {
-                double dx = x + 0.5D - queue.centerX;
-                double dz = z + 0.5D - queue.centerZ;
+                double dx = x + 0.5D - cx;
+                double dz = z + 0.5D - cz;
                 if (dx * dx + dz * dz > rSqr) {
                     continue;
                 }
-                queue.pendingColumns.add(new long[]{x, z});
+                queue.pendingColumns.add(new PendingColumn(x, z, origin));
             }
         }
-        queue.scanYLo = yLo;
-        queue.scanYTop = ySearchTop;
-        queue.scanRSqr = rSqr;
     }
 
     /**
@@ -118,15 +119,16 @@ public final class BlockEditQueue {
         }
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         while (budget > 0 && !pendingColumns.isEmpty()) {
-            long[] col = pendingColumns.poll();
+            PendingColumn col = pendingColumns.poll();
             budget--;
-            int x = (int) col[0];
-            int z = (int) col[1];
-            double dx = x + 0.5D - centerX;
-            double dz = z + 0.5D - centerZ;
-            int yLo = scanYLo;
-            int ySearchTop = scanYTop;
-            double rSqr = scanRSqr;
+            int x = col.x();
+            int z = col.z();
+            ThermalOrigin origin = col.origin();
+            double dx = x + 0.5D - origin.centerX();
+            double dz = z + 0.5D - origin.centerZ();
+            int yLo = origin.yLo();
+            int ySearchTop = origin.ySearchTop();
+            double rSqr = origin.rSqr();
             {
 
                 // 找这一列「真正的地表」——从世界顶部往下扫到的第一个非空气方块。
@@ -163,11 +165,11 @@ public final class BlockEditQueue {
                     if (st.isAir()) {
                         continue;
                     }
-                    double dy = y + 0.5D - this.centerY;
+                    double dy = y + 0.5D - origin.centerY();
                     if (dx * dx + dy * dy + dz * dz > rSqr) {
                         continue;
                     }
-                    this.thermalEdits.add(cursor.immutable());
+                    this.thermalEdits.add(new ThermalEdit(cursor.immutable(), origin));
                 }
 
                 // 流体额外处理：水/岩浆会继续往下延伸很深，
@@ -186,11 +188,11 @@ public final class BlockEditQueue {
                                 && !NukeBlockRules.isIce(fs)) {
                             break;
                         }
-                        double dy = y + 0.5D - this.centerY;
+                        double dy = y + 0.5D - origin.centerY();
                         if (dx * dx + dy * dy + dz * dz > rSqr) {
                             continue;
                         }
-                        this.thermalEdits.add(cursor.immutable());
+                        this.thermalEdits.add(new ThermalEdit(cursor.immutable(), origin));
                     }
                 }
             }
@@ -209,7 +211,7 @@ public final class BlockEditQueue {
      */
     public static void submitFragileGlass(ServerLevel level, BlockPos center) {
         BlockEditQueue queue = get(level);
-        queue.glassEdits.clear();
+        // 不清空已有玻璃队列，允许并发核爆叠加
 
         int radius = (int) Math.ceil(NukeExplosion.RADIUS_SHOCKWAVE_2);
         int chunkRadius = (radius >> 4) + 1;
@@ -301,7 +303,9 @@ public final class BlockEditQueue {
      *   <li>实心方块顶面随机点火</li>
      * </ul>
      */
-    private void applyThermal(ServerLevel level, BlockPos pos) {
+    private void applyThermal(ServerLevel level, ThermalEdit edit) {
+        BlockPos pos = edit.pos();
+        ThermalOrigin origin = edit.origin();
         BlockState state = level.getBlockState(pos);
         if (state.isAir()) {
             return;
@@ -333,7 +337,7 @@ public final class BlockEditQueue {
 
         // 木头：碳化
         if (NukeBlockRules.isWood(state) || NukeBlockRules.isOtherWood(state)) {
-            double dist = Math.sqrt(pos.distToCenterSqr(centerX, pos.getY() + 0.5D, centerZ));
+            double dist = Math.sqrt(pos.distToCenterSqr(origin.centerX(), pos.getY() + 0.5D, origin.centerZ()));
             if (NukeBlockRules.isNetherWood(state) && dist > 85.0D) {
                 return; // 85 格外下界木不替换
             }
@@ -431,8 +435,19 @@ public final class BlockEditQueue {
         BlockEditQueue queue = QUEUES.remove(level);
         if (queue != null) {
             queue.thermalEdits.clear();
+            queue.pendingColumns.clear();
             queue.glassEdits.clear();
         }
+    }
+
+    /** 服务器停止时清空所有维度的方块改写队列。 */
+    public static void clearAll() {
+        for (BlockEditQueue queue : QUEUES.values()) {
+            queue.thermalEdits.clear();
+            queue.pendingColumns.clear();
+            queue.glassEdits.clear();
+        }
+        QUEUES.clear();
     }
 
     public static boolean isEmpty(ServerLevel level) {

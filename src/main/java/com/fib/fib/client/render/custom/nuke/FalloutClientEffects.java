@@ -45,15 +45,16 @@ public class FalloutClientEffects {
     /** 上次收到同步包时的游戏时间。 */
     private static long lastSyncTick;
 
-    /** 由 {@code FalloutSyncPacket} 调用。 */
-    public static void onSync(float amount) {
+    /** 由 {@code FalloutSyncPacket} 调用，同时同步灰化强度与迷雾开关。 */
+    public static void onSync(float amount, boolean fog) {
+        fogEnabled = fog;
         targetAsh = Mth.clamp(amount, 0.0F, 1.0F);
         lastSyncTick = gameTime();
+    }
 
-        // 服务端说「不在区域」→ 立即开始淡出（不硬切，靠 tick 平滑降下来）
-        if (targetAsh <= 0.0F) {
-            // 什么都不做，交给 tick 里的淡出逻辑
-        }
+    /** 兼容旧调用：仅更新灰化强度，保持当前迷雾开关不变。 */
+    public static void onSync(float amount) {
+        onSync(amount, fogEnabled);
     }
 
     public static boolean isFogEnabled() {

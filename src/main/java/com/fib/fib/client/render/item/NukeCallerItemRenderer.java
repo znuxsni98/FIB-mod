@@ -5,8 +5,10 @@ import com.fib.fib.client.render.ItemDisplayTransform;
 import com.fib.fib.init.item.custom.NukeCallerItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
 
@@ -25,6 +27,24 @@ public class NukeCallerItemRenderer extends GeoItemRenderer<NukeCallerItem> {
 
     public NukeCallerItemRenderer() {
         super(new NukeCallerItemModel());
+    }
+
+    /**
+     * 创建客户端物品渲染扩展（供 {@link NukeCallerItem#initializeClient} 延迟调用，
+     * 避免公共 Item 类直接 import {@code net.minecraft.client.*}）。
+     */
+    public static IClientItemExtensions createClientExtensions() {
+        return new IClientItemExtensions() {
+            private BlockEntityWithoutLevelRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (this.renderer == null) {
+                    this.renderer = new NukeCallerItemRenderer();
+                }
+                return this.renderer;
+            }
+        };
     }
 
     @Override

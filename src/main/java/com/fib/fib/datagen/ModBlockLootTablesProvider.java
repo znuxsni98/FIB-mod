@@ -37,11 +37,32 @@ public class ModBlockLootTablesProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.CARBONIZED_LOG.get());
         dropSelf(ModBlocks.CARBONIZED_PLANKS.get());
         dropSelf(ModBlocks.CONTAMINATED_SOIL.get());
-        dropSelf(ModBlocks.CONTAMINATED_SOIL.get());
+        dropSelf(ModBlocks.RADIOACTIVE_DUST.get());
         dropSelf(ModBlocks.CARBONIZED_STAIRS.get());
         dropSelf(ModBlocks.CARBONIZED_SLAB.get());
         dropSelf(ModBlocks.CHARRED_WOOD_PILE.get());
         dropSelf(ModBlocks.LARGE_CHARRED_WOOD_PILE.get());
+
+        // 城市建筑与功能方块
+        dropSelf(ModBlocks.TRAFFIC_CONE.get());
+        dropSelf(ModBlocks.CONCRETE_BARRIER.get());
+        dropSelf(ModBlocks.STREET_HYDRANT.get());
+        dropSelf(ModBlocks.RUSTED_DUMPSTER.get());
+        dropSelf(ModBlocks.BROKEN_STREET_LAMP_POST.get());
+        dropSelf(ModBlocks.MANHOLE_COVER.get());
+        dropSelf(ModBlocks.WEATHERED_CONCRETE_PANEL.get());
+        dropSelf(ModBlocks.CRACKED_TILE_FLOOR.get());
+        dropSelf(ModBlocks.SHUTTERED_WINDOW.get());
+        dropSelf(ModBlocks.OFFICE_CUBICLE_WALL.get());
+        dropSelf(ModBlocks.HOSPITAL_CURTAIN.get());
+        dropSelf(ModBlocks.METAL_LOCKER.get());
+        dropSelf(ModBlocks.POLAR_VENT_RADIATOR.get());
+        add(ModBlocks.INSULATED_BULKHEAD_DOOR.get(),
+                block -> createDoorTable(ModBlocks.INSULATED_BULKHEAD_DOOR.get()));
+        dropSelf(ModBlocks.NEON_SIGN_BOARD.get());
+        dropSelf(ModBlocks.RUINED_OBSIDIAN_PILLAR.get());
+        dropSelf(ModBlocks.ANCIENT_BRONZE_BRAZIER.get());
+        dropSelf(ModBlocks.CHARRED_RELIC_ALTAR.get());
     }
 
     @Override

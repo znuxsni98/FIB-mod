@@ -747,12 +747,22 @@ public final class NukeExplosion {
         DetonateLater.scheduleSound(level, centerPos, delayTicks);
     }
 
-    /** 维度卸载或服务器关闭时清理静态队列。 */
+    /** 维度卸载时清理该维度的静态队列与强加载记录。 */
     public static void clearAll(ServerLevel level) {
         DelayedDamage.clear(level);
         ShockwaveReturn.clear(level);
         BlockEditQueue.clear(level);
+        DetonateLater.clear(level);
         FORCED.remove(level);
+    }
+
+    /** 服务器关闭时清理所有维度的静态队列与强加载记录。 */
+    public static void clearAll() {
+        DelayedDamage.clearAll();
+        ShockwaveReturn.clearAll();
+        BlockEditQueue.clearAll();
+        DetonateLater.clearAll();
+        FORCED.clear();
     }
 
     // ==================================================================
@@ -812,6 +822,10 @@ public final class NukeExplosion {
         static void clear(ServerLevel level) {
             QUEUE.remove(level);
         }
+
+        static void clearAll() {
+            QUEUE.clear();
+        }
     }
 
     // ==================================================================
@@ -869,6 +883,10 @@ public final class NukeExplosion {
 
         static void clear(ServerLevel level) {
             QUEUE.remove(level);
+        }
+
+        static void clearAll() {
+            QUEUE.clear();
         }
     }
 
@@ -969,6 +987,14 @@ public final class NukeExplosion {
                     list.remove(task);
                 }
             }
+        }
+
+        static void clear(ServerLevel level) {
+            QUEUE.remove(level);
+        }
+
+        static void clearAll() {
+            QUEUE.clear();
         }
     }
 }

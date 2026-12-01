@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "fib_mod:block/broken_street_lamp_post"
+    },
+    "facing=east": {
+      "model": "fib_mod:block/broken_street_lamp_post",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "fib_mod:block/broken_street_lamp_post",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "fib_mod:block/broken_street_lamp_post",
+      "y": 270
+    }
+  }
+}

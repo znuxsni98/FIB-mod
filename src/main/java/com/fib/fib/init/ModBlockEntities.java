@@ -123,6 +123,17 @@ public class ModBlockEntities {
                     ).build(null)
             );
 
+    /** 城市建筑通用储物容器方块实体（垃圾斗、铁皮储物柜共用）。 */
+    public static final RegistryObject<BlockEntityType<CityContainerBlockEntity>>
+            CITY_CONTAINER_BE =
+            BLOCK_ENTITIES.register("city_container_be", () ->
+                    BlockEntityType.Builder.of(
+                            CityContainerBlockEntity::new,
+                            ModBlocks.RUSTED_DUMPSTER.get(),
+                            ModBlocks.METAL_LOCKER.get()
+                    ).build(null)
+            );
+
 
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);

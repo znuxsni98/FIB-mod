@@ -668,6 +668,12 @@ public class NukeCallerClientHandler {
         lockProgress = 0;
         lockActive = false;
         lastRightDown = false;
+        rightMouseDown = false;
+        holding = false;
+        heldTicks = 0;
+        countdownTicks = -1;
+        blastHeight = 0;
+        groundKnown = false;
     }
 
     /**

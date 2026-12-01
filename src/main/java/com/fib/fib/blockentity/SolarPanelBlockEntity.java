@@ -31,6 +31,12 @@ import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.Nonnull;
 
+/**
+ * 太阳能板方块实体。
+ * <p>
+ * 负责白天受光发电、左右同向无控制器从板阵列拓扑扫描、向背面输出 Forge Energy，
+ * 持久化并同步 {@code Energy} 与 {@code HasController} 状态，并支持机械动力工程师护目镜实时信息展示。
+ */
 public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInformation {
 
     // ==================== 发电参数常量 ====================
@@ -81,11 +87,15 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
     private List<BlockPos> cachedLinkedPanels = null;
     private int topologyScanCooldown = 0;
 
+    /** 判断当前方块状态是否已安装控制器（以 BlockState 为唯一真值）。 */
+    private static boolean hasControllerState(BlockState state) {
+        return state.hasProperty(Solar_Panel.HAS_CONTROLLER) && state.getValue(Solar_Panel.HAS_CONTROLLER);
+    }
+
     public void tick() {
         if (level == null || level.isClientSide) return;
         BlockState state = getBlockState();
-        if (!state.hasProperty(Solar_Panel.HAS_CONTROLLER)
-                || !state.getValue(Solar_Panel.HAS_CONTROLLER)) return;
+        if (!hasControllerState(state)) return;
 
         // 1. 发电量取自快照（与护目镜显示同一套算法，见 computeSnapshot）
         int generation = computeSnapshot().totalGeneration();
@@ -157,9 +167,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
         BlockState state = getBlockState();
         Direction facing = state.hasProperty(Solar_Panel.FACING)
                 ? state.getValue(Solar_Panel.FACING) : Direction.NORTH;
-        boolean hasController = state.hasProperty(Solar_Panel.HAS_CONTROLLER)
-                && state.getValue(Solar_Panel.HAS_CONTROLLER);
-        if (!hasController || level == null) {
+        if (!hasControllerState(state) || level == null) {
             return new GenerationSnapshot(facing, false, 0, 0, 1);
         }
 
@@ -206,8 +214,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
     private List<BlockPos> findLinkedPanels() {
         List<BlockPos> linked = new ArrayList<>();
         BlockState state = getBlockState();
-        if (!state.hasProperty(Solar_Panel.HAS_CONTROLLER)
-                || !state.getValue(Solar_Panel.HAS_CONTROLLER)) {
+        if (!hasControllerState(state)) {
             return linked;
         }
         Direction facing = state.getValue(Solar_Panel.FACING);
@@ -231,7 +238,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
         if (level == null) return false;
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof Solar_Panel)) return false;
-        if (state.getValue(Solar_Panel.HAS_CONTROLLER)) return false; // 另一台控制器：各自成组
+        if (hasControllerState(state)) return false; // 另一台控制器：各自成组
         return state.getValue(Solar_Panel.FACING) == requiredFacing;
     }
 
@@ -252,7 +259,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
             otherDist++;
             BlockState s = level.getBlockState(p);
             if (!(s.getBlock() instanceof Solar_Panel)) break;
-            if (s.getValue(Solar_Panel.HAS_CONTROLLER)) {
+            if (hasControllerState(s)) {
                 if (s.getValue(Solar_Panel.FACING) == facing) otherMaster = p;
                 break; // 任何控制器都截断链条
             }
@@ -335,8 +342,7 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
     public <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, Direction side) {
         if (cap == ForgeCapabilities.ENERGY) {
             BlockState state = getBlockState();
-            if (!state.hasProperty(Solar_Panel.HAS_CONTROLLER)
-                    || !state.getValue(Solar_Panel.HAS_CONTROLLER)) {
+            if (!hasControllerState(state)) {
                 return LazyOptional.empty();
             }
             // 只有背面给完整储能；side == null 或其它面给只读视图（能读不能抽/注）
@@ -437,18 +443,12 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
      * BlockEntity.getUpdatePacket() 默认返回 null，而 ChunkHolder.broadcastBlockEntity 只在该包
      * 非 null 时才发送 —— 所以只调 level.sendBlockUpdated(...) 只广播了方块状态、BE 数据不会跟着走，
      * 客户端那边的储能就一直是 0（Jade 读服务端能力，所以它看着正常，护目镜会露馅）。
+     * 客户端收到后由父类 handleUpdateTag -> load(tag) 自动完成反序列化。
      */
     @Nullable
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
-    }
-
-    @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        super.handleUpdateTag(tag);
-        int energy = tag.getInt("Energy");
-        energyStorage.setEnergy(Math.max(0, Math.min(energy, MAX_ENERGY)));
     }
     //========================== 护目镜 =====================
     /** 本模组命名空间的语言构建器（LangBuilder 会把 key 拼成 "fib_mod.<key>"） */
@@ -465,12 +465,8 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
      */
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
-        BlockState state = getBlockState();
-        boolean hasController = state.hasProperty(Solar_Panel.HAS_CONTROLLER)
-                && state.getValue(Solar_Panel.HAS_CONTROLLER);
-
         // 从板（无控制器）：不独立发电，只提示归属
-        if (!hasController) {
+        if (!hasControllerState(getBlockState())) {
             lang().translate("gui.goggles.solar_panel.slave")
                     .style(ChatFormatting.GRAY)
                     .forGoggles(tooltip);

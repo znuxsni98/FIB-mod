@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 呼叫器的「长按锁定 → 倒计时 → 核弹下落」状态机（服务端权威）。
@@ -175,6 +176,8 @@ public final class CallerLockManager {
         if (!st.locking) {
             return;
         }
+        // 在任何提前返回之前同步爆炸高度，避免空气格回退等分支漏更新
+        st.blastHeight = Math.max(0, Math.min(MAX_BLAST_HEIGHT, blastHeight));
         // 距离校验：按玩家到目标方块的水平距离算，放宽到 MAX_LOCK_DISTANCE
         double dx = pos.getX() + 0.5D - player.getX();
         double dz = pos.getZ() + 0.5D - player.getZ();
@@ -195,7 +198,6 @@ public final class CallerLockManager {
             player.displayClientMessage(Component.translatable("fib_mod.caller.no_target"), true);
             return;
         }
-        st.blastHeight = Math.max(0, Math.min(MAX_BLAST_HEIGHT, blastHeight));
         st.target = pos.immutable();
     }
 
@@ -288,6 +290,8 @@ public final class CallerLockManager {
     // ==================================================================
 
     private static final Map<Long, PendingStrike> PENDING = new ConcurrentHashMap<>();
+    /** 自增序列号，避免 {@code launchAt * 31 + target} 发生键冲突。 */
+    private static final AtomicLong NEXT_STRIKE_ID = new AtomicLong(1L);
 
     /** 一颗已锁定、正在倒计时的核弹（即使玩家下线也照样落）。 */
     public static final class PendingStrike {
@@ -355,7 +359,7 @@ public final class CallerLockManager {
 
     /** 登记一颗待发核弹。 */
     private static void registerPending(ServerPlayer player, BlockPos target, long launchAt, int blastHeight) {
-        PENDING.put(launchAt * 31L + target.asLong(),
+        PENDING.put(NEXT_STRIKE_ID.getAndIncrement(),
                 new PendingStrike(player.level().dimension(), target.immutable(), launchAt, blastHeight,
                         player.getGameProfile().getName()));
     }
@@ -379,6 +383,12 @@ public final class CallerLockManager {
         if (st != null) {
             st.reset();
         }
+    }
+
+    /** 服务器停止时清空所有锁定状态与待发核弹队列。 */
+    public static void clearAll() {
+        STATES.clear();
+        PENDING.clear();
     }
 
     /** 供客户端 HUD 查询（仅服务端使用）。 */

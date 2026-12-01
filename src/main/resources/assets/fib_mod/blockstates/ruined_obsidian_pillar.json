@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "fib_mod:block/ruined_obsidian_pillar",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "fib_mod:block/ruined_obsidian_pillar"
+    },
+    "axis=z": {
+      "model": "fib_mod:block/ruined_obsidian_pillar",
+      "x": 90
+    }
+  }
+}

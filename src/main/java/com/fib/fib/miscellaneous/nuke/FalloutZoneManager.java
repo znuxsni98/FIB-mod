@@ -65,6 +65,11 @@ public final class FalloutZoneManager {
         INSTANCES.clear();
     }
 
+    /** 维度卸载时移除对应实例，避免持有已卸载的 ServerLevel 引用。 */
+    public static void remove(ServerLevel level) {
+        INSTANCES.remove(level);
+    }
+
     /** 每 tick 推进一次（由 {@link NukeExplosion#tickQueues} 调用）。 */
     public void tick(ServerLevel level) {
         long now = level.getGameTime();
@@ -91,11 +96,12 @@ public final class FalloutZoneManager {
         }
     }
 
-    /** 把「玩家所处区块的灰化强度」同步给客户端，用于雾色。 */
+    /** 把「玩家所处区块的灰化强度」与迷雾开关同步给客户端，用于雾色渲染。 */
     private void syncGreyness(ServerLevel level, FalloutSavedData data, long now) {
+        boolean fogEnabled = NukeSettings.get(level).isFog();
         for (var player : level.players()) {
             float amount = data.intensityAt(player.getX(), player.getZ(), now);
-            ModMessages.sendToPlayer(new FalloutSyncPacket(amount), player);
+            ModMessages.sendToPlayer(new FalloutSyncPacket(amount, fogEnabled), player);
         }
     }
 

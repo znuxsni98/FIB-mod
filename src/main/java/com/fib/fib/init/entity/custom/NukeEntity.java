@@ -1,5 +1,7 @@
 package com.fib.fib.init.entity.custom;
 
+import java.util.UUID;
+
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.entity.ModEntities;
 import com.fib.fib.miscellaneous.nuke.NukeExplosion;
@@ -60,6 +62,8 @@ public class NukeEntity extends Entity implements GeoEntity {
     private boolean ticketHeld;
     /** 发起核爆的玩家（可为 null，例如指令/装置触发）。 */
     private ServerPlayer owner;
+    /** 发起核爆玩家的 UUID（持久化到 NBT，重启/跨维度后延迟解析）。 */
+    private UUID ownerUUID;
 
     /**
      * 爆炸高度：相对目标地表的格数。
@@ -82,6 +86,7 @@ public class NukeEntity extends Entity implements GeoEntity {
         this(ModEntities.NUKE.get(), level);
         this.setTarget(target);
         this.owner = owner;
+        this.ownerUUID = owner != null ? owner.getUUID() : null;
     }
 
     @Override
@@ -208,9 +213,26 @@ public class NukeEntity extends Entity implements GeoEntity {
         // 爆心 = 目标地表上方 blastHeight 格（0 就是贴地）
         Vec3 center = new Vec3(target.getX() + 0.5D,
                 target.getY() + 1.0D + this.blastHeight, target.getZ() + 0.5D);
-        NukeExplosion.detonate(level, center, this.owner);
+        NukeExplosion.detonate(level, center, resolveOwner(level));
         NukeExplosion.releaseForceLoad(level, target);
         this.discard();
+    }
+
+    /**
+     * 延迟解析发起核爆的玩家：优先复用缓存引用，若已失效或从存档恢复则按 {@link #ownerUUID} 查询。
+     */
+    private ServerPlayer resolveOwner(ServerLevel level) {
+        if (this.owner != null && !this.owner.isRemoved()) {
+            return this.owner;
+        }
+        if (this.ownerUUID != null) {
+            var player = level.getPlayerByUUID(this.ownerUUID);
+            if (player instanceof ServerPlayer sp) {
+                this.owner = sp;
+                return sp;
+            }
+        }
+        return null;
     }
 
     /**
@@ -221,9 +243,8 @@ public class NukeEntity extends Entity implements GeoEntity {
      */
     private void spawnClientTrail() {
         var level = this.level();
-        var player = net.minecraft.client.Minecraft.getInstance().player;
         // 160 格外没必要再画（粒子在屏幕上也就一两个像素）
-        if (player != null && player.distanceToSqr(this) > 160.0D * 160.0D) {
+        if (level.getNearestPlayer(this, 160.0D) == null) {
             return;
         }
         for (int i = 0; i < 3; i++) {
@@ -275,12 +296,26 @@ public class NukeEntity extends Entity implements GeoEntity {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.put("Target", net.minecraft.nbt.NbtUtils.writeBlockPos(this.getTarget()));
+        tag.putInt("BlastHeight", this.blastHeight);
+        tag.putBoolean("Inert", this.isInert());
+        if (this.ownerUUID != null) {
+            tag.putUUID("OwnerUUID", this.ownerUUID);
+        }
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.contains("Target")) {
             this.setTarget(net.minecraft.nbt.NbtUtils.readBlockPos(tag.getCompound("Target")));
+        }
+        if (tag.contains("BlastHeight")) {
+            this.blastHeight = Math.max(0, Math.min(MAX_BLAST_HEIGHT, tag.getInt("BlastHeight")));
+        }
+        if (tag.contains("Inert")) {
+            this.setInert(tag.getBoolean("Inert"));
+        }
+        if (tag.hasUUID("OwnerUUID")) {
+            this.ownerUUID = tag.getUUID("OwnerUUID");
         }
     }
 
