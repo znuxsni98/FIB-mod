@@ -330,7 +330,10 @@ public final class NukeExplosion {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 }
             } else {
-                if (!survivesBlast(state) && NukeBlockRules.isDestructible(level, pos, state)) {
+                // 爆轰层边缘（14~RADIUS_BLAST）：少量石头直接熔成岩浆源（合并到单次循环，避免二次遍历）
+                if (dist >= 14.0D && state.is(Blocks.STONE) && level.random.nextFloat() < 0.06F) {
+                    level.setBlock(pos, Blocks.LAVA.defaultBlockState(), 2);
+                } else if (!survivesBlast(state) && NukeBlockRules.isDestructible(level, pos, state)) {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 }
             }
@@ -339,18 +342,6 @@ public final class NukeExplosion {
         // 爆心外一圈：表层土壤立即烧成污染土
         // （不必等辐射区慢慢扩散，这样爆后立刻就能看到焦土）
         scorchSurfaceSoil(level, center);
-
-        // 爆轰层边缘：少量石头变岩浆源
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r16, -r16, -r16), center.offset(r16, r16, r16))) {
-            double sqr = pos.distToCenterSqr(
-                    center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
-            if (sqr < 14.0D * 14.0D || sqr > RADIUS_BLAST * RADIUS_BLAST) {
-                continue;
-            }
-            if (level.getBlockState(pos).is(Blocks.STONE) && level.random.nextFloat() < 0.06F) {
-                level.setBlock(pos, Blocks.LAVA.defaultBlockState(), 2);
-            }
-        }
     }
 
     /**
@@ -439,85 +430,12 @@ public final class NukeExplosion {
             }
         }
 
-        // 冲击波还能推动轻型方块（沙子、雪层、花、掉落中的方块等）
-        pushLooseBlocks(level, center);
+        // 冲击波还能推动轻型方块（沙子、雪层、花、树叶等）：改为分 tick 区块段扫描，避免引爆瞬间卡死主线程
+        BlockEditQueue.submitLooseBlocks(level, BlockPos.containing(center), MAX_LOOSE_DROPS);
     }
 
-    /**
-     * 第一冲击波推动「松散方块」。
-     *
-     * <p>只处理真正会被风吹动的东西：雪层、沙子/沙砾类、花草、火把、掉落物形态的方块。
-     * 石头、泥土这类不会被推走——否则一次核爆把地形推平会非常诡异，也很卡。</p>
-     *
-     * <p>实现上把可推动的方块直接变成掉落物再给一个初速度，
-     * 这样它会被原版的 item 物理带着飞出去，观感最自然。</p>
-     */
-    private static void pushLooseBlocks(ServerLevel level, Vec3 center) {
-        int r = (int) Math.ceil(RADIUS_SHOCKWAVE);
-        int yLo = Math.max(level.getMinBuildHeight(), (int) center.y - 24);
-        int yHi = Math.min(level.getMaxBuildHeight() - 1, (int) center.y + 24);
-        double rSqr = RADIUS_SHOCKWAVE * RADIUS_SHOCKWAVE;
-
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        // 本 tick 允许生成的掉落物预算
-        int dropBudget = MAX_LOOSE_DROPS;
-        for (int x = (int) center.x - r; x <= (int) center.x + r; x++) {
-            for (int z = (int) center.z - r; z <= (int) center.z + r; z++) {
-                double dx = x + 0.5D - center.x;
-                double dz = z + 0.5D - center.z;
-                if (dx * dx + dz * dz > rSqr) {
-                    continue;
-                }
-                for (int y = yLo; y <= yHi; y++) {
-                    cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    if (!isLooseBlock(state)) {
-                        continue;
-                    }
-                    double dy = y + 0.5D - center.y;
-                    double distSqr = dx * dx + dy * dy + dz * dz;
-                    if (distSqr > rSqr) {
-                        continue;
-                    }
-                    double dist = Math.sqrt(distSqr);
-                    double strength = 1.0D - (dist / RADIUS_SHOCKWAVE);
-                    if (strength <= 0.0D) {
-                        continue;
-                    }
-
-                    // 概率随距离衰减：近处几乎全部飞走，远处只有零星几块
-                    if (level.random.nextDouble() > strength) {
-                        continue;
-                    }
-
-                    // 变成掉落物并给初速度
-                    BlockPos immutable = cursor.immutable();
-                    // 超出上限的方块直接消失，不生成实体
-                    if (dropBudget <= 0) {
-                        level.removeBlock(immutable, false);
-                        continue;
-                    }
-                    java.util.List<net.minecraft.world.item.ItemStack> drops =
-                            Block.getDrops(state, level, immutable, null);
-                    level.removeBlock(immutable, false);
-                    dropBudget--;
-                    for (net.minecraft.world.item.ItemStack drop : drops) {
-                        net.minecraft.world.entity.item.ItemEntity item =
-                                new net.minecraft.world.entity.item.ItemEntity(level,
-                                        immutable.getX() + 0.5D, immutable.getY() + 0.5D,
-                                        immutable.getZ() + 0.5D, drop);
-                        item.setDeltaMovement(dx * 0.08D * strength,
-                                0.25D + strength * 0.5D,
-                                dz * 0.08D * strength);
-                        level.addFreshEntity(item);
-                    }
-                }
-            }
-        }
-    }
-
-    /** 会被风吹动的方块。 */
-    private static boolean isLooseBlock(BlockState state) {
+    /** 会被风吹动的方块（供 BlockEditQueue 分 tick 扫描调用）。 */
+    static boolean isLooseBlock(BlockState state) {
         if (state.isAir()) {
             return false;
         }
