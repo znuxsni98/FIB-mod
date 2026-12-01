@@ -299,16 +299,16 @@ public class ModBlocks {
                             .sound(SoundType.WOOD)
                             .noOcclusion()));
 
-    /** 医院病床隔帘：可穿过、左右无缝拼接。 */
+    /** 医院病床隔帘：可穿过、左右及上下无缝拼接。 */
     public static final RegistryObject<Block> HOSPITAL_CURTAIN =
-            registryBlock("hospital_curtain", () -> new HorizontalModelBlock(
+            registryBlock("hospital_curtain", () -> new com.fib.fib.init.block.custom.city.HospitalCurtainBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.WOOL)
                             .strength(0.5F)
                             .sound(SoundType.WOOL)
                             .noCollission()
                             .noOcclusion(),
-                    Block.box(0, 0, 7, 16, 16, 9), true));
+                    Block.box(0, 0, 7, 16, 16, 9)));
 
     /** 双门铁皮储物柜：27 格可战利品化容器方块。 */
     public static final RegistryObject<Block> METAL_LOCKER =
@@ -355,14 +355,15 @@ public class ModBlocks {
                             .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 12 : 0),
                     Block.box(1, 2, 12.75, 15, 14, 16), true, true));
 
-    /** 刻纹黑曜石断柱：支持三轴旋转。 */
+    /** 刻纹黑曜石断柱：支持三轴旋转，非完整立方体需禁用遮挡剔除。 */
     public static final RegistryObject<Block> RUINED_OBSIDIAN_PILLAR =
             registryBlock("ruined_obsidian_pillar", () -> new RotatedPillarBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.COLOR_BLACK)
                             .strength(15.0F, 600.0F)
                             .sound(SoundType.STONE)
-                            .requiresCorrectToolForDrops()));
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()));
 
     /** 古代青铜巨型火盆：点亮时 14 级光照并产生火焰粒子。 */
     public static final RegistryObject<Block> ANCIENT_BRONZE_BRAZIER =

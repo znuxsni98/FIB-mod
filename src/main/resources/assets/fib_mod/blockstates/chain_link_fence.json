@@ -1,13 +1,25 @@
 {
   "multipart": [
     {
+      "when": {
+        "up": "false"
+      },
       "apply": {
         "model": "fib_mod:block/chain_link_fence_post"
       }
     },
     {
       "when": {
-        "north": "true"
+        "up": "true"
+      },
+      "apply": {
+        "model": "fib_mod:block/chain_link_fence_post_tall"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "up": "false"
       },
       "apply": {
         "model": "fib_mod:block/chain_link_fence_side",
@@ -16,7 +28,8 @@
     },
     {
       "when": {
-        "east": "true"
+        "east": "true",
+        "up": "false"
       },
       "apply": {
         "model": "fib_mod:block/chain_link_fence_side",
@@ -26,7 +39,8 @@
     },
     {
       "when": {
-        "south": "true"
+        "south": "true",
+        "up": "false"
       },
       "apply": {
         "model": "fib_mod:block/chain_link_fence_side",
@@ -36,10 +50,54 @@
     },
     {
       "when": {
-        "west": "true"
+        "west": "true",
+        "up": "false"
       },
       "apply": {
         "model": "fib_mod:block/chain_link_fence_side",
+        "y": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "fib_mod:block/chain_link_fence_side_tall",
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "fib_mod:block/chain_link_fence_side_tall",
+        "y": 90,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "fib_mod:block/chain_link_fence_side_tall",
+        "y": 180,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "up": "true"
+      },
+      "apply": {
+        "model": "fib_mod:block/chain_link_fence_side_tall",
         "y": 270,
         "uvlock": true
       }

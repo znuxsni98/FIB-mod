@@ -62,19 +62,24 @@ public class CharredWoodPileRenderer extends GeoBlockRenderer<CharredWoodPileBlo
                                com.mojang.blaze3d.vertex.VertexConsumer buffer,
                                boolean isReRender, float partialTick, int packedLight,
                                int packedOverlay, float red, float green, float blue, float alpha) {
+        poseStack.pushPose();
         BlockState state = animatable.getBlockState();
         if (state.hasProperty(com.fib.fib.init.block.custom.nuke.CharredWoodPileBlock.FACING)) {
             net.minecraft.core.Direction facing =
                     state.getValue(com.fib.fib.init.block.custom.nuke.CharredWoodPileBlock.FACING);
+            // 绕方块中心 (0.5, 0, 0.5) 旋转，避免绕原点 (0,0,0) 旋转导致模型偏移一格
+            poseStack.translate(0.5D, 0.0D, 0.5D);
             switch (facing) {
                 case EAST -> poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90));
                 case SOUTH -> poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
                 case WEST -> poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(270));
                 default -> { }
             }
+            poseStack.translate(-0.5D, 0.0D, -0.5D);
         }
         super.actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer,
                 isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+        poseStack.popPose();
     }
 
     /**

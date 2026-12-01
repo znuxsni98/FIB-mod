@@ -210,15 +210,6 @@
           ],
           "texture": "#barb"
         }
-      },
-      "rotation": {
-        "angle": 22.5,
-        "axis": "z",
-        "origin": [
-          8,
-          16,
-          4
-        ]
       }
     }
   ],

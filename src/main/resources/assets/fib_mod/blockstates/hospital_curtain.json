@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,up=false": {
       "model": "fib_mod:block/hospital_curtain"
     },
-    "facing=east": {
+    "facing=north,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle"
+    },
+    "facing=east,up=false": {
       "model": "fib_mod:block/hospital_curtain",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle",
+      "y": 90
+    },
+    "facing=south,up=false": {
       "model": "fib_mod:block/hospital_curtain",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle",
+      "y": 180
+    },
+    "facing=west,up=false": {
       "model": "fib_mod:block/hospital_curtain",
+      "y": 270
+    },
+    "facing=west,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle",
       "y": 270
     }
   }

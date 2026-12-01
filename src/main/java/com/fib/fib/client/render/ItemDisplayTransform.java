@@ -110,9 +110,9 @@ public final class ItemDisplayTransform {
                     apply(poseStack, 0.25F, thirdY, 0.5F, -141.5F, -75.0F, -166.0F, 0.6F, false);
             case THIRD_PERSON_LEFT_HAND ->
                     apply(poseStack, 0.25F, thirdY, 0.5F, -141.5F, 100.0F, 166.0F, 0.6F, true);
-            // GUI：物品栏图标单独处理，位置居中、稍微放大
+            // GUI：物品栏图标单独处理，向下与向左微调居中，避免偏右上角
             case GUI ->
-                    apply(poseStack, -0.25F, -2.5F, 0.0F, -146.99F, -51.37F, -134.1F, 0.9F, false);
+                    apply(poseStack, -1.25F, -5.5F, 0.0F, -146.99F, -51.37F, -134.1F, 0.82F, false);
             case GROUND ->
                     apply(poseStack, 0.0F, groundY, 0.0F, 0.0F, 0.0F, 0.0F, 0.8F, false);
             case FIXED ->
