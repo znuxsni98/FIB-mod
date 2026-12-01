@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "fib_mod:block/carbonized_planks",
+    "top": "fib_mod:block/carbonized_planks",
+    "side": "fib_mod:block/carbonized_planks"
+  }
+}

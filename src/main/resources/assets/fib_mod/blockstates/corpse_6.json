@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "fib_mod:block/corpse_6"
+    },
+    "facing=east": {
+      "model": "fib_mod:block/corpse_6",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "fib_mod:block/corpse_6",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "fib_mod:block/corpse_6",
+      "y": 270
+    }
+  }
+}

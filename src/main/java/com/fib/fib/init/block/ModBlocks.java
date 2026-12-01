@@ -51,23 +51,47 @@ public class ModBlocks {
       public static final RegistryObject<Block> CORPSE_2 =
             registryBlock("corpse_2", () -> new Corpse_2(BlockBehaviour.Properties.of().noOcclusion()));
 
+      /** 尸体姿势 3（仰卧）：27 格可搜刮容器，水平四向放置。 */
+      public static final RegistryObject<Block> CORPSE_3 =
+            registryBlock("corpse_3", () -> new CityContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    Block.box(0, 0, 0, 16, 8.25, 16), true));
+
+      /** 尸体姿势 4（侧躺）：27 格可搜刮容器，水平四向放置。 */
+      public static final RegistryObject<Block> CORPSE_4 =
+            registryBlock("corpse_4", () -> new CityContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    Block.box(0, 0, 0, 14.25, 8.25, 16), true));
+
+      /** 尸体姿势 5（半跪伏地）：27 格可搜刮容器，水平四向放置。 */
+      public static final RegistryObject<Block> CORPSE_5 =
+            registryBlock("corpse_5", () -> new CityContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    Block.box(0.25, 0, 0, 15.75, 14.25, 16), true));
+
+      /** 尸体姿势 6（端坐倚靠）：27 格可搜刮容器，水平四向放置。 */
+      public static final RegistryObject<Block> CORPSE_6 =
+            registryBlock("corpse_6", () -> new CityContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    Block.box(0, 0, 0, 16, 24, 15.25), true));
+
       public static final RegistryObject<Block> OIL_DRUM =
-            registryBlock("oil_drum", () -> new Oil_Drum(BlockBehaviour.Properties.of()));
+            registryBlock("oil_drum", () -> new Oil_Drum(BlockBehaviour.Properties.of().noOcclusion()));
 
       public static final RegistryObject<Block> TRASH_CAN =
-            registryBlock("trash_can", () -> new Trash_Can(BlockBehaviour.Properties.of()));
+            registryBlock("trash_can", () -> new Trash_Can(BlockBehaviour.Properties.of().noOcclusion()));
 
       public static final RegistryObject<Block> CRATE =
-            registryBlock("crate", () -> new Crate(BlockBehaviour.Properties.of()));
+            registryBlock("crate", () -> new Crate(BlockBehaviour.Properties.of().noOcclusion()));
 
       public static final RegistryObject<Block> ICE_MAKER =
-            registryBlock("ice_maker", () -> new Ice_Maker(BlockBehaviour.Properties.of()));
+            registryBlock("ice_maker", () -> new Ice_Maker(BlockBehaviour.Properties.of().noOcclusion()));
 
       public static final RegistryObject<Block> RADIO_STATION =
             registryBlock("radio_station", () ->new Radio_Station(BlockBehaviour.Properties.of().noOcclusion()));
       
       public static final RegistryObject<Block> BOWL_BLOCK =
-            registryBlock("bowl_block", () ->new Bowl_Block(BlockBehaviour.Properties.of()));
+            registryBlock("bowl_block", () ->new Bowl_Block(BlockBehaviour.Properties.of().noOcclusion()));
 
       public static final RegistryObject<Block> ENGINEER_WORKBENCH =
             registryBlock("engineer_workbench", () ->new Engineer_Workbench(BlockBehaviour.Properties.of().noOcclusion()));

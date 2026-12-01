@@ -3,6 +3,7 @@ package com.fib.fib.miscellaneous.nuke;
 import com.fib.fib.network.ModMessages;
 import com.fib.fib.network.packet.FalloutSyncPacket;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -14,6 +15,7 @@ import com.fib.fib.init.block.custom.nuke.RadioactiveDustBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
+import org.joml.Vector3f;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,8 +38,15 @@ public final class FalloutZoneManager {
     private static final int DUST_INTERVAL = 400;
     /** 每次扫描最多处理多少列。 */
     private static final int DUST_COLUMNS_PER_PASS = 8;
-    /** 灰尘的最大高度（层数）。12 层 = 1.5 格。 */
-    public static final int MAX_DUST_LAYERS = RadioactiveDustBlock.MAX_HEIGHT + 4;
+    /** 灰尘的最大高度（层数）：固定单层薄灰，不再像雪一样堆高。 */
+    public static final int MAX_DUST_LAYERS = 1;
+
+    /** 高浓度辐射尘粒子（深灰橄榄色，替代原本偏白的雪花/白灰）。 */
+    private static final DustParticleOptions FALLOUT_ASH_DARK =
+            new DustParticleOptions(new Vector3f(0.28F, 0.30F, 0.25F), 1.35F);
+    /** 次级辐射尘粒子（暗黄绿色辐射沉降粉尘）。 */
+    private static final DustParticleOptions FALLOUT_ASH_OLIVE =
+            new DustParticleOptions(new Vector3f(0.42F, 0.45F, 0.30F), 1.15F);
 
     /**
      * 灰尘层实际使用的方块。
@@ -132,20 +141,22 @@ public final class FalloutZoneManager {
                 double py = player.getY() + 6.0D + random.nextDouble() * 14.0D;
 
                 if (radLevel >= 4) {
-                    // 高等级：密集雪片式飘落
-                    level.sendParticles(ParticleTypes.SNOWFLAKE, px, py, pz,
-                            3, 0.9D, -0.12D, 0.9D, 0.02D);
-                    if (random.nextInt(4) == 0) {
-                        level.sendParticles(ParticleTypes.WHITE_ASH, px, py, pz,
-                                2, 0.5D, -0.09D, 0.5D, 0.015D);
+                    // 高等级：密集深色灰烬与暗黄绿辐射尘（不使用白色雪花/白灰）
+                    level.sendParticles(ParticleTypes.ASH, px, py, pz,
+                            3, 0.9D, -0.10D, 0.9D, 0.02D);
+                    level.sendParticles(FALLOUT_ASH_DARK, px, py, pz,
+                            2, 0.7D, -0.08D, 0.7D, 0.015D);
+                    if (random.nextInt(3) == 0) {
+                        level.sendParticles(FALLOUT_ASH_OLIVE, px, py, pz,
+                                1, 0.5D, -0.06D, 0.5D, 0.012D);
                     }
                 } else if (radLevel >= 3) {
-                    // 3 级：灰烬转密
+                    // 3 级：灰烬与暗色辐射尘
                     level.sendParticles(ParticleTypes.ASH, px, py, pz,
                             3, 0.4D, -0.09D, 0.4D, 0.015D);
                     if (random.nextInt(2) == 0) {
-                        level.sendParticles(ParticleTypes.SNOWFLAKE, px, py, pz,
-                                1, 0.4D, -0.08D, 0.4D, 0.012D);
+                        level.sendParticles(FALLOUT_ASH_DARK, px, py, pz,
+                                1, 0.4D, -0.06D, 0.4D, 0.012D);
                     }
                 } else {
                     // 1~2 级：稀疏灰烬
@@ -253,12 +264,8 @@ public final class FalloutZoneManager {
         BlockPos groundPos = new BlockPos(x, groundY, z);
         BlockState groundState = level.getBlockState(groundPos);
 
-        // 1.5) 工作面本身就是辐射尘 → 直接加高。
-        // 这一步必须放在最前面：向下找「第一个非空气」时，如果这一格已经是辐射尘，
-        // 后面的所有分支都不匹配（它不是土壤、也不 canOcclude），
-        // 结果就是灰尘永远只有 1 层、再也长不高——这正是之前「不能像雪一样堆叠」的原因。
+        // 1.5) 工作面本身就是辐射尘 → 保持单层，不再往上堆高
         if (groundState.is(DUST_BLOCK)) {
-            addOneLayer(level, groundPos, groundState);
             return;
         }
 
@@ -268,67 +275,27 @@ public final class FalloutZoneManager {
             return;
         }
 
-        // 3) 工作面本身已是污染土 → 往它上面堆灰尘层
+        // 3) 工作面本身已是污染土 → 若上方为空，仅铺 1 层辐射尘
         if (groundState.is(ModBlocks.CONTAMINATED_SOIL.get())) {
             BlockPos above = groundPos.above();
             BlockState aboveState = level.getBlockState(above);
-            if (aboveState.is(DUST_BLOCK)) {
-                addOneLayer(level, above, aboveState);
-            } else if (aboveState.isAir()) {
+            if (aboveState.isAir()) {
                 level.setBlock(above, DUST_BLOCK.defaultBlockState()
                         .setValue(BlockStateProperties.LAYERS, 1), 3);
             }
             return;
         }
 
-        // 4) 其它实心方块 → 在正上方铺一层灰尘
+        // 4) 其它实心方块 → 若上方为空，仅铺 1 层辐射尘
         if (!NukeBlockRules.canHoldDust(groundState)) {
             return;
         }
         BlockPos above = groundPos.above();
         BlockState aboveState = level.getBlockState(above);
-        if (aboveState.is(DUST_BLOCK)) {
-            addOneLayer(level, above, aboveState);
-            return;
-        }
         if (!aboveState.isAir()) {
             return;
         }
         level.setBlock(above, DUST_BLOCK.defaultBlockState()
                 .setValue(BlockStateProperties.LAYERS, 1), 3);
-    }
-
-    /**
-     * 给已经存在的雪层加一层，遵守「主格最多 8 层，整体最多 12 层（1.5 格）」。
-     *
-     * @param pos   雪层所在位置
-     * @param state 该位置的雪层状态
-     */
-    private void addOneLayer(ServerLevel level, BlockPos pos, BlockState state) {
-        int layers = state.getValue(RadioactiveDustBlock.LAYERS);
-
-        // 主格还没满 8 层：直接加高
-        if (layers < RadioactiveDustBlock.MAX_HEIGHT) {
-            level.setBlock(pos, state.setValue(RadioactiveDustBlock.LAYERS, layers + 1), 3);
-            return;
-        }
-
-        // 主格已满 8 层：在它上方再叠一层，最多补到 TOTAL 层
-        BlockPos up = pos.above();
-        BlockState upState = level.getBlockState(up);
-
-        if (upState.is(DUST_BLOCK)) {
-            int upLayers = upState.getValue(RadioactiveDustBlock.LAYERS);
-            int total = RadioactiveDustBlock.MAX_HEIGHT + upLayers;
-            if (total < MAX_DUST_LAYERS) {
-                level.setBlock(up, upState.setValue(RadioactiveDustBlock.LAYERS, upLayers + 1), 3);
-            }
-            return;
-        }
-
-        if (upState.isAir() && MAX_DUST_LAYERS > RadioactiveDustBlock.MAX_HEIGHT) {
-            level.setBlock(up, DUST_BLOCK.defaultBlockState()
-                    .setValue(BlockStateProperties.LAYERS, 1), 3);
-        }
     }
 }

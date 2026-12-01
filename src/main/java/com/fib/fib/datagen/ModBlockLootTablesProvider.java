@@ -27,6 +27,10 @@ public class ModBlockLootTablesProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.TRASH_CAN.get());
         dropSelf(ModBlocks.CORPSE_1.get());
         dropSelf(ModBlocks.CORPSE_2.get());
+        dropSelf(ModBlocks.CORPSE_3.get());
+        dropSelf(ModBlocks.CORPSE_4.get());
+        dropSelf(ModBlocks.CORPSE_5.get());
+        dropSelf(ModBlocks.CORPSE_6.get());
         dropSelf(ModBlocks.CHAIN_LINK_FENCE.get());
         dropSelf(ModBlocks.RU_MENG_DOLL.get());
         dropSelf(ModBlocks.ROTATING_WARNING_LIGHT.get());

@@ -1,5 +1,6 @@
 package com.fib.fib.miscellaneous.world;
 
+import com.fib.fib.Config;
 import com.fib.fib.FIBMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -7,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -44,7 +46,14 @@ public final class BeginningRoomPlacer {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
+        if (!Config.ENABLE_BEGINNING_ROOM.get()) {
+            return;
+        }
         ServerLevel overworld = event.getServer().overworld();
+        if (overworld.getChunkSource().getGenerator() instanceof FlatLevelSource
+                && !Config.ENABLE_BEGINNING_ROOM_IN_FLAT.get()) {
+            return;
+        }
         BeginningRoomSavedData data = BeginningRoomSavedData.get(overworld);
         if (data.isPlaced()) {
             return;

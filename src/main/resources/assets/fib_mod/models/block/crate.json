@@ -1,6 +1,8 @@
 {
-	"parent": "minecraft:block/cube_all",
-	"textures": {
-		"all": "fib_mod:block/crate"
-	}
+  "format_version": "1.9.0",
+  "credit": "Made for FIB_MOD (MC 1.20.1 Forge) - 16x16 Anti-Mixel",
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "fib_mod:block/crate"
+  }
 }

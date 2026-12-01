@@ -6,7 +6,9 @@
   "refmap": "fib_mod.refmap.json",
   "mixins": [
     "LivingEntityMixin",
-    "EntityMixin"
+    "EntityMixin",
+    "StructureManagerAccessor",
+    "ChunkGeneratorMixin"
   ],
   "client": [
     "CameraMixin",

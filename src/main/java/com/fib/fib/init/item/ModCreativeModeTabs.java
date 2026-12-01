@@ -52,6 +52,10 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.TRASH_CAN.get());
                         pOutput.accept(ModBlocks.CORPSE_1.get());
                         pOutput.accept(ModBlocks.CORPSE_2.get());
+                        pOutput.accept(ModBlocks.CORPSE_3.get());
+                        pOutput.accept(ModBlocks.CORPSE_4.get());
+                        pOutput.accept(ModBlocks.CORPSE_5.get());
+                        pOutput.accept(ModBlocks.CORPSE_6.get());
                         pOutput.accept(ModBlocks.VAULT_WALL.get());
                         pOutput.accept(ModBlocks.VAULT_GATE.get());
                         pOutput.accept(ModBlocks.CHAIN_LINK_FENCE.get());

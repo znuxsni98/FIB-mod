@@ -130,7 +130,11 @@ public class ModBlockEntities {
                     BlockEntityType.Builder.of(
                             CityContainerBlockEntity::new,
                             ModBlocks.RUSTED_DUMPSTER.get(),
-                            ModBlocks.METAL_LOCKER.get()
+                            ModBlocks.METAL_LOCKER.get(),
+                            ModBlocks.CORPSE_3.get(),
+                            ModBlocks.CORPSE_4.get(),
+                            ModBlocks.CORPSE_5.get(),
+                            ModBlocks.CORPSE_6.get()
                     ).build(null)
             );
 

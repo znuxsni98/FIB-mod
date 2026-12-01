@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,part=left": {
+      "model": "fib_mod:block/scientists_experimental_platform_left"
+    },
+    "facing=north,part=right": {
+      "model": "fib_mod:block/scientists_experimental_platform_right"
+    },
+    "facing=east,part=left": {
+      "model": "fib_mod:block/scientists_experimental_platform_left",
+      "y": 90
+    },
+    "facing=east,part=right": {
+      "model": "fib_mod:block/scientists_experimental_platform_right",
+      "y": 90
+    },
+    "facing=south,part=left": {
+      "model": "fib_mod:block/scientists_experimental_platform_left",
+      "y": 180
+    },
+    "facing=south,part=right": {
+      "model": "fib_mod:block/scientists_experimental_platform_right",
+      "y": 180
+    },
+    "facing=west,part=left": {
+      "model": "fib_mod:block/scientists_experimental_platform_left",
+      "y": 270
+    },
+    "facing=west,part=right": {
+      "model": "fib_mod:block/scientists_experimental_platform_right",
+      "y": 270
+    }
+  }
+}

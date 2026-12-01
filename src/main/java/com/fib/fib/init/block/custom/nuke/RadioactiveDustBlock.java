@@ -102,11 +102,9 @@ public class RadioactiveDustBlock extends Block {
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         BlockState existing = ctx.getLevel().getBlockState(ctx.getClickedPos());
+        // 放射性尘埃仅保持单层薄灰，不再像雪一样向上堆叠
         if (existing.is(this)) {
-            int layers = existing.getValue(LAYERS);
-            return layers < MAX_HEIGHT
-                    ? existing.setValue(LAYERS, layers + 1)
-                    : null;
+            return null;
         }
         return this.defaultBlockState();
     }
@@ -124,6 +122,6 @@ public class RadioactiveDustBlock extends Block {
     @Override
     public boolean canSurvive(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
         BlockState below = level.getBlockState(pos.below());
-        return below.is(this) || below.isSolidRender(level, pos.below());
+        return !below.is(this) && below.isSolidRender(level, pos.below());
     }
 }
