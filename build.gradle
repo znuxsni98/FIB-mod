@@ -13,7 +13,7 @@ dependencies {
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
     runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
     // TACZ
-    implementation fg.deobf("curse.maven:timeless-and-classics-zero-1028108:8141310")
+    implementation fg.deobf("curse.maven:timeless-and-classics-zero-1028108:9623132")
     // RS
     implementation fg.deobf("curse.maven:refined-storage-243076:4844585")
     //GeckoLib

@@ -96,6 +96,12 @@ public class ClientSetup {
                 ModEntities.NUKE.get(),
                 com.fib.fib.client.render.entity.NukeRenderer::new
         );
+
+        // 模块化炮塔（方案 A：单 geo + 骨骼显隐）
+        event.registerEntityRenderer(
+                ModEntities.MODULAR_TURRET.get(),
+                com.fib.fib.client.render.entity.TurretRenderer::new
+        );
     }
 
     /**
@@ -108,6 +114,10 @@ public class ClientSetup {
         // 呼叫器锁定 HUD（圆圈进度条）
         event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
                 "nuke_caller_hud", NukeCallerOverlay.HUD);
+        // 炮塔状态 HUD（看向炮塔时显示血量/电量/过热/弹药）
+        // 作者要求：只保留这一个常驻 HUD，去掉左侧的护目镜面板（不戴护目镜也能看到）
+        event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
+                "turret_hud", com.fib.fib.client.render.custom.turret.TurretHudOverlay.HUD);
     }
 
     /**
@@ -162,6 +172,12 @@ public class ClientSetup {
         MenuScreens.register(
                 ModMenuTypes.GRAPPLING_HOOK_MENU.get(),
                 com.fib.fib.gui.container.screen.GrapplingHookScreen::new
+        );
+
+        // 炮塔物品栏
+        MenuScreens.register(
+                ModMenuTypes.TURRET_MENU.get(),
+                com.fib.fib.gui.container.screen.TurretScreen::new
         );
     }
 }

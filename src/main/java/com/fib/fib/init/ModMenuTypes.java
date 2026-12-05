@@ -66,6 +66,14 @@ public class ModMenuTypes {
                     com.fib.fib.gui.container.menu.GrapplingHookMenu::new
             );
 
+    /** 模块化炮塔的 17 槽物品栏。 */
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.TurretMenu>>
+            TURRET_MENU =
+            registerMenuType(
+                    "turret_menu",
+                    com.fib.fib.gui.container.menu.TurretMenu::new
+            );
+
     //endregion
 
     /**

@@ -66,6 +66,7 @@ public class FIBMod {
         ModEffects.register(modEventBus);            // 状态药水效果
         ModPotions.register(modEventBus);            // 药水
         ModRecipes.register(modEventBus);            // 自定义合成与配方类型
+        com.fib.fib.miscellaneous.turret.TurretItems.register(modEventBus);  // 炮塔与五种武器物品
 
         // 4. 将本类注册到全局 FORGE 广播总线（用来接收诸如服务器开启等日常游戏事件）
         MinecraftForge.EVENT_BUS.register(this);

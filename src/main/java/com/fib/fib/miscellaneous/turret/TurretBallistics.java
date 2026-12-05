@@ -1,0 +1,274 @@
+package com.fib.fib.miscellaneous.turret;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 炮塔弹道结算。
+ *
+ * <p>简化模型：视线检查 + 距离衰减 + 弹种修正。
+ * 后续可换成 TACZ 的 {@code BulletData}（伤害/弹速/重力/穿透）。</p>
+ *
+ * <p>注意炮塔是 {@link Entity} 而不是 {@link LivingEntity}，
+ * 所以伤害来源用世界通用伤害，不能走 {@code LivingEntity#damageSources()}。</p>
+ *
+ * <h2>弹种如何生效（对照 TACZ 的 ammo_mod_* 数据）</h2>
+ * <table border="1">
+ *   <caption>弹种修正</caption>
+ *   <tr><th>弹种</th><th>伤害</th><th>特殊</th></tr>
+ *   <tr><td>FMJ 全金属披甲</td><td>×0.9</td><td>穿透，可打穿一层额外目标</td></tr>
+ *   <tr><td>HP 空尖</td><td>×1.3</td><td>不穿透（只能打一个）</td></tr>
+ *   <tr><td>I 燃烧</td><td>×1.1</td><td>点燃目标 4 秒</td></tr>
+ *   <tr><td>HE 高爆</td><td>×1.0</td><td>命中点 2 格范围爆炸</td></tr>
+ * </table>
+ */
+public final class TurretBallistics {
+
+    private TurretBallistics() {
+    }
+
+    /** 兼容旧调用（无弹种）。 */
+    public static void fire(ServerLevel level, Entity shooter,
+                            TurretWeaponId weapon, LivingEntity target) {
+        fire(level, shooter, weapon, target, TurretAmmoType.STANDARD);
+    }
+
+    /**
+     * 开一枪。
+     *
+     * @param level   服务端世界
+     * @param shooter 炮塔
+     * @param weapon  武器
+     * @param target  目标
+     * @param ammo    弹种（标准弹则无额外效果）
+     */
+    public static void fire(ServerLevel level, Entity shooter, TurretWeaponId weapon,
+                            LivingEntity target, TurretAmmoType ammo) {
+        Vec3 from = shooter.getEyePosition();
+        Vec3 to = target.getEyePosition();
+
+        // 视线检查：路径上有实心方块就认为打不中
+        if (!hasLineOfSight(level, from, to)) {
+            return;
+        }
+
+        // 击碎弹道上的玻璃（玻璃不阻挡射击，但会被打碎）
+        shatterGlassAlongPath(level, from, to);
+
+        double dist = from.distanceTo(to);
+        double falloff = Math.max(0.4D, 1.0D - dist / (weapon.damageRange * 1.5D));
+        // 叠加弹种伤害倍率
+        float finalDamage = (float) (baseDamage(weapon) * falloff * ammo.damageMultiplier);
+
+        // ---------- 挡路的生物也要受伤 ----------
+        //
+        // 需求：子弹击中「非敌对生物」（或任何挡在中间的生灵）同样扣血。
+        //
+        // 做法：沿炮口 → 目标的射线，把路径上所有 LivingEntity 找出来，
+        // **除了主目标外全部按穿透衰减扣血**。这样：
+        //   · 友方/中立生物挡在前面会被误伤（真实，也符合需求）
+        //   · 主目标不会被重复扣血
+        //
+        // 注意这里不做敌我过滤 —— 作者明确要求"击中非敌对生物也扣血"。
+        applyPathDamage(level, shooter, from, to, finalDamage, ammo, target);
+
+        target.hurt(level.damageSources().generic(), finalDamage);
+
+        // ---------- 弹种附加效果 ----------
+        if (ammo.incendiary) {
+            // 燃烧弹：点燃 4 秒（TACZ 的 ammo_mod_i 是 ignite.entity=true）
+            target.setSecondsOnFire(4);
+        }
+        if (ammo.explosive) {
+            // 高爆弹：命中点 2 格范围爆炸（不破坏方块，只伤生物）
+            explode(level, target.getEyePosition(), shooter, 2.0F, finalDamage * 0.5F);
+        }
+        // FMJ 的"穿透"在简化模型里表现为**额外伤害**（打穿一层）
+        if (ammo.pierceModifier > 0) {
+            target.hurt(level.damageSources().generic(), finalDamage * 0.25F);
+        }
+
+        // 火焰喷射器本身也点燃（与弹种叠加不重复）
+        if (weapon == TurretWeaponId.FLAME && !ammo.incendiary) {
+            target.setSecondsOnFire(4);
+        }
+    }
+
+    /**
+     * 对「炮口 → 目标」路径上的其它生物造成伤害。
+     *
+     * <p>用点到线段距离判定，采样点取实体碰撞箱中心。判定半径取实体宽度的一半多一些，
+     * 避免擦边不中。</p>
+     *
+     * <p>伤害按<b>穿透系数</b>衰减：</p>
+     * <ul>
+     *   <li>空尖（pierce = 0）→ 不穿透，路径上的生物不吃伤害</li>
+     *   <li>标准/燃烧/高爆（pierce = 0，但非负）→ 只伤最近的 1 个</li>
+     *   <li>全金属披甲（pierce = +2）→ 可连续穿过 2 个</li>
+     * </ul>
+     */
+    private static void applyPathDamage(ServerLevel level, Entity shooter,
+                                        Vec3 from, Vec3 to, float damage,
+                                        TurretAmmoType ammo, LivingEntity mainTarget) {
+        // 空尖弹无穿透：挡路的不吃伤害
+        if (ammo.pierceModifier < 0) {
+            return;
+        }
+        // 能穿透几个：标准弹 1 个（只算挡路的第一个），FMJ 是 1 + pierce
+        int maxHits = 1 + Math.max(0, ammo.pierceModifier);
+
+        AABB box = new AABB(from, to).inflate(2.0D);
+        var blockers = level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && e != shooter && e != mainTarget);
+
+        // 按到起点的距离排序，由近及远穿透
+        blockers.sort(java.util.Comparator.comparingDouble(e -> e.position().distanceToSqr(from)));
+
+        int hits = 0;
+        for (LivingEntity e : blockers) {
+            if (hits >= maxHits) {
+                break;
+            }
+            // 点到线段的最短距离（判断是否真的挡在弹道上）
+            if (distancePointToSegment(e.getBoundingBox().getCenter(), from, to)
+                    > e.getBbWidth() * 0.5D + 0.35D) {
+                continue;
+            }
+            // 每穿一个衰减 30%
+            float dmg = damage * (float) Math.pow(0.7D, hits);
+            e.hurt(level.damageSources().generic(), dmg);
+            if (ammo.incendiary) {
+                e.setSecondsOnFire(4);
+            }
+            hits++;
+        }
+    }
+
+    /** 点到线段的距离。 */
+    private static double distancePointToSegment(Vec3 p, Vec3 a, Vec3 b) {
+        Vec3 ab = b.subtract(a);
+        double len2 = ab.lengthSqr();
+        if (len2 < 1e-9D) {
+            return p.distanceTo(a);
+        }
+        double t = Math.max(0.0D, Math.min(1.0D, p.subtract(a).dot(ab) / len2));
+        return p.distanceTo(a.add(ab.scale(t)));
+    }
+
+    /**
+     * 小范围爆炸：只伤生物，不破坏方块。
+     *
+     * <p>用 {@code level.getEntitiesOfClass} 而不是 {@code Explosion}，
+     * 因为官方 Explosion 会按爆炸抗性改地形——炮塔的高爆弹不该拆家。</p>
+     */
+    private static void explode(ServerLevel level, Vec3 center, Entity shooter,
+                                float radius, float damage) {
+        AABB box = new AABB(center, center).inflate(radius);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && e != shooter)) {
+            double d = e.position().distanceTo(center);
+            if (d > radius) {
+                continue;
+            }
+            float falloff = (float) (1.0D - d / radius);
+            e.hurt(level.damageSources().generic(), damage * Math.max(0.2F, falloff));
+        }
+        // 爆炸视觉与音效
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                center.x, center.y, center.z, 1, 0, 0, 0, 0);
+        level.playSound(null, net.minecraft.core.BlockPos.containing(center),
+                net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                net.minecraft.sounds.SoundSource.NEUTRAL, 0.8F, 1.2F);
+    }
+
+    /**
+     * 全局伤害倍率。
+     *
+     * <p>作者要求「伤害改成现在的 1.5 倍」。改这一个数就能整体调平衡，
+     * 不需要逐个改 {@link #baseDamage} 里的基础值。</p>
+     */
+    public static final float GLOBAL_DAMAGE_SCALE = 1.5F;
+
+    private static float baseDamage(TurretWeaponId weapon) {
+        float base = switch (weapon) {
+            case GATLING -> 4.0F;
+            case ROCKET -> 40.0F;
+            case HEAVY -> 60.0F;
+            case RIFLE -> 8.0F;
+            case FLAME -> 3.0F;
+        };
+        return base * GLOBAL_DAMAGE_SCALE;
+    }
+
+    /**
+     * 视线检查：路径上有实心方块就认为打不中。
+     *
+     * <p><b>玻璃不算遮挡</b>：打到玻璃时跳过它继续往后测，
+     * 与 {@code ModularTurretEntity#hasClearShot} 保持同一套语义，
+     * 否则会出现「判定能开火、实际 fire() 却直接 return」的矛盾。</p>
+     */
+    private static boolean hasLineOfSight(ServerLevel level, Vec3 from, Vec3 to) {
+        Vec3 cursor = from;
+        for (int i = 0; i <= MAX_GLASS_LAYERS; i++) {
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                    cursor, to,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    null));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                return true;
+            }
+            var state = level.getBlockState(hit.getBlockPos());
+            if (!com.fib.fib.miscellaneous.nuke.NukeBlockRules.isFragileGlass(state)) {
+                return false;
+            }
+            Vec3 dir = to.subtract(cursor).normalize();
+            cursor = hit.getLocation().add(dir.scale(0.05D));
+        }
+        return false;
+    }
+
+    /** 视线最多穿透几层玻璃。 */
+    private static final int MAX_GLASS_LAYERS = 8;
+
+    /**
+     * 击碎弹道上的玻璃。
+     *
+     * <p>需求：<b>炮塔子弹可以击碎玻璃类</b>。玻璃不阻挡开火，
+     * 但子弹飞过时应当把它打碎——否则隔着玻璃窗一直射击，
+     * 玻璃却完好无损，非常违和。</p>
+     *
+     * <p>用 {@code flag=2}（只同步客户端、不触发邻居更新）：
+     * 若用默认的 3，整片玻璃幕墙会连锁掉落、一次刷出大量物品。</p>
+     */
+    private static void shatterGlassAlongPath(ServerLevel level, Vec3 from, Vec3 to) {
+        Vec3 cursor = from;
+        for (int i = 0; i < MAX_GLASS_LAYERS; i++) {
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(
+                    cursor, to,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    null));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                return;
+            }
+            var pos = hit.getBlockPos();
+            var state = level.getBlockState(pos);
+            if (!com.fib.fib.miscellaneous.nuke.NukeBlockRules.isFragileGlass(state)) {
+                return;   // 撞到真墙，后面的玻璃打不到
+            }
+            // 破坏玻璃：用 destroyBlock 的 flag=2（只同步客户端，不触发邻居更新），
+            // 否则整片玻璃幕墙会连锁掉落、一次刷出大量物品。
+            // dropBlock=false：不给玻璃掉落物，避免玩家刷玻璃。
+            level.destroyBlock(pos, false, null, 2);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.GLASS_BREAK,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
+
+            Vec3 dir = to.subtract(cursor).normalize();
+            cursor = hit.getLocation().add(dir.scale(0.05D));
+        }
+    }
+}

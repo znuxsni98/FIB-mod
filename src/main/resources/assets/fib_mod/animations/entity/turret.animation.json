@@ -1,0 +1,37 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"加特林-旋转": {
+			"loop": true,
+			"animation_length": 1,
+			"bones": {
+				"旋转": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"0.96": { "vector": [0, 0, 1080] }
+					}
+				}
+			}
+		},
+		"大威力枪": {
+			"loop": false,
+			"animation_length": 0.56,
+			"bones": {
+				"mt_heavy": {
+					"position": {
+						"0.0": { "vector": [0, 0, 0] },
+						"0.2": { "vector": [0, 0, 1] },
+						"0.56": { "vector": [0, 0, 0] }
+					}
+				},
+				"wpn_heavy_muzzle": {
+					"position": {
+						"0.0": { "vector": [0, 0, 0] },
+						"0.2": { "vector": [0, 0, 1] },
+						"0.56": { "vector": [0, 0, 0] }
+					}
+				}
+			}
+		}
+	}
+}

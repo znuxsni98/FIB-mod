@@ -60,6 +60,32 @@ public class ModEntities {
                             .build("nuke")
             );
 
+    /**
+     * 模块化炮塔。
+     *
+     * <p>碰撞箱按作者要求取 <b>1.0 × 1.25</b>。</p>
+     *
+     * <p><b>注意</b>：模型实测包围盒 X 约 1.80 格、Z 约 2.30 格（枪管伸出）、Y 高 1.56 格，
+     * 都<b>大于</b>碰撞箱。也就是说枪管与小臂会露在碰撞箱外——
+     * 这是刻意的取舍：碰撞箱只罩住「三脚架 + 云台主体」，
+     * 否则炮塔占位太大、放不进角落，而且会挡住玩家走位。
+     * 副作用是实体之间的碰撞（例如别的怪挤过来）不会碰到枪管，
+     * 但炮塔本身不可推动（{@code isPushable()=false}），实际影响很小。</p>
+     *
+     * <p>{@code MobCategory.MISC} + {@code fireImmune}；追踪距离 48 格、每 tick 更新
+     * （瞄准角是高频同步量，pull 粒度粗了会看到转向一顿一顿）。
+     * <b>不申请区块强加载</b>，见 {@code ModularTurretEntity} 类注释。</p>
+     */
+    public static final RegistryObject<EntityType<ModularTurretEntity>> MODULAR_TURRET =
+            ENTITIES.register("modular_turret", () ->
+                    EntityType.Builder.<ModularTurretEntity>of(ModularTurretEntity::new, MobCategory.MISC)
+                            .sized(1.0F, 1.25F)
+                            .clientTrackingRange(48)
+                            .updateInterval(1)
+                            .fireImmune()
+                            .build("modular_turret")
+            );
+
 
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);

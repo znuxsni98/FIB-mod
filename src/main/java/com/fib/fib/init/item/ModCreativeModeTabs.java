@@ -42,6 +42,19 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.MINING_MODULE.get());
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
                         pOutput.accept(ModItems.NUKE_CALLER.get());
+
+                        // 模块化炮塔：本体 + 五把武器 + 模块
+                        pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.MODULAR_TURRET.get());
+                        for (com.fib.fib.miscellaneous.turret.TurretWeaponId wid
+                                : com.fib.fib.miscellaneous.turret.TurretWeaponId.values()) {
+                            pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems
+                                    .weaponItem(wid).get());
+                        }
+                        for (com.fib.fib.miscellaneous.turret.TurretModule mod
+                                : com.fib.fib.miscellaneous.turret.TurretModule.values()) {
+                            pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems
+                                    .moduleItem(mod).get());
+                        }
                         pOutput.accept(ModBlocks.ICE_MAKER.get());
                         pOutput.accept(ModBlocks.RADIO_STATION.get());
                         pOutput.accept(ModBlocks.BOWL_BLOCK.get());
