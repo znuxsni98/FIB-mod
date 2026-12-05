@@ -27,7 +27,7 @@ import java.util.Optional;
 /**
  * 主世界出生点安全区结构生成拦截。
  *
- * <p>在 {@link ChunkGenerator#tryGenerateStructure} 入口处检查：
+ * <p>在 {@code ChunkGenerator#tryGenerateStructure} 入口处检查：
  * 仅对 {@link Level#OVERWORLD}、距离区块 {@code (0, 0)} 切比雪夫半径小于
  * {@link Config#SPAWN_SAFE_RADIUS_CHUNKS} 的目标命名空间结构（默认 {@code spore}、
  * {@code biomancy}、{@code dungeons_arise}）直接返回 {@code false}，

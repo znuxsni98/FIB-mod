@@ -11,7 +11,6 @@ import net.minecraft.world.entity.LivingEntity;
 import com.fib.fib.init.block.ModBlocks;
 import com.fib.fib.init.block.custom.nuke.ContaminatedSoilBlock;
 import net.minecraft.world.level.block.Block;
-import com.fib.fib.init.block.custom.nuke.RadioactiveDustBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
