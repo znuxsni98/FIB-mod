@@ -56,6 +56,12 @@ public final class TurretAggro {
         }
     }
 
+    /** 上次攻击炮塔的 gameTime（按怪物 UUID）。 */
+    private static final Map<UUID, Long> LAST_HIT = new ConcurrentHashMap<>();
+
+    /** 两次攻击的最小间隔（tick）。10 tick = 0.5 秒。 */
+    public static final int HIT_INTERVAL_TICKS = 10;
+
     /** 怪物 UUID → 仇恨记录。 */
     private static final Map<UUID, Aggro> AGGROS = new ConcurrentHashMap<>();
 
@@ -118,11 +124,26 @@ public final class TurretAggro {
                     AGGROS.remove(e.getKey());
                 }
             } else {
-                // 贴近：按怪物攻击力咬炮塔一口（0.5 秒一次）
-                if (mob.tickCount % 10 == 0) {
+                // 贴近：按怪物攻击力咬炮塔一口。
+                //
+                // 【关键修复】原来用 mob.tickCount % 10 == 0 做节流，
+                // 但本方法本身只在炮塔的 tickCount % 10 == 0 时才被调用 ——
+                // 两者的 tickCount 相位**互不相关**，同余的概率只有 1/10，
+                // 于是 90% 的怪物永远走不进伤害分支，
+                // 表现就是「敌人走到炮塔旁边却站着不打」。
+                //
+                // 现在改用「炮塔侧计时」：记录上次攻击时刻，间隔够久就打，
+                // 与怪物自身的 tickCount 完全解耦。
+                Long last = LAST_HIT.get(e.getKey());
+                if (last == null || now - last >= HIT_INTERVAL_TICKS) {
+                    LAST_HIT.put(e.getKey(), now);
                     float dmg = (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE);
                     if (dmg <= 0.0F) {
                         dmg = 2.0F;   // 没有攻击属性的怪物给个保底
+                    }
+                    // 让怪物做出挥手动作（观感上是"它咬了一口"）
+                    if (mob instanceof net.minecraft.world.entity.monster.Monster) {
+                        mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                     }
                     turret.hurt(level.damageSources().mobAttack(mob), dmg);
                 }

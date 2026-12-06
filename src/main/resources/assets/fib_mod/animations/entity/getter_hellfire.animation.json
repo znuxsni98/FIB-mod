@@ -1,0 +1,59 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"机炮旋转1": {
+			"loop": true,
+			"animation_length": 1,
+			"bones": {
+				"旋转": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.0": { "vector": [0, 0, 720] }
+					}
+				},
+				"旋转2": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.0": { "vector": [0, 0, 720] }
+					}
+				}
+			}
+		},
+		"机炮旋转2": {
+			"loop": true,
+			"animation_length": 1,
+			"bones": {
+				"旋转": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.0": { "vector": [0, 0, 1440] }
+					}
+				},
+				"旋转2": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.0": { "vector": [0, 0, 1440] }
+					}
+				}
+			}
+		},
+		"机炮旋转3": {
+			"loop": true,
+			"animation_length": 1,
+			"bones": {
+				"旋转": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.0": { "vector": [0, 0, 2160] }
+					}
+				},
+				"旋转2": {
+					"rotation": {
+						"0.0": { "vector": [0, 0, 0] },
+						"1.0": { "vector": [0, 0, 2160] }
+					}
+				}
+			}
+		}
+	}
+}

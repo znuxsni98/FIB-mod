@@ -148,25 +148,43 @@ public final class NukeExplosion {
     private static final net.minecraft.server.level.TicketType<ChunkPos> NUKE_TICKET =
             net.minecraft.server.level.TicketType.create("fib_nuke",
                     Comparator.comparingLong(ChunkPos::toLong));
-    /** 每颗核弹强加载的区块半径。 */
-    private static final int FORCE_LOAD_RADIUS = 2;
+    /** 每颗核弹强加载的区块半径（只护住目标区块本身，见下方说明）。 */
+    private static final int FORCE_LOAD_RADIUS = 0;
 
     /**
-     * 区块票据等级（传给 {@code addRegionTicket}）。
+     * 区块票据「距离」参数（{@code addRegionTicket} 第 3 个参数）。
      *
-     * <p>Forge/原版内部会把它记成 {@code 33 - level}，数字越小加载得越"完整"：</p>
-     * <ul>
-     *   <li>31 → 2：实体 tick + 方块 tick，<b>会同步生成区块</b>（旧值，卡顿元凶）</li>
-     *   <li>32 → 1：方块 tick</li>
-     *   <li>33 → 0：仅常驻不卸载（{@code UNKNOWN}）</li>
-     * </ul>
-     * <p>核弹只需要「别被卸载」和「读得到方块」，取 33 即可，
-     * 不会为了生成一颗调试核弹去同步加载 25 个区块。</p>
+     * <h3>⚠ 这个值曾经是 33，导致单发核弹强载 11 万区块</h3>
+     * <p>反汇编 {@code DistanceManager.addRegionTicket} 与 {@code ChunkLevel} 确认：</p>
+     * <pre>
+     *   Ticket.level = ChunkLevel.byStatus(FullChunkStatus.FULL) - distance
+     *                = (33 + 0) - distance
+     *                = 33 - distance
+     * </pre>
+     * <p><b>传入值越大，票据等级越低，影响半径反而越大</b>（与直觉相反）。</p>
+     *
+     * <table border="1">
+     *   <caption>实测对应关系</caption>
+     *   <tr><th>distance</th><th>level</th><th>fullStatus</th><th>半径（区块）</th><th>会生成区块</th></tr>
+     *   <tr><td><b>0</b></td><td>33</td><td>FULL</td><td><b>0</b></td><td>否</td></tr>
+     *   <tr><td>1</td><td>32</td><td>BLOCK_TICKING</td><td>1</td><td>是</td></tr>
+     *   <tr><td>2</td><td>31</td><td>ENTITY_TICKING</td><td>2</td><td>是</td></tr>
+     *   <tr><td><b>33（旧值）</b></td><td><b>0</b></td><td>ENTITY_TICKING</td><td><b>33</b></td><td>是</td></tr>
+     * </table>
+     *
+     * <h3>为什么取 0</h3>
+     * <p>旧值 33 会让<b>每一次</b> {@code addRegionTicket} 调用都覆盖半径 33 区块
+     * （4,489 个区块），而我们外层还有 5×5 = 25 次循环 →
+     * <b>单发核弹影响 112,225 个区块</b>，必然打爆 TPS 与内存。</p>
+     * <p>取 0 得到 level 33（FULL）：<b>半径 0、不生成区块</b>，
+     * 正好满足核弹「目标区块别被卸载、能读方块」的全部需求，
+     * 25 次调用合计只影响 25 个区块。<b>降幅约 4,489 倍。</b></p>
      */
-    private static final int FORCE_LOAD_LEVEL = 33;
+    private static final int FORCE_LOAD_DISTANCE = 0;
 
     /** 已被强加载的区块（按维度分桶）。 */
-    private static final Map<ServerLevel, Set<Long>> FORCED = new ConcurrentHashMap<>();
+    /** 维度 → (区块 long → 引用计数)。计数用于处理重叠核弹的票据共享。 */
+    private static final Map<ServerLevel, Map<Long, Integer>> FORCED = new ConcurrentHashMap<>();
 
     private NukeExplosion() {
     }
@@ -587,47 +605,62 @@ public final class NukeExplosion {
     /**
      * 强加载爆心周围区块，保证倒计时与核弹下落不被「玩家走远」打断。
      *
-     * <p><b>{@code addRegionTicket} 的 level 参数取 {@link #FORCE_LOAD_LEVEL}，
-     * 不要用 31。</b>{@code ServerChunkCache#addRegionTicket} 内部把它记成
-     * {@code level = 33 - passed}，所以传 31 得到的是 <b>2</b>——
-     * 也就是「实体 tick + 方块 tick」级别的完全加载。</p>
+     * <p>参数含义与陷阱见 {@link #FORCE_LOAD_DISTANCE} 的注释：
+     * <b>传 0 得到 level 33（FULL），半径 0、不生成区块</b>，
+     * 只护住目标区块本身。</p>
      *
-     * <p>后果：<b>每生成一颗核弹就要同步加载并生成周围 25 个区块</b>，
-     * 这既拖慢服务端（<i>生成调试核弹时的卡顿</i>），也让被加载的区块
-     * 跑完整 tick 逻辑、平白加重负担。我们真正需要的只是
-     * 「别被卸载」+「能取到方块数据」，即 level ≤ 33 就够。</p>
+     * <h3>引用计数</h3>
+     * <p>{@link #FORCED} 记录的是「每个区块被多少颗核弹申请过」。
+     * 只记 {@code Set} 的话，两发核弹范围重叠时，
+     * 先结束的那发会把另一发仍在用的区块提前释放 —— 那发的核弹就会掉出加载范围。</p>
      */
     public static void forceLoad(ServerLevel level, BlockPos center) {
-        Set<Long> set = FORCED.computeIfAbsent(level, k -> ConcurrentHashMap.newKeySet());
+        Map<Long, Integer> map = FORCED.computeIfAbsent(level, k -> new ConcurrentHashMap<>());
         ChunkPos origin = new ChunkPos(center);
         for (int dx = -FORCE_LOAD_RADIUS; dx <= FORCE_LOAD_RADIUS; dx++) {
             for (int dz = -FORCE_LOAD_RADIUS; dz <= FORCE_LOAD_RADIUS; dz++) {
                 ChunkPos chunk = new ChunkPos(origin.x + dx, origin.z + dz);
-                if (set.add(chunk.toLong())) {
+                long key = chunk.toLong();
+                // 第一次申请该区块时才真正加票据
+                Integer prev = map.get(key);
+                if (prev == null) {
                     level.getChunkSource().addRegionTicket(NUKE_TICKET, chunk,
-                            FORCE_LOAD_LEVEL, chunk, true);
+                            FORCE_LOAD_DISTANCE, chunk, true);
                 }
+                map.merge(key, 1, Integer::sum);
             }
         }
     }
 
-    /** 核弹爆炸或消失后释放强加载票据。 */
+    /**
+     * 释放强加载票据（引用计数减一）。
+     *
+     * <p>计数归零才真正移除票据，避免重叠核弹互相拆台。</p>
+     */
     public static void releaseForceLoad(ServerLevel level, BlockPos center) {
-        Set<Long> set = FORCED.get(level);
-        if (set == null) {
+        Map<Long, Integer> map = FORCED.get(level);
+        if (map == null) {
             return;
         }
         ChunkPos origin = new ChunkPos(center);
         for (int dx = -FORCE_LOAD_RADIUS; dx <= FORCE_LOAD_RADIUS; dx++) {
             for (int dz = -FORCE_LOAD_RADIUS; dz <= FORCE_LOAD_RADIUS; dz++) {
                 ChunkPos chunk = new ChunkPos(origin.x + dx, origin.z + dz);
-                if (set.remove(chunk.toLong())) {
+                long key = chunk.toLong();
+                Integer count = map.get(key);
+                if (count == null) {
+                    continue;
+                }
+                if (count <= 1) {
+                    map.remove(key);
                     level.getChunkSource().removeRegionTicket(NUKE_TICKET, chunk,
-                            FORCE_LOAD_LEVEL, chunk, true);
+                            FORCE_LOAD_DISTANCE, chunk, true);
+                } else {
+                    map.put(key, count - 1);
                 }
             }
         }
-        if (set.isEmpty()) {
+        if (map.isEmpty()) {
             FORCED.remove(level);
         }
     }

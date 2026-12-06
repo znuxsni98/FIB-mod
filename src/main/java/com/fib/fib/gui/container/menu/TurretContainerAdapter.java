@@ -22,6 +22,11 @@ public class TurretContainerAdapter implements Container {
         this.handler = turret.getInventory();
     }
 
+    /** 关联的炮塔实体（GUI 设置面板需要读它）。 */
+    public ModularTurretEntity getTurret() {
+        return this.turret;
+    }
+
     @Override
     public int getContainerSize() {
         return this.handler.getSlots();
@@ -40,6 +45,18 @@ public class TurretContainerAdapter implements Container {
     @Override
     public ItemStack getItem(int slot) {
         return this.handler.getStackInSlot(slot);
+    }
+
+    /**
+     * 容器的单格上限。
+     *
+     * <p>{@link Container} 默认返回 64。弹药格的上限由
+     * {@code ModularTurretEntity.AMMO_STACK_LIMIT}（128）决定，
+     * 这里必须同步，否则 {@code Slot} 在合并物品时仍按 64 截断。</p>
+     */
+    @Override
+    public int getMaxStackSize() {
+        return Math.max(64, ModularTurretEntity.AMMO_STACK_LIMIT);
     }
 
     @Override

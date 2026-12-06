@@ -214,7 +214,9 @@ public class NukeEntity extends Entity implements GeoEntity {
         Vec3 center = new Vec3(target.getX() + 0.5D,
                 target.getY() + 1.0D + this.blastHeight, target.getZ() + 0.5D);
         NukeExplosion.detonate(level, center, resolveOwner(level));
-        NukeExplosion.releaseForceLoad(level, target);
+        // 不在这里释放票据：下面的 discard() 会触发 remove()，
+        // remove() 里已经释放过一次；这里再释放就会**双释放**，
+        // 在引用计数下会把计数减到负数、误拆别的核弹的票据。
         this.discard();
     }
 
@@ -263,8 +265,16 @@ public class NukeEntity extends Entity implements GeoEntity {
 
     @Override
     public void remove(RemovalReason reason) {
-        if (!this.level().isClientSide && this.level() instanceof ServerLevel level) {
+        // 只有**真正申请过**票据的核弹才释放。
+        //
+        // 之前是无条件调用 releaseForceLoad：惰性调试核弹（isInert）从不申请票据
+        // （ticketHeld 恒为 false），但 remove 时也会去释放，
+        // 结果把「附近另一颗真核弹」的票据多减一次（引用计数下会出错），
+        // 那颗核弹就可能掉出加载范围。
+        if (this.ticketHeld && !this.level().isClientSide
+                && this.level() instanceof ServerLevel level) {
             NukeExplosion.releaseForceLoad(level, this.getTarget());
+            this.ticketHeld = false;
         }
         super.remove(reason);
     }

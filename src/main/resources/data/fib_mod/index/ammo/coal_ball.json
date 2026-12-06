@@ -1,0 +1,6 @@
+{
+  "name": "ammo.fib_mod.coal_ball.name",
+  "display": "fib_mod:coal_ball_display",
+  "stack_size": 128,
+  "sort": 99
+}

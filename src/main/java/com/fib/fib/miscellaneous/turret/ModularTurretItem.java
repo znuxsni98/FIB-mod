@@ -1,5 +1,6 @@
 package com.fib.fib.miscellaneous.turret;
 
+import com.fib.fib.init.entity.custom.HellfireTurretEntity;
 import com.fib.fib.init.entity.custom.ModularTurretEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,10 +24,20 @@ import net.minecraft.world.phys.Vec3;
  */
 public class ModularTurretItem extends Item {
 
-    public ModularTurretItem(Properties properties) {
-        super(properties);
+    /** 该物品放置哪种炮塔。 */
+    private final boolean hellfire;
+
+    public ModularTurretItem(Item.Properties props) {
+        this(props, false);
     }
 
+    /**
+     * @param hellfire true = 放置盖特地狱火防空机炮；false = 放置模块化炮塔
+     */
+    public ModularTurretItem(Item.Properties props, boolean hellfire) {
+        super(props);
+        this.hellfire = hellfire;
+    }
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
@@ -68,12 +79,15 @@ public class ModularTurretItem extends Item {
         double dz = playerPos.z - (spawnPos.getZ() + 0.5D);
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
 
-        ModularTurretEntity turret = new ModularTurretEntity(serverLevel, spawnPos, yaw);
+        ModularTurretEntity turret = this.hellfire
+                ? new HellfireTurretEntity(serverLevel, spawnPos, yaw)
+                : new ModularTurretEntity(serverLevel, spawnPos, yaw);
         // 记录放置者：智能芯片用它做「正在攻击我的玩家优先」判定
         turret.setOwner(context.getPlayer());
         // 新放下的炮塔给一点初始电，否则玩家会以为它是坏的（之后靠外部供电）
-        turret.getEnergyStorage().receiveEnergy(
-                ModularTurretEntity.INITIAL_ENERGY, false);
+        // 用 addEnergy 直写：receiveEnergy 会被 maxReceive=2000 截断
+        // （INITIAL_ENERGY 是 20000，走 receiveEnergy 只能进 2000）
+        turret.getEnergyStorage().addEnergy(ModularTurretEntity.INITIAL_ENERGY);
         serverLevel.addFreshEntity(turret);
 
         serverLevel.playSound(null, spawnPos, SoundEvents.ANVIL_PLACE,

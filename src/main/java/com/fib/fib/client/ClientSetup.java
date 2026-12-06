@@ -72,6 +72,19 @@ public class ClientSetup {
                 IceBallRenderer::new
         );
 
+        // 煤球弹投射物。
+        //
+        // 【必须注册】漏了这一步会直接崩客户端：
+        //   "Cannot invoke EntityRenderer.shouldRender(...) because entityrenderer is null"
+        // 这次的崩溃报告正是这一条（crash-2026-12-06_22.58.55-client.txt）。
+        //
+        // 用 ThrownItemRenderer：它自动拿实体绑定的物品贴图来画，
+        // 与冰球同一套机制，不需要额外的模型资源。
+        event.registerEntityRenderer(
+                ModEntities.COAL_BALL.get(),
+                net.minecraft.client.renderer.entity.ThrownItemRenderer::new
+        );
+
 
         // 哈吉作 Boss
         event.registerEntityRenderer(
@@ -101,6 +114,21 @@ public class ClientSetup {
         event.registerEntityRenderer(
                 ModEntities.MODULAR_TURRET.get(),
                 com.fib.fib.client.render.entity.TurretRenderer::new
+        );
+
+        // 盖特地狱火防空机炮（三阶段自转 + 代码驱动雷达）
+        event.registerEntityRenderer(
+                ModEntities.HELLFIRE_TURRET.get(),
+                com.fib.fib.client.render.entity.HellfireRenderer::new
+        );
+
+        // 炮塔曳光弹。
+        // 【必须注册】已注册的实体类型若没有渲染器，
+        // EntityRenderDispatcher 会拿到 null，在 shouldRender 里直接 NPE 崩客户端：
+        //   "Cannot invoke EntityRenderer.shouldRender(...) because entityrenderer is null"
+        event.registerEntityRenderer(
+                ModEntities.TURRET_TRACER.get(),
+                com.fib.fib.client.render.entity.TurretTracerRenderer::new
         );
     }
 

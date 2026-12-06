@@ -22,10 +22,15 @@ public final class TurretItems {
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, FIBMod.MOD_ID);
 
-    /** 炮塔本体（放置用）。 */
+    /** 模块化炮塔（放置用）。 */
     public static final RegistryObject<Item> MODULAR_TURRET =
             ITEMS.register("modular_turret",
                     () -> new ModularTurretItem(new Item.Properties().stacksTo(1)));
+
+    /** 盖特地狱火防空机炮（放置用）。 */
+    public static final RegistryObject<Item> HELLFIRE_TURRET =
+            ITEMS.register("hellfire_turret",
+                    () -> new ModularTurretItem(new Item.Properties().stacksTo(1), true));
 
     /** 五把武器物品。 */
     private static final Map<TurretWeaponId, RegistryObject<Item>> WEAPONS =
@@ -121,9 +126,63 @@ public final class TurretItems {
      * <p>判定用 {@code IAmmo.getAmmoId()} 比对，而不是物品 id——
      * 这样任何模组/枪包只要注册了同种弹药都能被吃。</p>
      */
+    /**
+     * 是否是「煤球弹」—— 本模组的特殊弹药。
+     *
+     * <p>它和 TACZ 弹药有本质区别：<b>发射出去的是自己的实体</b>，
+     * 不是曳光弹。所以炮塔在开火时要单独分支处理，
+     * 而不是把它当普通 12g 霰弹打出去。</p>
+     */
+    public static boolean isCoalBall(ItemStack stack) {
+        return !stack.isEmpty()
+                && stack.getItem() instanceof com.fib.fib.init.item.custom.CoalBallItem;
+    }
+
+    /**
+     * 弹药槽里是否可发射煤球弹。
+     *
+     * <p>两种来源都算：</p>
+     * <ol>
+     *   <li>槽里直接放着 <b>煤球弹物品</b>；</li>
+     *   <li>槽里放着 <b>装煤球弹的 TACZ 弹药盒</b>（作者要求「让弹药盒也能喂煤球弹」）。</li>
+     * </ol>
+     *
+     * <p>旧实现只认第 1 种，于是玩家把煤球弹全塞进盒子后，
+     * 炮塔判定「没有煤球弹」→ 又打回曳光弹，等于白装。</p>
+     */
+    public static boolean hasCoalBall(net.minecraftforge.items.ItemStackHandler inv, int startSlot) {
+        int slots = inv.getSlots();
+        for (int i = startSlot; i < slots; i++) {
+            ItemStack s = inv.getStackInSlot(i);
+            if (s.isEmpty()) {
+                continue;
+            }
+            if (isCoalBall(s)) {
+                return true;
+            }
+            // 装煤球弹的弹药盒也算
+            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isCoalBallBox(s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean isAmmoFor(ItemStack stack, TurretWeaponId weapon) {
         if (stack.isEmpty() || isWeapon(stack) || weapon == null) {
             return false;
+        }
+        // 【煤球弹】本模组的自定义弹药。
+        //
+        // 旧实现直接 `return true`（任何武器都放行），结果是：
+        //   · 炮塔把它当"通用弹药"收下 → 弹药槽能放；
+        //   · 但开火时仍按武器口径（308/556…）生成曳光弹 → 没有煤球效果；
+        //   · HUD 显示的是武器自己的口径提示 → 显示成 308。
+        //
+        // 现在它仍然放行（因为确实能用），但开火链路会通过
+        // TurretItems.hasCoalBall() 单独识别并发射 CoalBallEntity。
+        if (isCoalBall(stack)) {
+            return true;
         }
         net.minecraft.resources.ResourceLocation want = weapon.getTaczAmmoId();
         if (want == null) {

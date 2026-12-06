@@ -44,48 +44,31 @@ public final class TurretEnergyCapability {
     /**
      * 能力提供者。
      *
-     * <p>只提供 {@code ENERGY}，其余能力一律返回空 Optional，
-     * 避免和其它模组的 capability 冲突。</p>
+     * <h3>⚠ 绝不能在这里直接取 storage</h3>
+     * <p>Forge 在 {@code Entity} 的<b>构造函数内部</b>就调用了
+     * {@code gatherCapabilities()}（反编译确认：{@code Entity.<init>} 末尾）。</p>
+     * <pre>
+     *   ModularTurretEntity(...) {
+     *       super(type, level);      ← 这里就 gatherCapabilities()
+     *       this.energy = new ...;   ← 我们的电池在这之后才赋值
+     *   }
+     * </pre>
+     * <p>所以 Provider 构造时 {@code turret.getEnergyStorage()} 返回
+     * <b>null</b>。旧实现把它捕获进匿名内部类，之后每次
+     * {@code getMaxEnergyStored()} 都抛 NPE —— Jade 就是这样炸的
+     * （{@code JadeErrorOutput.txt}：{@code this.val$storage is null}）。</p>
+     *
+     * <p>修法：<b>延迟取值</b> —— 每次调用时才向实体要 storage，
+     * 而不是构造时抓一次。</p>
      */
     public static final class Provider implements ICapabilityProvider {
 
+        private final ModularTurretEntity turret;
         private final LazyOptional<IEnergyStorage> energy;
 
         Provider(ModularTurretEntity turret) {
-            IEnergyStorage storage = turret.getEnergyStorage();
-            // 只允许「输入」：炮塔不对外放电，所以 canExtract 恒为 false
-            IEnergyStorage wrapped = new IEnergyStorage() {
-                @Override
-                public int receiveEnergy(int maxReceive, boolean simulate) {
-                    return storage.receiveEnergy(maxReceive, simulate);
-                }
-
-                @Override
-                public int extractEnergy(int maxExtract, boolean simulate) {
-                    return 0;
-                }
-
-                @Override
-                public int getEnergyStored() {
-                    return storage.getEnergyStored();
-                }
-
-                @Override
-                public int getMaxEnergyStored() {
-                    return storage.getMaxEnergyStored();
-                }
-
-                @Override
-                public boolean canExtract() {
-                    return false;
-                }
-
-                @Override
-                public boolean canReceive() {
-                    return true;
-                }
-            };
-            this.energy = LazyOptional.of(() -> wrapped);
+            this.turret = turret;
+            this.energy = LazyOptional.of(() -> new TurretEnergyStorageView(turret));
         }
 
         @Override
@@ -95,6 +78,64 @@ public final class TurretEnergyCapability {
                 return this.energy.cast();
             }
             return LazyOptional.empty();
+        }
+    }
+
+    /**
+     * 只读/只进的能量视图。
+     *
+     * <p>所有方法都是<b>调用时</b>才去实体取 storage，因此不受构造顺序影响。
+     * 实体被移除或 storage 尚未就绪时，安全地退化为「无能量」，
+     * 而不是抛 NPE 把别的模组（Jade / 管道 / 充电器）一起炸掉。</p>
+     */
+    private static final class TurretEnergyStorageView implements IEnergyStorage {
+
+        private final ModularTurretEntity turret;
+
+        TurretEnergyStorageView(ModularTurretEntity turret) {
+            this.turret = turret;
+        }
+
+        /** 取当前电池；实体已失效时返回 null。 */
+        private ModularTurretEntity.TurretEnergyStorage storage() {
+            if (this.turret.isRemoved()) {
+                return null;
+            }
+            return this.turret.getEnergyStorage();
+        }
+
+        @Override
+        public int receiveEnergy(int maxReceive, boolean simulate) {
+            var s = storage();
+            return s == null ? 0 : s.receiveEnergy(maxReceive, simulate);
+        }
+
+        @Override
+        public int extractEnergy(int maxExtract, boolean simulate) {
+            // 炮塔不对外放电
+            return 0;
+        }
+
+        @Override
+        public int getEnergyStored() {
+            var s = storage();
+            return s == null ? 0 : s.getEnergyStored();
+        }
+
+        @Override
+        public int getMaxEnergyStored() {
+            var s = storage();
+            return s == null ? 0 : s.getMaxEnergyStored();
+        }
+
+        @Override
+        public boolean canExtract() {
+            return false;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return storage() != null;
         }
     }
 }

@@ -44,6 +44,16 @@ public class ModItems {
     public static final RegistryObject<Item> ICE_BALL =
             ITEMS.register("ice_ball", () -> new IceBallItem(new Item.Properties()));
 
+    /**
+     * 煤球弹。
+     *
+     * <p>手掷投掷物，外观像雪球但颜色是煤。命中后冒 2×2 小片烟雾，
+     * 撞击伤害 6、范围伤害 3（见 {@code CoalBallEntity}）。</p>
+     */
+    public static final RegistryObject<Item> COAL_BALL =
+            ITEMS.register("coal_ball", () -> new com.fib.fib.init.item.custom.CoalBallItem(
+                    new Item.Properties().stacksTo(16)));
+
     public static final RegistryObject<Item> GRAPPLING_HOOK_GUN =
             ITEMS.register("grappling_hook_gun", () -> new com.fib.fib.init.item.custom.GrapplingHookGunItem(new Item.Properties().stacksTo(1)));
 

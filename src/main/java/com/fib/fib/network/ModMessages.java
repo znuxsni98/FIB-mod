@@ -118,6 +118,13 @@ public class ModMessages {
                 .encoder(com.fib.fib.network.packet.FalloutSyncPacket::toBytes)
                 .consumerMainThread(com.fib.fib.network.packet.FalloutSyncPacket::handle)
                 .add();
+
+        // ---------- 炮塔设置 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.TurretToggleSettingPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.TurretToggleSettingPacket::new)
+                .encoder(com.fib.fib.network.packet.TurretToggleSettingPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.TurretToggleSettingPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

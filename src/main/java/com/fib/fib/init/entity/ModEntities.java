@@ -32,6 +32,21 @@ public class ModEntities {
                             .build("ice_ball")
             );
 
+    /**
+     * 煤球弹投射物。
+     *
+     * <p>比雪球<b>小一号</b>（作者要求），所以碰撞箱取 0.2 而不是雪球的 0.25。
+     * 追踪距离给 64，因为它是手掷物、飞得比雪球远。</p>
+     */
+    public static final RegistryObject<EntityType<CoalBallEntity>> COAL_BALL =
+            ENTITIES.register("coal_ball", () ->
+                    EntityType.Builder.<CoalBallEntity>of(CoalBallEntity::new, MobCategory.MISC)
+                            .sized(0.2F, 0.2F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .build("coal_ball")
+            );
+
     public static final RegistryObject<EntityType<DimensionalCrackEntity>> DIMENSIONAL_CRACK =
             ENTITIES.register("dimensional_crack", () ->
                     EntityType.Builder.of(DimensionalCrackEntity::new, MobCategory.MISC) // 杂项分类
@@ -84,6 +99,42 @@ public class ModEntities {
                             .updateInterval(1)
                             .fireImmune()
                             .build("modular_turret")
+            );
+
+
+    /**
+     * 盖特地狱火防空机炮。
+     *
+     * <p>比模块化炮塔更大更重：碰撞箱 1.6 × 2.2，追踪距离 64 格
+     * （探测半径是模块化炮塔的 3 倍，需要更远的同步距离）。</p>
+     */
+    public static final RegistryObject<EntityType<HellfireTurretEntity>> HELLFIRE_TURRET =
+            ENTITIES.register("hellfire_turret", () ->
+                    EntityType.Builder.<HellfireTurretEntity>of(HellfireTurretEntity::new, MobCategory.MISC)
+                            .sized(1.6F, 2.2F)
+                            .clientTrackingRange(64)
+                            .updateInterval(1)
+                            .fireImmune()
+                            .build("hellfire_turret")
+            );
+
+    /**
+     * 炮塔曳光弹（机炮子弹 + 火箭弹）。
+     *
+     * <p>极小的碰撞箱、每 tick 更新、高速飞行。</p>
+     *
+     * <p><b>追踪距离为什么是 128</b>：攻击距离虽然不设上限，但实际交战距离
+     * 由探测半径决定（地狱火 144 格）。若 clientTrackingRange 只有 64，
+     * 那么 100 格外的交火会出现「敌人掉血了，但玩家看不到任何曳光」——
+     * 远距离射击完全失去视觉反馈。抬到 128 格覆盖绝大部分实战场景。</p>
+     */
+    public static final RegistryObject<EntityType<TurretTracerEntity>> TURRET_TRACER =
+            ENTITIES.register("turret_tracer", () ->
+                    EntityType.Builder.<TurretTracerEntity>of(TurretTracerEntity::new, MobCategory.MISC)
+                            .sized(0.2F, 0.2F)
+                            .clientTrackingRange(128)
+                            .updateInterval(1)
+                            .build("turret_tracer")
             );
 
 

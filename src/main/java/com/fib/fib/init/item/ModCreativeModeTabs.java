@@ -28,6 +28,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.WILD_DOG_MILK.get());
                         pOutput.accept(ModItems.SOLAR_PANEL_CONTROLLER.get());
                         pOutput.accept(ModItems.ICE_BALL.get());
+                        pOutput.accept(ModItems.COAL_BALL.get());
                         pOutput.accept(ModItems.GRAPPLING_HOOK_GUN.get());
                         pOutput.accept(ModItems.BASIC_HOOK.get());
                         pOutput.accept(ModItems.DUAL_HOOK.get());
@@ -45,6 +46,7 @@ public class ModCreativeModeTabs {
 
                         // 模块化炮塔：本体 + 五把武器 + 模块
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.MODULAR_TURRET.get());
+                        pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.HELLFIRE_TURRET.get());
                         for (com.fib.fib.miscellaneous.turret.TurretWeaponId wid
                                 : com.fib.fib.miscellaneous.turret.TurretWeaponId.values()) {
                             pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems

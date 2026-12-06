@@ -63,6 +63,16 @@ public final class TurretDebugCommands {
                                 .executes(ctx -> ammo(ctx.getSource(),
                                         IntegerArgumentType.getInteger(ctx, "count")))))
 
+
+                // 无限弹药盒（两种 TACZ 原生类型）：
+                //   /fibturret infinite        -> 万能无限盒（任何口径）
+                //   /fibturret infinite all    -> 同上
+                //   /fibturret infinite <id>   -> 指定口径，如 tacz:308
+                .then(Commands.literal("infinite")
+                        .executes(ctx -> giveInfiniteBox(ctx.getSource(), "all"))
+                        .then(Commands.argument("type", StringArgumentType.word())
+                                .executes(ctx -> giveInfiniteBox(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "type")))))
                 // 清空过热
                 .then(Commands.literal("cool")
                         .executes(ctx -> cool(ctx.getSource())))
@@ -126,9 +136,19 @@ public final class TurretDebugCommands {
         reply(src, "  瞄准 yaw=%.1f pitch=%.1f", t.getAimYaw(), t.getAimPitch());
         reply(src, "  俯仰限位 pitch ∈ [%.1f, %.1f]（含防插地）",
                 w.pitchMin, w.effectivePitchMax());
-        reply(src, "  过热=%.1f  自旋=%.1f", t.getHeat(), t.getSpinAngle());
+        // 过热：同时打印绝对值与按型号上限换算的百分比
+        reply(src, "  过热=%.1f / %.1f (%.0f%%)  锁定=%s  自旋=%.1f",
+                t.getHeat(), t.maxHeat(),
+                t.getHeat() / Math.max(1.0F, t.maxHeat()) * 100.0F,
+                t.isOverheatedLocked(), t.getSpinAngle());
+        // 电量上限必须读实体自己的容量：地狱火是 1,000,000，
+        // 旧实现写死 ModularTurretEntity.ENERGY_CAPACITY（200,000）。
         reply(src, "  电量=%d / %d", t.getEnergyStorage().getEnergyStored(),
-                ModularTurretEntity.ENERGY_CAPACITY);
+                t.getEnergyStorage().getMaxEnergyStored());
+        reply(src, "  血量=%.1f / %.1f", t.getHealth(), t.maxHealth());
+        reply(src, "  弹药槽=%d 格  可用弹药=%d 发",
+                Math.max(0, t.getInventory().getSlots() - ModularTurretEntity.SLOT_AMMO_START),
+                t.ammoCount());
         reply(src, "  视锥: 半径 %.0f 半角 %.0f°  射程 %.0f..%.0f",
                 w.sectorRadius, w.sectorHalfAngleDeg, w.minRange, w.damageRange);
         return 1;
@@ -153,8 +173,49 @@ public final class TurretDebugCommands {
             err(src, "附近 64 格内没有炮塔");
             return 0;
         }
-        t.getEnergyStorage().receiveEnergy(ModularTurretEntity.ENERGY_CAPACITY, false);
-        reply(src, "已充满电");
+        // 用 setEnergy 直写：receiveEnergy 会被 maxReceive=2000 截断，导致"提示已充满但只加 2000"
+        // 上限读实体自己的容量 —— 地狱火是 1,000,000，写死 200,000 只能充到 20%。
+        int cap = t.getEnergyStorage().getMaxEnergyStored();
+        t.getEnergyStorage().setEnergy(cap);
+        reply(src, "已充满电：%d / %d FE", t.getEnergyStorage().getEnergyStored(), cap);
+        return 1;
+    }
+
+    /**
+     * 给予无限弹药盒。
+     *
+     * <p>TACZ 有<b>两种</b>无限盒，用不同的 NBT 字段区分：</p>
+     * <ul>
+     *   <li>{@code AllTypeCreative} —— 万能盒，任何口径都能用</li>
+     *   <li>{@code Creative} —— 单口径盒，只供 {@code AmmoId} 那种</li>
+     * </ul>
+     *
+     * @param type {@code all} = 万能盒；其它字符串 = 指定弹药 id（如 {@code tacz:308}）
+     */
+    private static int giveInfiniteBox(CommandSourceStack src, String type) {
+        var player = src.getPlayer();
+        if (player == null) {
+            err(src, "该指令只能由玩家执行");
+            return 0;
+        }
+
+        boolean allType = "all".equalsIgnoreCase(type);
+        var stack = allType
+                ? com.fib.fib.miscellaneous.turret.TurretAmmoBox.makeAllTypeCreativeBox()
+                : com.fib.fib.miscellaneous.turret.TurretAmmoBox.makeCreativeBox(type);
+
+        if (stack.isEmpty()) {
+            err(src, "弹药盒物品 tacz:ammo_box 不存在（TACZ 未加载？）");
+            return 0;
+        }
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        if (allType) {
+            reply(src, "已给予万能无限弹药盒（任意口径通用）");
+        } else {
+            reply(src, "已给予无限弹药盒（%s）", type);
+        }
         return 1;
     }
 
@@ -175,11 +236,14 @@ public final class TurretDebugCommands {
             return 0;
         }
         template.setCount(Math.min(count, template.getMaxStackSize()));
-        for (int i = ModularTurretEntity.SLOT_AMMO_START;
-             i < ModularTurretEntity.SLOT_AMMO_START + ModularTurretEntity.SLOT_AMMO_COUNT; i++) {
+        // 用 handler 实际槽数，不用常量：旧 18 槽存档会 Slot 18 not in valid range 崩服
+        int slots = t.getInventory().getSlots();
+        for (int i = ModularTurretEntity.SLOT_AMMO_START; i < slots; i++) {
             t.getInventory().setStackInSlot(i, template.copy());
         }
-        reply(src, "已填充弹药槽：%s x%d", template.getHoverName().getString(), template.getCount());
+        reply(src, "已填充弹药槽 %d~%d：%s x%d",
+                ModularTurretEntity.SLOT_AMMO_START, slots - 1,
+                template.getHoverName().getString(), template.getCount());
         return 1;
     }
 
@@ -232,6 +296,12 @@ public final class TurretDebugCommands {
                     e -> e instanceof net.minecraft.world.entity.monster.Enemy).size();
             reply(src, "%d %d %d: 视锥内敌对实体 %d 个，状态 %s",
                     t.getBlockX(), t.getBlockY(), t.getBlockZ(), hostiles, t.getState());
+            // 地狱火额外打印转速链路，方便验证三阶段与过热
+            if (t instanceof com.fib.fib.init.entity.custom.HellfireTurretEntity h) {
+                reply(src, "    档位=%d  每 tick=%d 发  过热=%.2f/%.1f  导弹=%d",
+                        h.getSpinStageValue(), h.getShotsPerTickCurrent(),
+                        h.getHeat(), h.maxHeat(), h.getMissilePod().totalCount());
+            }
         }
         return 1;
     }

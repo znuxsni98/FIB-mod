@@ -7,6 +7,9 @@
   "item.fib_mod.wild_dog_milk": "野生狗奶",
   "item.fib_mod.solar_panel_controller": "太阳能板控制器",
   "item.fib_mod.ice_ball": "冰球",
+  "item.fib_mod.coal_ball": "煤球弹",
+
+  "ammo.fib_mod.coal_ball.name": "煤球弹",
 
 
   "block.fib_mod.ice_maker": "制冰机",
@@ -96,6 +99,7 @@
   "entity.fib_mod.hajji_author": "哈吉作",
   "entity.fib_mod.dimensional_crack": "维度裂缝",
   "entity.fib_mod.ice_ball": "冰球",
+  "entity.fib_mod.coal_ball": "煤球弹",
 
   "effect.fib_mod.freezing": "冰冻",
 
@@ -103,6 +107,8 @@
   "advancements.fib_mod.root.description": "菌染亵渎",
   "advancements.fib_mod.ice_maker.title": "冰冰冰",
   "advancements.fib_mod.ice_maker.description": "“队友制冰机关一下”",
+  "advancements.fib_mod.hellfire_turret.title": "空军梦魇，后勤的火葬场",
+  "advancements.fib_mod.hellfire_turret.description": "获得盖特地狱火防空机炮",
 
   "item.minecraft.potion.effect.freezing": "冰冻药水",
   "item.minecraft.potion.effect.long_freezing": "冰冻药水",

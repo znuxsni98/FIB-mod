@@ -113,16 +113,28 @@ public enum TurretAmmoType {
     /**
      * 这把武器能不能用这个弹种。
      *
-     * <p>按作者指定：火焰喷射器 / 火箭筒完全不用；
-     * 高爆弹仅大威力枪可用。</p>
+     * <h3>作者指定的兼容矩阵（2026-12-06 扩充）</h3>
+     * <table border="1">
+     *   <tr><th>武器</th><th>标准</th><th>FMJ</th><th>HP</th><th>燃烧</th><th>高爆</th></tr>
+     *   <tr><td>加特林 / 普通枪</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+     *   <tr><td>大威力枪</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+     *   <tr><td><b>盖特地狱火（内置机炮）</b></td><td>✓</td><td><b>✓</b></td><td><b>✓</b></td><td><b>✓</b></td><td>—</td></tr>
+     *   <tr><td>火箭筒 / 火焰喷射器</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+     * </table>
+     *
+     * <p>地狱火走的是 {@link TurretWeaponId#GATLING} 口径，
+     * 所以只要 GATLING 放行就自动生效 —— 它和加特林共用同一条判定，
+     * 不需要为它单独写特例。</p>
      */
     public boolean isAllowedFor(TurretWeaponId weapon) {
         if (this == STANDARD) {
             return true;
         }
+        // 火箭筒 / 火焰喷射器本身已有专属机制，不吃弹种改造
         if (weapon == TurretWeaponId.FLAME || weapon == TurretWeaponId.ROCKET) {
             return false;
         }
+        // 高爆弹仅大威力枪可用（TACZ 里 ammo_mod_he 也是给大口径的）
         if (this == HIGH_EXPLOSIVE) {
             return weapon == TurretWeaponId.HEAVY;
         }

@@ -1,0 +1,37 @@
+{
+  "parent": "fib_mod:root",
+  "display": {
+    "icon": {
+      "item": "fib_mod:hellfire_turret"
+    },
+    "title": {
+      "translate": "advancements.fib_mod.hellfire_turret.title"
+    },
+    "description": {
+      "translate": "advancements.fib_mod.hellfire_turret.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_hellfire_turret": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "fib_mod:hellfire_turret"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_hellfire_turret"
+    ]
+  ]
+}

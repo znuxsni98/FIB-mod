@@ -7,6 +7,9 @@
   "item.fib_mod.wild_dog_milk": "Wild Dog Milk",
   "item.fib_mod.solar_panel_controller": "Solar Panel Controller",
   "item.fib_mod.ice_ball": "Ice Ball",
+  "item.fib_mod.coal_ball": "Coal Ball",
+
+  "ammo.fib_mod.coal_ball.name": "Coal Ball",
 
 
   "block.fib_mod.ice_maker": "Ice Maker",
@@ -97,6 +100,7 @@
   "entity.fib_mod.hajji_author": "Hajji Author",
   "entity.fib_mod.dimensional_crack": "Dimensional Crack",
   "entity.fib_mod.ice_ball": "Ice Ball",
+  "entity.fib_mod.coal_ball": "Coal Ball",
 
   "effect.fib_mod.freezing": "Freezing",
 
@@ -104,6 +108,8 @@
   "advancements.fib_mod.root.description": "Fungal Defilement",
   "advancements.fib_mod.ice_maker.title": "Ice Ice Ice",
   "advancements.fib_mod.ice_maker.description": "“Teammate, turn off the ice maker”",
+  "advancements.fib_mod.hellfire_turret.title": "Air Force's Nightmare, Logistics' Crematorium",
+  "advancements.fib_mod.hellfire_turret.description": "Obtain the Gatling Hellfire Anti-Air Cannon",
 
   "item.minecraft.potion.effect.freezing": "Potion of Freezing",
   "item.minecraft.potion.effect.long_freezing": "Potion of Freezing",

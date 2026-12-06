@@ -1,6 +1,9 @@
 package com.fib.fib.miscellaneous.turret;
 
+import com.fib.fib.init.damage.ModDamageTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -63,6 +66,10 @@ public final class TurretBallistics {
         // 叠加弹种伤害倍率
         float finalDamage = (float) (baseDamage(weapon) * falloff * ammo.damageMultiplier);
 
+        // 破甲倍率：越高越无视护甲。
+        // 之前这个字段从未参与计算 —— 装了 FMJ 的"破甲 ×1.75"完全没生效。
+        finalDamage *= ammo.armorIgnoreMultiplier;
+
         // ---------- 挡路的生物也要受伤 ----------
         //
         // 需求：子弹击中「非敌对生物」（或任何挡在中间的生灵）同样扣血。
@@ -75,7 +82,28 @@ public final class TurretBallistics {
         // 注意这里不做敌我过滤 —— 作者明确要求"击中非敌对生物也扣血"。
         applyPathDamage(level, shooter, from, to, finalDamage, ammo, target);
 
-        target.hurt(level.damageSources().generic(), finalDamage);
+        // ---------- 主目标伤害 ----------
+        //
+        // 【关键】这里必须用**炮塔专属伤害类型** ModDamageTypes.TURRET。
+        // 它在 data/minecraft/tags/damage_type/bypasses_cooldown.json 里登记过，
+        // 因而**不触发受击无敌帧**。
+        //
+        // 不用它的话：加特林 1 tick/发，而原版无敌帧是 10 tick，
+        // 90% 的子弹会被吞掉（弹药与电量照扣，怪物几乎不掉血）；
+        // 火焰喷射器（2 tick/次）也会损失 80%。
+        DamageSource src = ModDamageTypes.source(level, ModDamageTypes.TURRET);
+
+        // FMJ 的穿透加成合并进**同一次**伤害：
+        //
+        // 之前写着 target.hurt(..., finalDamage * 0.25F) 作为第二段——
+        // 但那与主伤害在**同一 tick**，会被 lastHurt 无敌帧 100% 吞没，
+        // 结果装了 FMJ 反而比标准弹少打 10%（因为主伤害被 ×0.9）。
+        // 现在直接累加到 finalDamage 里，一次结算。
+        if (ammo.pierceModifier > 0) {
+            finalDamage *= 1.25F;
+        }
+
+        target.hurt(src, finalDamage);
 
         // ---------- 弹种附加效果 ----------
         if (ammo.incendiary) {
@@ -84,11 +112,13 @@ public final class TurretBallistics {
         }
         if (ammo.explosive) {
             // 高爆弹：命中点 2 格范围爆炸（不破坏方块，只伤生物）
-            explode(level, target.getEyePosition(), shooter, 2.0F, finalDamage * 0.5F);
+            // 高爆弹：参考 TACZ RPG 的爆炸（半径 3、破坏方块）
+            explode(level, target.getEyePosition(), shooter, 3.0F, finalDamage * 0.5F, true);
         }
-        // FMJ 的"穿透"在简化模型里表现为**额外伤害**（打穿一层）
-        if (ammo.pierceModifier > 0) {
-            target.hurt(level.damageSources().generic(), finalDamage * 0.25F);
+        // 火箭弹：命中后也产生爆炸（设计稿要求"攻坚面杀"）
+        if (weapon == TurretWeaponId.ROCKET) {
+            // 火箭弹：与 TACZ rpg7 同量级（radius 3），破坏方块
+            explode(level, target.getEyePosition(), shooter, 3.0F, finalDamage * 0.6F, true);
         }
 
         // 火焰喷射器本身也点燃（与弹种叠加不重复）
@@ -139,7 +169,7 @@ public final class TurretBallistics {
             }
             // 每穿一个衰减 30%
             float dmg = damage * (float) Math.pow(0.7D, hits);
-            e.hurt(level.damageSources().generic(), dmg);
+            e.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET), dmg);
             if (ammo.incendiary) {
                 e.setSecondsOnFire(4);
             }
@@ -159,13 +189,37 @@ public final class TurretBallistics {
     }
 
     /**
-     * 小范围爆炸：只伤生物，不破坏方块。
+     * 爆炸。参数参考 TACZ 的 RPG-7（{@code rpg7_data.json} 实测）。
      *
-     * <p>用 {@code level.getEntitiesOfClass} 而不是 {@code Explosion}，
-     * 因为官方 Explosion 会按爆炸抗性改地形——炮塔的高爆弹不该拆家。</p>
+     * <h3>为什么改成会破坏方块</h3>
+     * <p>旧实现是手写「只伤生物、不破坏方块」的假爆炸，
+     * 与 TACZ 的 RPG 观感差很多 —— 原作者明确要求「参考 TACZ 的 RPG」。</p>
+     * <p>TACZ 实测值：{@code explosion: { radius: 3, damage: 120, destroy_block: true }}。
+     * 所以这里改用官方 {@code level.explode(... ExplosionInteraction.BLOCK)}：
+     * 方块按爆炸抗性被破坏、实体受击退与伤害，与 TACZ 一致。</p>
+     *
+     * <h3>为什么仍传 TURRET 伤害类型</h3>
+     * <p>官方 explode 内部走 {@code hurt}，会受 10 tick 无敌帧影响。
+     * 传带 {@code bypasses_cooldown} 标签的 TURRET 类型后，
+     * 连发火箭的每一发都能完整结算。</p>
+     *
+     * @param destroyBlocks true = 破坏方块（火箭弹 / 高爆弹）；false = 只伤生物
      */
     private static void explode(ServerLevel level, Vec3 center, Entity shooter,
-                                float radius, float damage) {
+                                float radius, float damage, boolean destroyBlocks) {
+        if (destroyBlocks) {
+            // 官方爆炸：破坏方块 + 实体伤害 + 击退，与 TACZ RPG 同行为
+            level.explode(shooter,
+                    ModDamageTypes.source(level, ModDamageTypes.TURRET),
+                    null,
+                    center.x, center.y, center.z,
+                    radius,
+                    false,                                          // 不点燃
+                    Level.ExplosionInteraction.BLOCK);
+            return;
+        }
+
+        // 不破坏方块时仍用实体遍历（保持"只伤生物"语义）
         AABB box = new AABB(center, center).inflate(radius);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && e != shooter)) {
@@ -174,9 +228,9 @@ public final class TurretBallistics {
                 continue;
             }
             float falloff = (float) (1.0D - d / radius);
-            e.hurt(level.damageSources().generic(), damage * Math.max(0.2F, falloff));
+            e.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET),
+                    damage * Math.max(0.2F, falloff));
         }
-        // 爆炸视觉与音效
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
                 center.x, center.y, center.z, 1, 0, 0, 0, 0);
         level.playSound(null, net.minecraft.core.BlockPos.containing(center),

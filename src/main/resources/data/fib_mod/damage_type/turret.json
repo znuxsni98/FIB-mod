@@ -1,0 +1,7 @@
+{
+  "message_id": "turret",
+  "scaling": "never",
+  "exhaustion": 0.05,
+  "effects": "hurt",
+  "death_message_type": "default"
+}

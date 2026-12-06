@@ -67,12 +67,24 @@ public final class TurretHudOverlay {
                 x, ey + BAR_H + 2, energyColor, true);
 
         // ---------- 过热 ----------
-        float h = Mth.clamp(turret.getHeat() / 100.0F, 0.0F, 1.0F);
-        int heatColor = h > 0.8F ? 0xFFFF5252 : (h > 0.5F ? 0xFFFFB300 : 0xFF66BB6A);
+        // 【分母必须是服务端同步过来的 maxHeat()】
+        // 旧实现写死 100.0F，而 maxHeat() 依赖 hasModule(COOLING) —— 那个要读容器，
+        // 客户端容器永远是空的，所以客户端 maxHeat() 恒为 100。
+        // 装了冷却组件（上限 180）时，热量到 100 就已显示满条，看起来像"卡住不动"。
+        // 现在 maxHeat() 在客户端返回同步值（DATA_MAX_HEAT），百分比才是真的。
+        float maxHeat = Math.max(1.0F, turret.maxHeat());
+        float h = Mth.clamp(turret.getHeat() / maxHeat, 0.0F, 1.0F);
+        int heatColor = turret.isOverheatedLocked()
+                ? 0xFFFF1744
+                : (h > 0.8F ? 0xFFFF5252 : (h > 0.5F ? 0xFFFFB300 : 0xFF66BB6A));
         int hy = ey + BAR_H + 13;
         drawBar(graphics, x, hy, h, heatColor, 0xFF203040);
-        graphics.drawString(mc.font, String.format("过热 %d%%", (int) (h * 100)),
-                x, hy + BAR_H + 2, heatColor, true);
+        String heatText = String.format("过热 %d%%  %.0f/%.0f",
+                (int) (h * 100), turret.getHeat(), maxHeat);
+        if (turret.isOverheatedLocked()) {
+            heatText += " 锁死";
+        }
+        graphics.drawString(mc.font, heatText, x, hy + BAR_H + 2, heatColor, true);
 
         // ---------- 状态 + 武器 ----------
         TurretState state = turret.getState();
@@ -94,14 +106,25 @@ public final class TurretHudOverlay {
             case COOLDOWN -> 0xFFFF8A65;
         };
         int sy = hy + BAR_H + 22;
-        graphics.drawString(mc.font, stateName + " · " + weapon.name(), x, sy, stateColor, true);
+        // 武器名用 syncedWeaponName()，地狱火会显示「双管机炮 3 档」
+        graphics.drawString(mc.font, stateName + " · " + turret.hudWeaponLabel(),
+                x, sy, stateColor, true);
 
         // ---------- 弹药 ----------
-        int ammo = turret.ammoCount();
+        // 必须读同步值：客户端拿不到服务端容器，直接 ammoCount() 恒为 0。
+        int ammo = turret.syncedAmmoCount();
         int ay = sy + 10;
         int ammoColor = ammo > 0 ? 0xFFB0BEC5 : 0xFFFF5252;
-        String ammoText = "弹药 " + ammo;
-        String hint = weapon.getAmmoHint();
+        String ammoText = ammo >= Integer.MAX_VALUE / 2 ? "弹药 ∞" : ("弹药 " + ammo);
+        // 【口径显示】优先显示弹药槽里<b>实际装的东西</b>，而不是武器预设口径。
+        //
+        // 作者反馈：「煤球弹放进炮塔显示的是 308」。
+        // 根因：旧实现只读 {@code weapon.getAmmoHint()}（武器的预设口径），
+        // 完全不管槽里装的是什么 —— 于是永远显示 308 / 5.56。
+        String hint = turret.syncedAmmoLabel();
+        if (hint == null || hint.isEmpty()) {
+            hint = weapon.getAmmoHint();
+        }
         if (hint != null && !"—".equals(hint)) {
             ammoText += "  [" + hint + "]";
         }

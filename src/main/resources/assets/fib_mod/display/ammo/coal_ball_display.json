@@ -1,0 +1,31 @@
+{
+  "model": "tacz:ammo/308",
+  "texture": "tacz:ammo/uv/308",
+  "slot": "tacz:ammo/slot/308",
+  "tracer_color": "#6E747E",
+  "shell": {
+    "model": "tacz:shell/308_shell",
+    "texture": "tacz:shell/308_shell"
+  },
+  "hit_surface_particles": [
+    {
+      "name": "minecraft:large_smoke",
+      "count": 6,
+      "life_time": 10,
+      "color": "#2A2E34",
+      "scale": 1.0,
+      "surface_offset": 0.045,
+      "random_offset": 0.02,
+      "normal_speed": 0.2,
+      "random_speed": 0.05,
+      "spread_angle": 25
+    }
+  ],
+  "transform": {
+    "scale": {
+      "thirdperson": [0.4, 0.4, 0.4],
+      "ground": [0.4, 0.4, 0.4],
+      "fixed": [0.75, 0.75, 0.75]
+    }
+  }
+}
