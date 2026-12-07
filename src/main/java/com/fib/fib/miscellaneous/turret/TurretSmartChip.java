@@ -33,24 +33,142 @@ public final class TurretSmartChip {
     // ==================================================================
 
     /**
-     * 预测弹道提前量。
+     * 估算目标当前真实的每 tick 位移速度（格/tick）。
      *
-     * <p>迭代两轮：先用当前距离估飞行时间，再用预测点重算距离。
-     * 单轮在高移动目标上会明显偏，两轮足够（误差 &lt; 0.3 格）。</p>
+     * <h3>为什么不能直接用 {@code target.getDeltaMovement()}</h3>
+     * <p>MC 1.20.1 的 {@code LivingEntity#travel()} 在移动完地面生物后，会立刻把
+     * {@code deltaMovement.xz} 乘以地面摩擦系数 {@code 0.6 × 0.91 = 0.546}，
+     * 并把 {@code deltaMovement.y} 写成 {@code -0.0784}（即使站在地上 {@code onGround == true}）。
+     * 直接拿 {@code getDeltaMovement()} 算提前量会导致两个严重偏差：</p>
+     * <ol>
+     *   <li>水平提前量少了约 <b>45%</b>（移动目标稳定落在后方）；</li>
+     *   <li>垂直方向按 {@code -0.0784 × t} 往下拽，导致瞄准点钻进地下、子弹打脚底甚至被地面误判遮挡。</li>
+     * </ol>
+     * <p>用 {@code (pos - prevPos)}（{@code xo/yo/zo}）即可拿到上一 tick 的真实位移；
+     * 若检测到瞬移（单 tick 位移平方 &gt; 9），回落到去除了地面伪重力的 {@code deltaMovement}。</p>
+     */
+    public static Vec3 estimateTargetVelocity(LivingEntity target) {
+        if (target == null) {
+            return Vec3.ZERO;
+        }
+        double dx = target.getX() - target.xo;
+        double dy = target.onGround() ? 0.0D : (target.getY() - target.yo);
+        double dz = target.getZ() - target.zo;
+        Vec3 disp = new Vec3(dx, dy, dz);
+        if (disp.lengthSqr() > 9.0D) {
+            Vec3 dm = target.getDeltaMovement();
+            return target.onGround() ? new Vec3(dm.x, 0.0D, dm.z) : dm;
+        }
+        if (disp.lengthSqr() > 1.0E-8D) {
+            return disp;
+        }
+        Vec3 dm = target.getDeltaMovement();
+        return target.onGround() ? new Vec3(dm.x, 0.0D, dm.z) : dm;
+    }
+
+    /**
+     * 目标躯干中心（约 55% 身高处）。
+     *
+     * <p>煤球弹等慢速范围抛体瞄躯干中心比瞄眼睛容错大得多：
+     * 既不会擦着头顶飞过去，命中后也能立刻触发 3 格溅射。</p>
+     */
+    public static Vec3 aimCenterOf(LivingEntity target) {
+        return new Vec3(target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ());
+    }
+
+    /**
+     * 目标上半身/胸颈部（约 72% 身高处）。
+     *
+     * <p>高速机炮打移动目标时瞄胸颈部，上下都有充足碰撞箱余量，
+     * 不易因微小散布或上下坡晃动擦过头顶。</p>
+     */
+    public static Vec3 aimUpperBodyOf(LivingEntity target) {
+        return new Vec3(target.getX(), target.getY() + target.getBbHeight() * 0.72D, target.getZ());
+    }
+
+    /**
+     * 预测弹道提前量（自动使用真实位移估算目标速度）。
      */
     public static Vec3 predictAimPoint(LivingEntity target, Vec3 muzzle, double bulletSpeed) {
-        Vec3 eye = target.getEyePosition();
+        return predictAimPoint(target, estimateTargetVelocity(target), muzzle, bulletSpeed);
+    }
+
+    /**
+     * 预测直线匀速弹道的提前量（允许调用方传入滤波后的目标速度）。
+     *
+     * <p>迭代 4 轮，收敛残差 &lt; 0.01 格。</p>
+     */
+    public static Vec3 predictAimPoint(LivingEntity target, Vec3 targetVel,
+                                       Vec3 muzzle, double bulletSpeed) {
+        Vec3 base = aimUpperBodyOf(target);
         if (bulletSpeed <= 0.01D) {
-            return eye;
+            return base;
         }
-        Vec3 vel = target.getDeltaMovement();
-        Vec3 aim = eye;
-        for (int i = 0; i < 2; i++) {
+        Vec3 vel = targetVel != null ? targetVel : Vec3.ZERO;
+        Vec3 aim = base;
+        for (int i = 0; i < 4; i++) {
             double dist = muzzle.distanceTo(aim);
             double flight = dist / bulletSpeed;
-            aim = eye.add(vel.scale(flight));
+            aim = base.add(vel.scale(flight));
         }
         return aim;
+    }
+
+    /**
+     * 预测带恒定重力下坠（无空气阻力）弹丸的瞄准点 —— 专用于 308 曳光弹。
+     *
+     * <p>{@code TurretTracerEntity} 每 tick <b>先扣重力再移动</b>：
+     * 经过 {@code t} tick 后的累计下坠为 {@code 0.5 · g · t · (t + 1)}。
+     * 以 {@code TRACER_SPEED = 6.0}、{@code TRACER_GRAVITY = 0.004} 计算：
+     * 60 格下坠 0.22 格、100 格下坠 0.59 格、140 格下坠 1.13 格。
+     * 同步迭代提前量与下坠抬高后，20~120 格命中残差可压到 0.001 格以内。</p>
+     */
+    public static Vec3 predictAimPointWithGravity(LivingEntity target, Vec3 targetVel,
+                                                  Vec3 muzzle, double bulletSpeed,
+                                                  double gravityPerTick) {
+        Vec3 base = aimUpperBodyOf(target);
+        if (bulletSpeed <= 0.01D) {
+            return base;
+        }
+        Vec3 vel = targetVel != null ? targetVel : Vec3.ZERO;
+        Vec3 predicted = base;
+        double t = 0.0D;
+        for (int i = 0; i < 5; i++) {
+            double drop = 0.5D * gravityPerTick * t * (t + 1.0D);
+            Vec3 compensated = predicted.add(0.0D, drop, 0.0D);
+            t = muzzle.distanceTo(compensated) / bulletSpeed;
+            predicted = base.add(vel.scale(t));
+        }
+        double drop = 0.5D * gravityPerTick * t * (t + 1.0D);
+        return predicted.add(0.0D, drop, 0.0D);
+    }
+
+    /**
+     * 慢速抛体专用的耦合拦截预测（自动使用真实位移速度，含 MC 0.99 空气阻力与重力）。
+     */
+    public static Vec3 predictAimPointBallistic(LivingEntity target, Vec3 muzzle,
+                                                double speed, double gravity) {
+        return predictAimPointBallistic(target, estimateTargetVelocity(target), muzzle, speed, gravity);
+    }
+
+    /**
+     * 慢速抛体专用的耦合拦截预测（允许调用方传入滤波后的目标速度）。
+     *
+     * <p>直接复用 {@link com.fib.fib.init.entity.custom.CoalBallEntity#solveBallisticIntercept}，
+     * 将 MC {@code ThrowableProjectile} 的每 tick 0.99 空气阻力、重力与目标匀速运动
+     * 联合求解，避免旧真空公式在移动目标上系统性落后的问题。</p>
+     */
+    public static Vec3 predictAimPointBallistic(LivingEntity target, Vec3 targetVel, Vec3 muzzle,
+                                                double speed, double gravity) {
+        Vec3 base = aimCenterOf(target);
+        if (speed <= 0.01D) {
+            return base;
+        }
+        Vec3 vel = targetVel != null ? targetVel : Vec3.ZERO;
+        com.fib.fib.init.entity.custom.CoalBallEntity.BallisticSolution sol =
+                com.fib.fib.init.entity.custom.CoalBallEntity.solveBallisticIntercept(
+                        muzzle, base, vel, speed, gravity);
+        return sol != null ? sol.predictedImpact() : base;
     }
 
     /**

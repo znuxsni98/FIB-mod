@@ -13,33 +13,12 @@ import net.minecraft.util.Mth;
  *   <tr><td>2（压制）</td><td>×2</td><td>2.0</td><td>40 发/秒</td></tr>
  *   <tr><td>3（倾泻）</td><td>×3</td><td>3.0</td><td>60 发/秒</td></tr>
  * </table>
- *
- * <h2>⚠ 攻速不能实现为「每 tick 多发」</h2>
- * <p>最初我把 2 阶段做成「每 tick 4 发」、3 阶段「每 tick 6 发」，
- * 结果是<b>同一 tick 里多颗子弹从完全相同的点飞出</b> ——
- * 它们位置重合、速度方向几乎一致，50 格外横向只偏零点几格，
- * 肉眼看来就是「一颗子弹拖着一串影子」，非常怪。</p>
- *
- * <p><b>TACZ 的 minigun 是 1200 rpm = 每秒 20 发 = 每 tick 恰好 1 发</b>，
- * 所以它天然不会重叠。真正的「射速提升」应当体现为
- * <b>更多发落在不同 tick 上</b>，而不是同一 tick 挤多颗。</p>
- *
- * <h3>现在的做法：分数配额累积</h3>
- * <p>把阶段倍率折算成一个<b>每 tick 的发射配额</b>（可以是小数），
- * 用累加器累积，满 1 才发一发，余数留到下一 tick：</p>
- * <ul>
- *   <li>1 阶段：配额 1.0/tick → 每 tick 1 发（20 发/秒，等同 TACZ minigun）</li>
- *   <li>2 阶段：配额 1.5/tick → 每 tick 1 发，隔一 tick 补 1 发（30 发/秒）</li>
- *   <li>3 阶段：配额 2.0/tick → 交替 1 发 / 2 发（40 发/秒）</li>
- * </ul>
- * <p>关键：<b>每次调用最多返回 1 发</b>，多出的配额留到下一 tick，
- * 所以任何阶段都不会出现同 tick 多颗重叠。</p>
  */
 public final class TurretSpinStage {
 
-    /** 进入 2 阶段所需的累计值。 */
+    /** 进入 2 阶段所需的累计值（持续开火约 1.5 秒 = 30 tick）。 */
     public static final float STAGE2_AT = 30.0F;
-    /** 进入 3 阶段所需的累计值。 */
+    /** 进入 3 阶段所需的累计值（持续开火约 3.0 秒 = 60 tick）。 */
     public static final float STAGE3_AT = 60.0F;
     /** 累计值上限。 */
     public static final float MAX_CHARGE = 90.0F;
@@ -56,18 +35,11 @@ public final class TurretSpinStage {
     /** 3 阶段每 tick 配额。3.0 = 60 发/秒（左右交替并发 + 第 3 发前推错位）。 */
     public static final float RATE_STAGE3 = 3.0F;
 
-    /**
-     * 单 tick 允许发射的最大发数。
-     *
-     * <p><b>这里曾经写死 {@code shots < 3}，但配额常量是 2/4/6</b>，
-     * 于是 2 阶段与 3 阶段都被卡在 3 发/tick，升档完全没有体感 ——
-     * 这是「三阶段转速形同虚设」的根因。</p>
-     *
-     * <p>现在配额与上限重新对齐：1/2/3 发每 tick，正好对应 20/40/60 发每秒。
-     * 双管结构下同 tick 最多 3 发，第 1、3 发会回到同一根枪管，
-     * 由调用方沿弹道做轻微前推错位来避免坐标重叠。</p>
-     */
+    /** 单 tick 允许发射的最大发数（与 1/2/3 档配额对齐）。 */
     public static final int MAX_SHOTS_PER_TICK = 3;
+
+    /** 有目标但未开火时的回落速度（很慢，用于保持转速）。 */
+    public static final float HOLD_DECAY_PER_TICK = 0.05F;
 
     private float charge;
     private int stage = 1;
@@ -83,6 +55,32 @@ public final class TurretSpinStage {
         return this.stage;
     }
 
+    /** 按指定档位（1/2/3）换算每 tick 发射配额（客户端读同步档位时复用）。 */
+    public static float rateForStage(int stage) {
+        return switch (stage) {
+            case 2 -> RATE_STAGE2;
+            case 3 -> RATE_STAGE3;
+            default -> RATE_STAGE1;
+        };
+    }
+
+    /** 按指定档位（1/2/3）换算每 tick 实际发射发数。 */
+    public static int shotsPerTickForStage(int stage) {
+        return Math.min(MAX_SHOTS_PER_TICK, (int) rateForStage(stage));
+    }
+
+    /**
+     * 客户端镜像同步：把服务端通过 {@code SynchedEntityData} 传来的档位与累计值写入本地实例。
+     *
+     * <p>这样即使外部 HUD / 渲染器直接调用 {@code turret.getSpinStage().getStage()}、
+     * {@code getRatePerTick()} 或 {@code progressToNext()}，在客户端也能拿到实时同步值，
+     * 不会因为客户端未运行 {@link #tick(boolean, boolean)} 而永远停在 1 档。</p>
+     */
+    public void syncFromServer(int syncedStage, float syncedCharge) {
+        this.stage = Mth.clamp(syncedStage, 1, 3);
+        this.charge = Mth.clamp(syncedCharge, 0.0F, MAX_CHARGE);
+    }
+
     /** 当前阶段的攻速倍率（1 / 2 / 3），用于动画与 HUD。 */
     public int getSpeedMultiplier() {
         return switch (this.stage) {
@@ -94,11 +92,7 @@ public final class TurretSpinStage {
 
     /** 本 tick 的发射配额（小数）。 */
     public float getRatePerTick() {
-        return switch (this.stage) {
-            case 2 -> RATE_STAGE2;
-            case 3 -> RATE_STAGE3;
-            default -> RATE_STAGE1;
-        };
+        return rateForStage(this.stage);
     }
 
     /** 当前理论射速（发/秒），HUD 显示用。 */
@@ -106,34 +100,13 @@ public final class TurretSpinStage {
         return getRatePerTick() * 20.0F;
     }
 
-    /**
-     * 当前阶段<b>实际</b>每 tick 发射发数（取整后）。
-     *
-     * <p>HUD / 调试指令用。注意它和 {@link #getRatePerTick()} 不是一回事：
-     * 后者是分数配额（含跨 tick 累积），前者是本 tick 真正会打出的发数。</p>
-     */
+    /** 当前阶段实际每 tick 发射发数（取整后）。 */
     public int getShotsPerTickCurrent() {
-        return Math.min(MAX_SHOTS_PER_TICK, (int) getRatePerTick());
+        return shotsPerTickForStage(this.stage);
     }
 
     /**
      * 累积配额并返回本 tick 应发射的发数（0 ~ {@link #MAX_SHOTS_PER_TICK}）。
-     *
-     * <h3>为什么允许同 tick 多发</h3>
-     * <p>「每 tick 最多 1 发」会把射速硬性锁死在 20 发/秒，
-     * 无法实现 2 阶段 40 / 3 阶段 60。</p>
-     *
-     * <p>正确解法是：<b>允许同 tick 发多颗，但让它们从不同枪管出膛</b>。
-     * 本机炮是<b>双管</b>（左右各一挺），所以同 tick 的两发分别从左/右管射出，
-     * 横向相距约 1.4 格 —— 视觉上就是「两挺一起突突」。</p>
-     *
-     * <h3>旧实现的两个错误</h3>
-     * <ol>
-     *   <li>循环条件写死 {@code shots < 3}，把 2 阶段（配额 4）与 3 阶段（配额 6）
-     *       一起截断成 3 发，<b>升档完全没有射速变化</b>；</li>
-     *   <li>循环结束后把余量强行压回 {@code 1.0}，配额被静默丢弃。</li>
-     * </ol>
-     * <p>现在上限取 {@link #MAX_SHOTS_PER_TICK}，且余量照常留到下一 tick。</p>
      */
     public int consumeShotBudget() {
         this.shotBudget += getRatePerTick();
@@ -142,7 +115,6 @@ public final class TurretSpinStage {
             this.shotBudget -= 1.0F;
             shots++;
         }
-        // 上限保护：断火后不会囤积到能连喷（正常情况余量本就 < 1）
         if (this.shotBudget > 1.0F) {
             this.shotBudget = 1.0F;
         }
@@ -157,20 +129,13 @@ public final class TurretSpinStage {
     /**
      * 每 tick 推进累计值。
      *
-     * @param attacking 本 tick 是否在开火
+     * @param attacking 本 tick 是否正在持续开火
+     * @param hasTarget 是否仍有可交战目标（换目标/转向间歇缓降保速）
      */
     public void tick(boolean attacking, boolean hasTarget) {
         if (attacking) {
             this.charge = Math.min(MAX_CHARGE, this.charge + RISE_PER_TICK);
         } else if (hasTarget) {
-            // 【关键】有目标但暂时没开火（转向 / 瞄准 / 等冷却）时，
-            // 累计值**缓慢回落**，而不是按 1.2 倍速掉。
-            //
-            // 原因：实战中击杀很快，目标一死就换下一个。
-            // 若换目标期间累计值一路下降，就永远攒不到 3 阶段 ——
-            // 这正是「现在很难到 3 阶段」的根本原因。
-            // 现在只有真正「失去所有目标」才快速回落，
-            // 连续作战（哪怕打的是不同目标）能保持转速。
             this.charge = Math.max(0.0F, this.charge - HOLD_DECAY_PER_TICK);
         } else {
             this.charge = Math.max(0.0F, this.charge - FALL_PER_TICK);
@@ -182,16 +147,11 @@ public final class TurretSpinStage {
 
     /**
      * 强制进入最高阶段（扎堆扫射用）。
-     *
-     * <p>扎堆时不需要"慢慢预热"，应立刻以最高射速压制。</p>
      */
     public void forceMaxStage() {
         this.charge = MAX_CHARGE;
         this.stage = 3;
     }
-
-    /** 有目标但未开火时的回落速度（很慢，用于保持转速）。 */
-    public static final float HOLD_DECAY_PER_TICK = 0.05F;
 
     public float saveCharge() {
         return this.charge;

@@ -34,6 +34,22 @@ public final class TurretSettings {
     /** 是否参与防御塔网络。 */
     private boolean networkShare = true;
 
+    /**
+     * 煤球弹洒水模式（作者指定，默认关）。
+     *
+     * <p>开启后煤球不再直射，而是抬高仰角抛向空中、再落下砸地面，
+     * 用范围伤害覆盖一片区域。</p>
+     */
+    private boolean coalBallRain = false;
+
+    public boolean isCoalBallRain() {
+        return this.coalBallRain;
+    }
+
+    public void setCoalBallRain(boolean v) {
+        this.coalBallRain = v;
+    }
+
     public boolean isRocketBreachWalls() {
         return this.rocketBreachWalls;
     }
@@ -91,7 +107,16 @@ public final class TurretSettings {
         AUTO_FIRE("自动开火", "关闭后只瞄准不射击"),
         ALLOW_ROCKET("允许发射导弹", "关闭后只用机炮，不消耗火箭弹"),
         ROCKET_BREACH_WALLS("火箭弹炸墙", "允许用火箭弹炸开墙壁攻击后面的敌人（默认关）"),
-        NETWORK_SHARE("加入防御塔网络", "与其他炮塔协调目标分配");
+        NETWORK_SHARE("加入防御塔网络", "与其他炮塔协调目标分配"),
+        /**
+         * 煤球弹洒水模式（作者指定）。
+         *
+         * <p>开启后煤球不再直射，而是<b>抬高仰角抛向空中，
+         * 像洒水一样落下来砸地面</b> —— 用范围伤害覆盖一片区域。</p>
+         *
+         * <p>只在弹药槽里有煤球弹时才有意义；没有煤球弹时这个开关无效果。</p>
+         */
+        COAL_BALL_RAIN("煤球洒水模式", "煤球抛向空中再落下，范围覆盖地面（需装煤球弹）");
 
         public final String label;
         public final String hint;
@@ -107,6 +132,7 @@ public final class TurretSettings {
                 case ALLOW_ROCKET -> s.allowRocket;
                 case ROCKET_BREACH_WALLS -> s.rocketBreachWalls;
                 case NETWORK_SHARE -> s.networkShare;
+                case COAL_BALL_RAIN -> s.coalBallRain;
             };
         }
 
@@ -116,6 +142,7 @@ public final class TurretSettings {
                 case ALLOW_ROCKET -> s.allowRocket = v;
                 case ROCKET_BREACH_WALLS -> s.rocketBreachWalls = v;
                 case NETWORK_SHARE -> s.networkShare = v;
+                case COAL_BALL_RAIN -> s.coalBallRain = v;
             }
         }
 
@@ -152,6 +179,10 @@ public final class TurretSettings {
         if (this.networkShare) {
             v |= 1 << 3;
         }
+        // bit 4：煤球洒水模式
+        if (this.coalBallRain) {
+            v |= 1 << 4;
+        }
         return v;
     }
 
@@ -161,6 +192,7 @@ public final class TurretSettings {
         this.allowRocket = (v & (1 << 1)) != 0;
         this.autoFire = (v & (1 << 2)) != 0;
         this.networkShare = (v & (1 << 3)) != 0;
+        this.coalBallRain = (v & (1 << 4)) != 0;
     }
 
     public CompoundTag save() {
@@ -169,6 +201,7 @@ public final class TurretSettings {
         tag.putBoolean("AllowRocket", this.allowRocket);
         tag.putBoolean("AutoFire", this.autoFire);
         tag.putBoolean("NetworkShare", this.networkShare);
+        tag.putBoolean("CoalBallRain", this.coalBallRain);
         return tag;
     }
 
@@ -188,6 +221,9 @@ public final class TurretSettings {
         }
         if (tag.contains("NetworkShare")) {
             this.networkShare = tag.getBoolean("NetworkShare");
+        }
+        if (tag.contains("CoalBallRain")) {
+            this.coalBallRain = tag.getBoolean("CoalBallRain");
         }
     }
 }

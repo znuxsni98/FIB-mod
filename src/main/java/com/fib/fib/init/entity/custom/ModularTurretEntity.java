@@ -359,6 +359,16 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
      */
     private Player owner;
 
+    /** 放置者 UUID（随 NBT 持久化，区块卸载/重载后用于恢复归属与操作权限）。 */
+    private java.util.UUID ownerUUID;
+
+    /** 目标真实位移速度追踪器（EMA 平滑，抵消 MC 地面摩擦与伪重力对 getDeltaMovement 的畸变）。 */
+    private java.util.UUID trackedVelTargetId;
+    private Vec3 trackedVelLastPos;
+    private Vec3 trackedVelEma = Vec3.ZERO;
+    private int trackedVelSamples;
+    private int trackedVelLastTick = -1;
+
     /** 当前血量（服务端权威）。初值在构造函数里按 {@link #baseMaxHealth()} 设定。 */
     private float health;
     /** 上次受击的 gameTime，用于无敌帧。 */
@@ -610,11 +620,28 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
     /** 设置放置者（服务端调用）。 */
     public void setOwner(net.minecraft.world.entity.player.Player player) {
         this.owner = player;
+        this.ownerUUID = player != null ? player.getUUID() : null;
     }
 
-    /** 放置者（可能为 null，例如被 /summon 出来）。 */
+    /** 放置者（可能为 null，例如被 /summon 出来或放置者离线）。 */
     public net.minecraft.world.entity.player.Player getOwner() {
+        if (this.owner != null && !this.owner.isRemoved()) {
+            return this.owner;
+        }
+        if (this.ownerUUID != null && this.level() instanceof ServerLevel serverLevel) {
+            Player resolved = serverLevel.getPlayerByUUID(this.ownerUUID);
+            if (resolved != null) {
+                this.owner = resolved;
+            }
+            return resolved;
+        }
         return this.owner;
+    }
+
+    /** 放置者 UUID（即使玩家离线或刚重载存档也能稳定校验权限）。 */
+    public java.util.UUID getOwnerUUID() {
+        return this.ownerUUID != null ? this.ownerUUID
+                : (this.owner != null ? this.owner.getUUID() : null);
     }
 
     public boolean hasWeaponInSlot() {
@@ -760,6 +787,7 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
         // 没有武器 / 没电 → OFFLINE，什么都不做
         if (!hasWeaponInSlot() || this.energy.getEnergyStored() <= 0) {
             this.target = null;
+            resetTargetVelocityTracker();
             setState(TurretState.OFFLINE);
             return;
         }
@@ -801,6 +829,7 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
 
         // ---------- 仍无目标：待机扫视（低频检测） ----------
         if (this.target == null) {
+            resetTargetVelocityTracker();
             tickIdleSweep(level, weapon);
             return;
         }
@@ -986,8 +1015,10 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
                 if (!dst.isEmpty() && !net.minecraft.world.item.ItemStack.isSameItemSameTags(dst, stack)) {
                     continue;
                 }
-                int room = dst.isEmpty() ? stack.getMaxStackSize()
-                        : dst.getMaxStackSize() - dst.getCount();
+                int slotLimit = com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(stack)
+                        ? stack.getMaxStackSize()
+                        : AMMO_STACK_LIMIT;
+                int room = dst.isEmpty() ? slotLimit : slotLimit - dst.getCount();
                 if (room <= 0) {
                     continue;
                 }
@@ -1102,39 +1133,103 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
         }
     }
 
+    /** 清空目标速度追踪器（失去目标或离线时调用）。 */
+    protected void resetTargetVelocityTracker() {
+        this.trackedVelTargetId = null;
+        this.trackedVelLastPos = null;
+        this.trackedVelEma = Vec3.ZERO;
+        this.trackedVelSamples = 0;
+        this.trackedVelLastTick = -1;
+    }
+
+    /**
+     * 每 tick 更新当前目标的真实位移速度（EMA 滤波）。
+     *
+     * <p>相比 {@code target.getDeltaMovement()}（受地面 0.546 摩擦和 -0.0784 伪重力畸变），
+     * 用相邻 tick 位置差平滑得到的速度才能准确反映目标真实移动方向与速率。</p>
+     */
+    protected void updateTargetVelocityTracker(LivingEntity target) {
+        if (target == null) {
+            resetTargetVelocityTracker();
+            return;
+        }
+        Vec3 curPos = target.position();
+        java.util.UUID id = target.getUUID();
+        if (!id.equals(this.trackedVelTargetId) || this.trackedVelLastPos == null
+                || this.tickCount - this.trackedVelLastTick > 2) {
+            this.trackedVelTargetId = id;
+            this.trackedVelLastPos = curPos;
+            this.trackedVelEma = TurretSmartChip.estimateTargetVelocity(target);
+            this.trackedVelSamples = 1;
+            this.trackedVelLastTick = this.tickCount;
+            return;
+        }
+        int dt = this.tickCount - this.trackedVelLastTick;
+        if (dt <= 0) {
+            return;
+        }
+        Vec3 disp = curPos.subtract(this.trackedVelLastPos).scale(1.0D / dt);
+        if (target.onGround()) {
+            disp = new Vec3(disp.x, 0.0D, disp.z);
+        }
+        this.trackedVelLastPos = curPos;
+        this.trackedVelLastTick = this.tickCount;
+        // 瞬移或拉回导致的超大跳变不污染滤波器
+        if (disp.lengthSqr() > 9.0D) {
+            return;
+        }
+        double alpha = this.trackedVelSamples < 3 ? 0.6D : 0.35D;
+        this.trackedVelEma = this.trackedVelEma.scale(1.0D - alpha).add(disp.scale(alpha));
+        if (this.trackedVelEma.lengthSqr() < 1.0E-6D) {
+            this.trackedVelEma = Vec3.ZERO;
+        }
+        this.trackedVelSamples++;
+    }
+
+    /** 获取当前目标滤波后的真实速度（格/tick）；未命中追踪缓存时回落到实时位移估算。 */
+    protected Vec3 getTrackedTargetVelocity(LivingEntity target) {
+        if (target == null) {
+            return Vec3.ZERO;
+        }
+        if (target.getUUID().equals(this.trackedVelTargetId)
+                && this.tickCount - this.trackedVelLastTick <= 2) {
+            return this.trackedVelEma;
+        }
+        return TurretSmartChip.estimateTargetVelocity(target);
+    }
+
+    /**
+     * 计算当前交战瞄准点（子类可覆写，如地狱火根据煤球弹 / 308 弹种分别解算）。
+     */
+    protected Vec3 computeCombatAimPoint(LivingEntity target, Vec3 muzzle, TurretWeaponId weapon) {
+        if (!hasSmartModule()) {
+            return target.getEyePosition();
+        }
+        Vec3 targetVel = getTrackedTargetVelocity(target);
+        // 静止死区：0.015 格/tick（平方 0.000225），防止步行怪物（~0.10 格/tick）被旧 0.02 阈值误判为静止
+        if (targetVel.lengthSqr() < 0.000225D) {
+            return TurretSmartChip.weakPointOf(target);
+        }
+        double bulletSpeed = TurretSmartChip.bulletSpeedOf(weapon);
+        return TurretSmartChip.predictAimPoint(target, targetVel, muzzle, bulletSpeed);
+    }
+
     /** 跟踪 / 瞄准 / 开火。 */
     private void tickCombat(ServerLevel level, TurretWeaponId weapon, LivingEntity target) {
+        updateTargetVelocityTracker(target);
+
         // 距离用「炮口 → 目标眼睛」，与真正的射击路径一致。
         // 之前用 position()（脚部）算距离，和眼睛位置差了 1 格多，
         // 近距离会出现「判定在射程内但射线其实打不到」的偏差。
         Vec3 muzzle = muzzlePosition();
         double dist = muzzle.distanceTo(target.getEyePosition());
 
-        // 算瞄准点。
-        // 有智能芯片：用真实的弹速做两轮迭代提前量 + 瞄弱点（头部）；
-        // 没有芯片：直接瞄眼睛，不打提前量。
-        Vec3 aimPoint;
-        if (hasSmartModule()) {
-            double bulletSpeed = TurretSmartChip.bulletSpeedOf(weapon);
-            aimPoint = TurretSmartChip.predictAimPoint(target, muzzle, bulletSpeed);
-            // 弱点瞄准：静止目标瞄头部更划算；移动目标仍用提前量（否则会打空）
-            if (target.getDeltaMovement().lengthSqr() < 0.02D) {
-                aimPoint = TurretSmartChip.weakPointOf(target);
-            }
-        } else {
-            aimPoint = target.getEyePosition();
-        }
+        // 算瞄准点（由可覆写钩子统一计算，确保炮管指向与出膛弹道一致）
+        Vec3 aimPoint = computeCombatAimPoint(target, muzzle, weapon);
 
         float wantYaw = yawTo(aimPoint);
 
         // 【预判转身】转向目标的**预计到达位置**，而不是当前位置。
-        //
-        // 问题：塔的转速有限（约 6°/tick），目标绕后时塔一直追着"它刚才在哪"，
-        // 永远差一个转向延迟，表现为「转得很笨、总是慢半拍」。
-        //
-        // 解法：先算还要多久才能转过去（角度差 ÷ 转速），
-        // 再按目标速度外推那么久之后的位置，朝那个点转。
-        // 这样塔会"提前拐弯"，追上绕后的目标。
         if (hasSmartModule() && this.target != null) {
             double leadDist = this.position().distanceTo(aimPoint);
             float yawNow = yawTo(aimPoint);
@@ -1143,8 +1238,8 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
             float turnTicks = Math.abs(diff) / Math.max(0.5F, effectiveYawSpeed());
             // 外推上限 10 tick，避免目标急转时预测到荒唐的位置
             turnTicks = net.minecraft.util.Mth.clamp(turnTicks, 0.0F, 10.0F);
-            Vec3 vel = this.target.getDeltaMovement();
-            if (vel.lengthSqr() > 1.0E-4D) {
+            Vec3 vel = getTrackedTargetVelocity(this.target);
+            if (vel.lengthSqr() > 0.000225D) {
                 Vec3 predicted = aimPoint.add(vel.scale(turnTicks));
                 // 外推后仍要保证距离合理（不能推到墙里）
                 if (this.position().distanceTo(predicted) <= leadDist + 8.0D) {
@@ -1254,8 +1349,10 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
         if (fired) {
             // 开火成功 → 登记「我正在打它」，并清零「打不了」计时
             this.unfireableTicks = 0;
-            TurretFireLease.claimFired(level, this.getUUID(), target,
-                    leaseTicksFor(weapon));
+            if (this.settings.isNetworkShare()) {
+                TurretFireLease.claimFired(level, this.getUUID(), target,
+                        leaseTicksFor(weapon));
+            }
         } else {
             // 本 tick 没打出去（没弹/没电/预热中）→ 累计，满 2 秒交还租约
             noteUnfireable(level);
@@ -1995,7 +2092,7 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
         double bestScore = Double.MAX_VALUE;
         // 智能芯片启用「攻击玩家者优先 / 残血优先」的评分
         boolean smart = hasSmartModule();
-        Player owner = this.owner;
+        Player owner = getOwner();
         Vec3 pos = this.position();
 
         java.util.List<ScoredTarget> scored = new java.util.ArrayList<>();
@@ -2029,7 +2126,8 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
             // 惩罚量取 DISTANCE_EQUIVALENT 格：相当于「这个目标看起来比实际远 32 格」。
             // 这样正常情况下会优先选别的目标，但**没有别的目标时它仍然是候选** ——
             // 不会出现「一堆塔围着一个没人打的目标干瞪眼」。
-            if (smart && TurretFireLease.shouldDeprioritize(level, this.getUUID(), e)) {
+            if (smart && this.settings.isNetworkShare()
+                    && TurretFireLease.shouldDeprioritize(level, this.getUUID(), e)) {
                 score += LEASED_TARGET_PENALTY;
             }
 
@@ -2178,7 +2276,7 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
      * @param e 候选目标
      */
     protected boolean isAttackingOwner(LivingEntity e) {
-        Player owner = this.owner;
+        Player owner = getOwner();
         if (owner == null || !owner.isAlive()) {
             return false;
         }
@@ -2547,7 +2645,8 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
             if (ammo.isEmpty()) {
                 continue;
             }
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBoxFor(ammo, getWeaponId())) {
+            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBoxFor(ammo, getWeaponId())
+                    && com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(ammo)) {
                 return true;
             }
             if (TurretItems.isAmmoFor(ammo, getWeaponId())) {
@@ -2596,7 +2695,8 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
     /** 把弹药总数同步给客户端。 */
     private void pushAmmoToClient() {
         this.entityData.set(DATA_AMMO, ammoCount());
-        this.entityData.set(DATA_AMMO_LABEL, ammoLabelOfSlots());
+        String label = ammoLabelOfSlots();
+        this.entityData.set(DATA_AMMO_LABEL, label == null ? "" : label);
     }
 
     /**
@@ -2628,8 +2728,11 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
             if (s.isEmpty()) {
                 continue;
             }
-            // 弹药盒：显示它装的口径
+            // 弹药盒：空盒跳过，非空盒显示它装的口径
             if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(s)) {
+                if (!com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(s)) {
+                    continue;
+                }
                 String id = com.fib.fib.miscellaneous.turret.TurretAmmoBox.ammoIdOf(s);
                 return id == null ? "弹药盒" : id;
             }
@@ -2647,7 +2750,8 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
             }
             return s.getHoverName().getString();
         }
-        return null;
+        // SynchedEntityData 的 STRING 序列化器不允许 null（writeUtf 会直接 NPE），空槽返回空串
+        return "";
     }
 
     // ==================================================================
@@ -2724,8 +2828,8 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
         if (player.isCreative()) {
             return true;
         }
-        Player owner = this.owner;
-        return owner != null && owner.getUUID().equals(player.getUUID());
+        java.util.UUID id = getOwnerUUID();
+        return id != null && id.equals(player.getUUID());
     }
 
     @Override
@@ -2907,6 +3011,10 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
             blacklist.add(net.minecraft.nbt.StringTag.valueOf(id.toString()));
         }
         tag.put("Blacklist", blacklist);
+        java.util.UUID oid = getOwnerUUID();
+        if (oid != null) {
+            tag.putUUID("OwnerUUID", oid);
+        }
     }
 
     /**
@@ -2977,6 +3085,14 @@ public class ModularTurretEntity extends Entity implements GeoEntity,
         }
         // 武器状态一律由容器内容重新推导，避免存档里出现「有武器但槽是空的」
         refreshWeaponFromSlot();
+        // 放置者 UUID（区块重载后恢复权限与护主判定）
+        if (tag.hasUUID("OwnerUUID")) {
+            this.ownerUUID = tag.getUUID("OwnerUUID");
+            this.owner = null;
+        } else {
+            this.ownerUUID = null;
+            this.owner = null;
+        }
         // 可配置项
         if (tag.contains("TurretSettings")) {
             this.settings.load(tag.getCompound("TurretSettings"));

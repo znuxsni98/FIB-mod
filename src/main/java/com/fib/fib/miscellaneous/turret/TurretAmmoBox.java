@@ -7,23 +7,6 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * 弹药盒支持（对接 TACZ 的 {@code IAmmoBox}）。
- *
- * <h2>两种「无限弹药盒」（TACZ 原生字段）</h2>
- * <p>反汇编 {@code com.tacz.guns.api.item.nbt.AmmoBoxItemDataAccessor} 得到的真实 NBT 字段：</p>
- * <table border="1">
- *   <caption>TACZ 弹药盒 NBT</caption>
- *   <tr><th>字段</th><th>含义</th><th>行为</th></tr>
- *   <tr><td>{@code AmmoId}</td><td>装的弹药类型</td><td>如 {@code tacz:556x45}</td></tr>
- *   <tr><td>{@code AmmoCount}</td><td>剩余发数</td><td>消耗时递减</td></tr>
- *   <tr><td><b>{@code Creative}</b></td><td><b>无限盒（单一口径）</b></td>
- *       <td>消耗不减少，但只供 {@code AmmoId} 指定的那种弹药</td></tr>
- *   <tr><td><b>{@code AllTypeCreative}</b></td><td><b>万能无限盒</b></td>
- *       <td>消耗不减少，且<b>任何口径都能用</b></td></tr>
- *   <tr><td>{@code Level}</td><td>弹药盒等级</td><td>影响外观层级，不影响供弹</td></tr>
- * </table>
- *
- * <p>这两个字段是 TACZ 自带的，玩家用 {@code /give} 或 KubeJS 就能产出，
- * 我们<b>不需要新增物品</b>，只需要正确识别。</p>
  */
 public final class TurretAmmoBox {
 
@@ -38,6 +21,9 @@ public final class TurretAmmoBox {
     public static final String TAG_CREATIVE = "Creative";
     /** NBT：万能无限盒。TACZ 原生字段。 */
     public static final String TAG_ALL_TYPE_CREATIVE = "AllTypeCreative";
+
+    /** 煤球弹使用的 TACZ 口径 id（须与 {@code CoalBallItem.AMMO_ID} 一致）。 */
+    public static final String COAL_BALL_AMMO_ID = "fib_mod:coal_ball";
 
     private TurretAmmoBox() {
     }
@@ -70,65 +56,45 @@ public final class TurretAmmoBox {
     }
 
     /**
-     * 弹药盒里装的是不是「煤球弹」。
+     * 弹药盒里是否确实还有可消耗的弹药（无限盒恒为 true，普通盒要求余量 &gt; 0）。
      *
-     * <p>煤球弹的口径与加特林一致（{@code tacz:308}），
-     * 所以装煤球弹的盒子对炮塔来说「就是 308 盒」——
-     * 这样既不会显示成 12 号，也不用为煤球弹单独准备一种盒子。</p>
-     *
-     * <p>判定上它其实和普通 308 盒没区别，保留这个方法是为了
-     * 让「煤球弹专用逻辑」有一个明确的入口，
-     * 将来若改用独立口径只需改这一处与 {@code CoalBallItem.AMMO_ID}。</p>
+     * <p>普通弹药盒耗尽后会以空盒形态留在槽位里；若不校验余量，
+     * {@code hasAmmo()} / {@code hasCoalBall()} 会把空盒误判为有弹，
+     * 导致炮塔持续进入 ENGAGE 空转甚至锁死煤球模式。</p>
      */
-    public static boolean isCoalBallBox(ItemStack stack) {
+    public static boolean hasUsableAmmo(ItemStack stack) {
         if (!isBox(stack)) {
             return false;
         }
-        // 万能无限盒：什么都能喂，当然也能喂煤球弹
-        if (isAllTypeCreative(stack)) {
-            return true;
-        }
-        String id = ammoIdOf(stack);
-        return id != null && id.equals(COAL_BALL_AMMO_ID);
+        return isInfinite(stack) || count(stack) > 0;
     }
 
     /**
-     * 煤球弹使用的 TACZ 口径 id。
+     * 弹药盒里装的是不是「煤球弹」（且有可用余量）。
      *
-     * <p><b>必须与 {@code CoalBallItem.AMMO_ID} 保持一致</b>，
-     * 否则「盒子能放但打不出来」。</p>
-     *
-     * <p>这是一个<b>注册过的独立弹药类型</b>（不是借用 308 / 12g），
-     * 配套文件：</p>
-     * <ul>
-     *   <li>{@code data/fib_mod/index/ammo/coal_ball.json}</li>
-     *   <li>{@code assets/fib_mod/display/ammo/coal_ball_display.json}</li>
-     * </ul>
-     * <p>这样 TACZ 弹药盒会显示成「煤球弹」，而不是 308 或 12。</p>
+     * <p>【关键修复】不再把所有 {@code AllTypeCreative}（万能无限盒）一律判成煤球盒：
+     * 万能无限盒默认 {@code AmmoId = tacz:308}，旧实现返回 true 会导致放入万能无限盒后
+     * 防空炮被强行锁入「煤球专用模式」，308 机炮与导弹全部失效。
+     * 只有明确装填 {@link #COAL_BALL_AMMO_ID} 的弹药盒（含对应单口径无限盒）才返回 true。</p>
      */
-    public static final String COAL_BALL_AMMO_ID = "fib_mod:coal_ball";
+    public static boolean isCoalBallBox(ItemStack stack) {
+        if (!hasUsableAmmo(stack)) {
+            return false;
+        }
+        String id = ammoIdOf(stack);
+        return COAL_BALL_AMMO_ID.equals(id);
+    }
 
     /**
      * 这个物品栈是不是该武器可用的弹药盒。
-     *
-     * <p>判定顺序：</p>
-     * <ol>
-     *   <li>万能无限盒 → <b>直接放行</b>（任何口径）</li>
-     *   <li><b>煤球弹盒</b> → 放行（作者要求「让弹药盒也能喂煤球弹」）</li>
-     *   <li>无限盒 / 普通盒 → 检查 {@code AmmoId} 是否与武器口径匹配</li>
-     * </ol>
      */
     public static boolean isBoxFor(ItemStack stack, TurretWeaponId weapon) {
         if (!isBox(stack)) {
             return false;
         }
-        // 万能无限盒：无视口径
         if (isAllTypeCreative(stack)) {
             return true;
         }
-        // 【煤球弹盒】它是独立口径（fib_mod:coal_ball），与加特林的
-        // tacz:308 不相等。但煤球弹对所有武器都可用，
-        // 所以这种盒子对任何武器都放行 —— 必须排在严格比对<b>之前</b>。
         if (isCoalBallBox(stack)) {
             return true;
         }
@@ -138,7 +104,6 @@ public final class TurretAmmoBox {
         }
         CompoundTag tag = stack.getTag();
         if (tag == null || !tag.contains(TAG_AMMO_ID)) {
-            // 空盒 / 未初始化：放行交给 consumeOne 判断
             return true;
         }
         return required.toString().equals(tag.getString(TAG_AMMO_ID));
@@ -155,8 +120,6 @@ public final class TurretAmmoBox {
 
     /**
      * 弹药盒里装的口径 id（如 {@code tacz:308}）。
-     *
-     * <p>供 HUD 显示用 —— 玩家需要知道这个盒子喂的是什么弹。</p>
      *
      * @return 未初始化 / 无 NBT 时返回 {@code null}
      */
@@ -178,7 +141,6 @@ public final class TurretAmmoBox {
         if (!isBox(stack)) {
             return false;
         }
-        // 两种无限盒都不消耗
         if (isInfinite(stack)) {
             return true;
         }
@@ -191,7 +153,6 @@ public final class TurretAmmoBox {
             return false;
         }
         tag.putInt(TAG_AMMO_COUNT, cur - 1);
-        // 弹药盒用尽：保持空盒（TACZ 也是空盒保留，可再装填）
         return true;
     }
 
@@ -199,11 +160,6 @@ public final class TurretAmmoBox {
     // 给调试指令用：构造两种无限盒
     // ==================================================================
 
-    /**
-     * 构造一个「单一口径」无限盒。
-     *
-     * @param ammoId 弹药类型，如 {@code tacz:308}
-     */
     public static ItemStack makeCreativeBox(String ammoId) {
         var item = net.minecraftforge.registries.ForgeRegistries.ITEMS
                 .getValue(new ResourceLocation(AMMO_BOX_ID));
@@ -218,9 +174,6 @@ public final class TurretAmmoBox {
         return stack;
     }
 
-    /**
-     * 构造一个「万能」无限盒（任何口径通用）。
-     */
     public static ItemStack makeAllTypeCreativeBox() {
         var item = net.minecraftforge.registries.ForgeRegistries.ITEMS
                 .getValue(new ResourceLocation(AMMO_BOX_ID));

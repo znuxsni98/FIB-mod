@@ -738,7 +738,12 @@ public class TurretTracerEntity extends Entity implements
         float mostHurtAmount = 0.0F;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && e != this.shooter && e != this.owner)) {
-            double d = e.position().distanceTo(at);
+            // 用爆心到实体碰撞箱的最近距离，避免高大目标命中头部/躯干时因脚部距离 > radius 而漏伤
+            AABB eb = e.getBoundingBox();
+            double cx = net.minecraft.util.Mth.clamp(at.x, eb.minX, eb.maxX);
+            double cy = net.minecraft.util.Mth.clamp(at.y, eb.minY, eb.maxY);
+            double cz = net.minecraft.util.Mth.clamp(at.z, eb.minZ, eb.maxZ);
+            double d = at.distanceTo(new Vec3(cx, cy, cz));
             if (d > radius) {
                 continue;
             }
@@ -749,9 +754,12 @@ public class TurretTracerEntity extends Entity implements
                 mostHurtAmount = applied;
                 mostHurt = e;
             }
-            // 击退
-            Vec3 push = e.position().subtract(at).normalize()
-                    .scale(TurretExplosiveStats.ROCKET_KNOCKBACK * falloff);
+            // 击退（零向量保护，避免爆心与目标中心重合时产生 NaN）
+            Vec3 pushDelta = eb.getCenter().subtract(at);
+            Vec3 pushDir = pushDelta.lengthSqr() > 1.0E-6D
+                    ? pushDelta.normalize()
+                    : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 push = pushDir.scale(TurretExplosiveStats.ROCKET_KNOCKBACK * falloff);
             e.push(push.x, push.y * 0.6D + 0.3D, push.z);
         }
 
@@ -780,6 +788,11 @@ public class TurretTracerEntity extends Entity implements
     private void destroyBlocks(ServerLevel level, Vec3 center, float radius) {
         int r = (int) Math.ceil(radius);
         net.minecraft.core.BlockPos origin = net.minecraft.core.BlockPos.containing(center);
+        // 构造轻量占位 Explosion（不调用 explode/finalizeExplosion，无副作用），
+        // 防止部分模组方块在 getExplosionResistance 中解引用 null Explosion 抛出 NPE。
+        net.minecraft.world.level.Explosion probeExplosion = new net.minecraft.world.level.Explosion(
+                level, this, center.x, center.y, center.z, radius, false,
+                net.minecraft.world.level.Explosion.BlockInteraction.KEEP);
         for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(
                 origin.offset(-r, -r, -r), origin.offset(r, r, r))) {
             double d = Math.sqrt(pos.distToCenterSqr(center));
@@ -795,7 +808,7 @@ public class TurretTracerEntity extends Entity implements
                 level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
                 continue;
             }
-            float resistance = state.getExplosionResistance(level, pos, null);
+            float resistance = state.getExplosionResistance(level, pos, probeExplosion);
             // 距离越远越难炸穿（与官方爆炸的衰减一致）。
             // 系数取 ROCKET_BLOCK_POWER_FACTOR（3.2），比原来的 8 削弱 60%，
             // 详见 TurretExplosiveStats 里的对照表。
@@ -841,8 +854,10 @@ public class TurretTracerEntity extends Entity implements
         this.traveled = tag.getDouble("Traveled");
         this.remainingPierce = tag.contains("Pierce")
                 ? tag.getInt("Pierce") : TurretExplosiveStats.TRACER_PIERCE;
-        int sid = tag.getInt("ShooterId");
+        int sid = tag.contains("ShooterId") ? tag.getInt("ShooterId") : -1;
         this.shooterId = sid >= 0 ? sid : null;
+        int oid = tag.contains("OwnerId") ? tag.getInt("OwnerId") : -1;
+        this.ownerId = oid >= 0 ? oid : null;
     }
 
     /**
@@ -859,6 +874,9 @@ public class TurretTracerEntity extends Entity implements
             if (this.shooter == null && this.shooterId != null) {
                 this.shooter = level.getEntity(this.shooterId);
             }
+            if (this.owner == null && this.ownerId != null) {
+                this.owner = level.getEntity(this.ownerId);
+            }
             if (this.owner == null) {
                 this.owner = this.shooter;
             }
@@ -867,6 +885,8 @@ public class TurretTracerEntity extends Entity implements
 
     /** 读档时的发射者 id（暂时性，仅用于 onAddedToWorld 还原引用）。 */
     private Integer shooterId;
+    /** 读档时的归属者 id（暂时性，仅用于 onAddedToWorld 还原引用）。 */
+    private Integer ownerId;
 
     @Override
     public boolean isPickable() {

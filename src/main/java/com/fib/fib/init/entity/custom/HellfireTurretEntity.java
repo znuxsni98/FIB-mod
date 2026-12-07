@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -60,8 +59,26 @@ public class HellfireTurretEntity extends ModularTurretEntity {
                     HellfireTurretEntity.class,
                     net.minecraft.network.syncher.EntityDataSerializers.FLOAT);
 
-    /** 当前阶段（同步给客户端选动画）。 */
+    /** 当前阶段（同步给客户端渲染、HUD 与护目镜）。 */
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_STAGE =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    HellfireTurretEntity.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.INT);
+
+    /** 当前转速累计值（同步给客户端镜像 spinStage，供 HUD 进度条/外部读取）。 */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Float> DATA_SPIN_CHARGE =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    HellfireTurretEntity.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.FLOAT);
+
+    /** 过热锁定状态（同步给客户端 HUD 与枪管滑停逻辑）。 */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DATA_OVERHEATED =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    HellfireTurretEntity.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+
+    /** 开火脉冲（低 2 位：bit0=左管开火，bit1=右管开火；高位递增计数器，用于同步客户端后坐）。 */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_FIRE_PULSE =
             net.minecraft.network.syncher.SynchedEntityData.defineId(
                     HellfireTurretEntity.class,
                     net.minecraft.network.syncher.EntityDataSerializers.INT);
@@ -83,6 +100,9 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         super.defineSynchedData();
         this.entityData.define(DATA_RADAR, 0.0F);
         this.entityData.define(DATA_STAGE, 1);
+        this.entityData.define(DATA_SPIN_CHARGE, 0.0F);
+        this.entityData.define(DATA_OVERHEATED, false);
+        this.entityData.define(DATA_FIRE_PULSE, 0);
     }
 
     /**
@@ -145,24 +165,24 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         return "盖特地狱火防空机炮";
     }
 
-    /** HUD 上的武器名：显示档位与射速，而不是「RIFLE」。 */
+    /** HUD 上的武器名：读取同步后的档位与射速，避免客户端读到未同步的本地 spinStage(1 档 20/s)。 */
     @Override
     public String hudWeaponLabel() {
-        return String.format("双管机炮 %d 档(%.0f/s)",
-                this.spinStage.getStage(), this.spinStage.getRatePerTick() * 20.0F);
+        int stage = getSpinStageValue();
+        float shotsPerSec = TurretSpinStage.rateForStage(stage) * 20.0F;
+        return String.format("双管机炮 %d 档(%.0f/s)", stage, shotsPerSec);
     }
 
     /**
-     * 护目镜里的武器描述。
-     *
-     * <p>地狱火槽位是空的，但实际打的是 {@code tacz:308} 双管机炮 ——
-     * 旧实现显示「模块化炮塔 / RIFLE / 5.56」，完全是错的。</p>
+     * 护目镜里的武器描述（同样读取同步档位）。
      */
     @Override
     protected String weaponSummary(TurretWeaponId w, boolean hasWeapon) {
+        int stage = getSpinStageValue();
+        float shotsPerSec = TurretSpinStage.rateForStage(stage) * 20.0F;
         return String.format("双管机炮 · %d 档 · %.0f 发/秒 · %s",
-                this.spinStage.getStage(),
-                this.spinStage.getRatePerTick() * 20.0F,
+                stage,
+                shotsPerSec,
                 TurretWeaponId.GATLING.getAmmoHint());
     }
 
@@ -311,25 +331,68 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         this.radar.tick(hasPower);
         this.entityData.set(DATA_RADAR, this.radar.getAngle());
 
-        // 三阶段转速：由「本 tick 是否在开火」驱动
-        boolean attacking = getState() == com.fib.fib.miscellaneous.turret.TurretState.ENGAGE;
-        // 只要锁定了目标（TRACK/AIM/ENGAGE/COOLDOWN）就算"在作战"，累计值不会快速掉
+        // ---------- 三阶段转速：由「当前是否处于交战状态」驱动 ----------
+        //
+        // 【作者反馈】「连续开火超过 6 秒但显示 1 阶段」「都打到过热了还是 1 挡」。
+        //
+        // ⚠ 真正的根因（前两次都诊断错了）：
+        //
+        //   tickCombat 在 `shouldHoldFireForHeat()` 成立时会
+        //   **在 tryFire 之前就 return**（见 ModularTurretEntity:1210-1214）：
+        //
+        //       if (shouldHoldFireForHeat()) {
+        //           setState(TurretState.COOLDOWN);
+        //           noteUnfireable(level);
+        //           return;          ← 根本走不到 tryFire
+        //       }
+        //
+        //   于是那段时间里：firedCountThisTick 恒为 0 →
+        //   之前的判定把他当成"没开火" → 累计值按 HOLD_DECAY 往下降。
+        //
+        //   结果：一边打一边被热量门控打断，累计值永远涨不到 30（2 阶段阈值），
+        //   **"都打到过热了还是 1 挡"** —— 打得越久越明显，因为过热后
+        //   停留在 COOLDOWN 的时间更长。
+        //
+        // 现在改为看「交战意图」而不是「本 tick 是否真的吐出子弹」：
+        //   · 只要目标还在射程内、视线通畅、状态处于交战链上，就算在作战；
+        //   · 热量门控 / 换弹 / 自动供弹这些**战术暂停**不打断转速。
+        //
+        // 这才是"加特林"该有的物理直觉：转管已经转起来了，
+        // 短暂停火不会让它瞬间停转。
+        // ---------- 三阶段转速（服务端权威 + 客户端完整同步） ----------
+        //
+        // 1) 只有「有电、未过热锁定、允许自动开火、未处于自动供弹硬直且有弹可用」时才允许升档或维持起转；
+        //    过热锁定 / 断弹 / 关闭自动开火时，转速自然滑落，而不是卡死在 3 档。
+        // 2) 仅在「正在有效交战（ENGAGE 且已完成起转）」或「最近 10 tick 内实际打出过弹丸」时升档；
+        //    瞄准/跟踪阶段（AIM/TRACK）传入 hasActiveTarget=true 仅做起转预热与缓慢保转，不会未开火先拉到 3 档。
         var ts = getState();
-        boolean hasTarget = ts == com.fib.fib.miscellaneous.turret.TurretState.TRACK
-                || ts == com.fib.fib.miscellaneous.turret.TurretState.AIM
-                || ts == com.fib.fib.miscellaneous.turret.TurretState.ENGAGE
-                || ts == com.fib.fib.miscellaneous.turret.TurretState.COOLDOWN;
-        // 扎堆态势 → 强制最高转速（连续扫射压制）
-        if (isCrowdSituation()) {
-            // 直接把累计值顶到 3 阶段阈值，配合高速射速形成扫射
+        boolean canFireNow = hasPower
+                && !this.overheatedLocked
+                && getSettings().isAutoFire()
+                && !isAutoFeedBusy()
+                && (hasAmmo() || hasRocketAmmoForFire());
+        boolean hasActiveTarget = canFireNow && (
+                ts == com.fib.fib.miscellaneous.turret.TurretState.ENGAGE
+                        || ts == com.fib.fib.miscellaneous.turret.TurretState.AIM
+                        || ts == com.fib.fib.miscellaneous.turret.TurretState.TRACK);
+        // 最近真的打出过子弹（慢射速弹种如煤球 4 tick 一发也能连贯升档）
+        boolean firedRecently =
+                this.tickCount - this.lastFireSuccessTick <= FIRE_MEMORY_TICKS;
+        boolean attacking = canFireNow && (
+                firedRecently
+                        || (ts == com.fib.fib.miscellaneous.turret.TurretState.ENGAGE && this.spunUp));
+
+        // 扎堆态势且具备实际开火条件 → 强制拉到最高转速（3 阶段扫射压制）
+        if (attacking && isCrowdSituation()) {
             this.spinStage.forceMaxStage();
         } else {
-            // 传入「是否有目标」：有目标时累计值只缓慢回落，保持转速
-            this.spinStage.tick(attacking, hasTarget);
+            this.spinStage.tick(attacking, hasActiveTarget);
         }
         // 起转预热闸门（服务端权威：预热没走完就不开火）
-        tickSpinUpGate(hasTarget);
+        tickSpinUpGate(hasActiveTarget);
         this.entityData.set(DATA_STAGE, this.spinStage.getStage());
+        this.entityData.set(DATA_SPIN_CHARGE, this.spinStage.getCharge());
+        this.entityData.set(DATA_OVERHEATED, this.overheatedLocked);
 
         // 过热锁定 → 每 2 tick 双侧炮口冒散热蒸汽
         if (this.overheatedLocked) {
@@ -389,16 +452,23 @@ public class HellfireTurretEntity extends ModularTurretEntity {
                     .wrapDegrees(radarTarget - this.radarSmooth) * 0.5F;
         }
 
-        // ---------- 2. 代码驱动的枪管转速 ----------
-        boolean hasEnemy = this.getState() == com.fib.fib.miscellaneous.turret.TurretState.TRACK
-                || this.getState() == com.fib.fib.miscellaneous.turret.TurretState.AIM
-                || this.getState() == com.fib.fib.miscellaneous.turret.TurretState.ENGAGE
-                || this.getState() == com.fib.fib.miscellaneous.turret.TurretState.COOLDOWN;
+        // ---------- 2. 同步服务端转速状态，驱动客户端枪管角速度 ----------
         int stage = getSpinStageValue();
+        float syncedCharge = this.entityData.get(DATA_SPIN_CHARGE);
+        // 镜像到客户端 spinStage，保证外部 HUD 直接调用 getSpinStage() 时也能拿到实时档位与充能
+        this.spinStage.syncFromServer(stage, syncedCharge);
+
+        var st = this.getState();
+        // 过热锁定、冷却、离线或待机时枪管自然阻尼滑停，不再空转
+        boolean shouldSpin = !isOverheatedLocked()
+                && getSettingsSnapshot().autoFire()
+                && (st == com.fib.fib.miscellaneous.turret.TurretState.TRACK
+                        || st == com.fib.fib.miscellaneous.turret.TurretState.AIM
+                        || st == com.fib.fib.miscellaneous.turret.TurretState.ENGAGE);
 
         this.barrelRollPrev = this.barrelRoll;
 
-        if (hasEnemy) {
+        if (shouldSpin) {
             // 目标角速度随档位抬升
             float targetVel = switch (stage) {
                 case 3 -> SPIN_VEL_STAGE3;
@@ -413,7 +483,7 @@ public class HellfireTurretEntity extends ModularTurretEntity {
                 this.spinVelocity = Math.max(targetVel, this.spinVelocity - SPIN_ACCEL);
             }
         } else {
-            // 停火：阻尼滑行，永不瞬间归零
+            // 停火 / 过热冷却：阻尼滑行，永不瞬间归零
             this.spinVelocity *= SPIN_DAMPING;
             if (this.spinVelocity < 0.05F) {
                 this.spinVelocity = 0.0F;
@@ -421,12 +491,24 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         }
         this.barrelRoll = (this.barrelRoll + this.spinVelocity) % 360.0F;
 
-        // ---------- 3. 后坐衰减 ----------
+        // ---------- 3. 后坐衰减 + 接收服务端开火脉冲 ----------
+        this.recoilLeftPrev = this.recoilLeft;
+        this.recoilRightPrev = this.recoilRight;
         if (this.recoilLeft > 0.0F) {
             this.recoilLeft = Math.max(0.0F, this.recoilLeft - 1.0F);
         }
         if (this.recoilRight > 0.0F) {
             this.recoilRight = Math.max(0.0F, this.recoilRight - 1.0F);
+        }
+        int pulse = this.entityData.get(DATA_FIRE_PULSE);
+        if (pulse != this.lastSeenFirePulse) {
+            this.lastSeenFirePulse = pulse;
+            if ((pulse & 1) != 0) {
+                this.recoilLeft = RECOIL_TICKS;
+            }
+            if ((pulse & 2) != 0) {
+                this.recoilRight = RECOIL_TICKS;
+            }
         }
     }
 
@@ -456,7 +538,7 @@ public class HellfireTurretEntity extends ModularTurretEntity {
      * <p>平滑状态在客户端 {@code tick()} 里推进，这里只做两帧之间的插值。</p>
      */
     public float getRadarAngle(float partialTick) {
-        return this.radarSmooth
+        return this.radarPrevSmooth
                 + net.minecraft.util.Mth.wrapDegrees(this.radarSmooth - this.radarPrevSmooth) * partialTick;
     }
 
@@ -464,14 +546,14 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         return this.entityData.get(DATA_RADAR);
     }
 
-    /** 当前转速阶段 1/2/3。 */
+    /** 当前转速阶段 1/2/3（服务端客户端一致）。 */
     public int getSpinStageValue() {
         return this.entityData.get(DATA_STAGE);
     }
 
-    /** 当前每 tick 发射发数（1 阶段 1 发、2 阶段 2 发、3 阶段 3 发）。 */
+    /** 当前每 tick 发射发数（1 阶段 1 发、2 阶段 2 发、3 阶段 3 发，读取同步档位）。 */
     public int getShotsPerTickCurrent() {
-        return this.spinStage.getShotsPerTickCurrent();
+        return TurretSpinStage.shotsPerTickForStage(getSpinStageValue());
     }
 
     public TurretMissilePod getMissilePod() {
@@ -511,6 +593,10 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         if (tag.contains("Missiles")) {
             this.missilePod.load(tag.getIntArray("Missiles"));
         }
+        this.entityData.set(DATA_RADAR, this.radar.getAngle());
+        this.entityData.set(DATA_STAGE, this.spinStage.getStage());
+        this.entityData.set(DATA_SPIN_CHARGE, this.spinStage.getCharge());
+        this.entityData.set(DATA_OVERHEATED, this.overheatedLocked);
     }
 
     // ==================================================================
@@ -583,7 +669,16 @@ public class HellfireTurretEntity extends ModularTurretEntity {
             this.spinStage.resetBudget();
             return this.firedCountThisTick > 0;   // 导弹打出去了也算开火
         }
+        // 煤球弹独立射速间隔内：有电且只是在等下一发 4-tick 间隔，不算「打不了」，也不播空转音
+        if (coalBallOnly
+                && this.getEnergyStorage().getEnergyStored() >= ENERGY_PER_SHOT
+                && this.tickCount - this.lastCoalBallTick < COAL_BALL_INTERVAL_TICKS) {
+            this.spinStage.resetBudget();
+            return true;
+        }
+
         int shotBudget = this.spinStage.consumeShotBudget();
+        int firedBarrelMask = 0;
         for (int i = 0; i < shotBudget; i++) {
             boolean left = (this.barrelToggle & 1) == 0;
             // 同 tick 的第 2、3 发沿弹道做轻微前推，避免「一颗子弹拖着一串影子」
@@ -591,15 +686,21 @@ public class HellfireTurretEntity extends ModularTurretEntity {
             if (spawnTracer(level, target, left, slot)) {
                 this.barrelToggle++;
                 this.firedCountThisTick++;
+                firedBarrelMask |= (left ? 1 : 2);
             } else {
-                // 断弹 / 断电：本 tick 剩下的配额作废，避免下一 tick 囤积连喷
+                // 断弹 / 断电 / 煤球射速间隔：本 tick 剩下的配额作废，避免下一 tick 囤积连喷
                 this.spinStage.resetBudget();
                 break;
             }
         }
 
+        if (firedBarrelMask != 0) {
+            this.firePulseCounter = (this.firePulseCounter + 1) & 0x1FFFFFFF;
+            this.entityData.set(DATA_FIRE_PULSE, (this.firePulseCounter << 2) | firedBarrelMask);
+        }
+
         if (this.firedCountThisTick > 0) {
-            // 【过热】按**实际发射发数**累加（不是配额）
+            // 【过热】按**实际发射发数**累加（不是配额；煤球弹也不再在 spawnTracer 内重复加热）
             addHeatForHellfire(this.firedCountThisTick);
             // 一段式机炮音：按当前档位调制音高
             playFireSound(level, weapon);
@@ -610,7 +711,7 @@ public class HellfireTurretEntity extends ModularTurretEntity {
             // 空转：有转速但没打出弹，播低沉的电机声
             playIdleSpinSound(level);
         }
-        // 没打出去（断弹 / 断电）—— 调用方会累计「打不了」计时
+        // 没打出去（断弹 / 断电 / 煤球超射程）—— 调用方会累计「打不了」计时
         return false;
     }
 
@@ -654,6 +755,8 @@ public class HellfireTurretEntity extends ModularTurretEntity {
     private void markFired() {
         // 通过父类公开的钩子设置；见 ModularTurretEntity#noteFiredThisTick
         noteFiredThisTick();
+        // 记录"最近开火时刻"，供三阶段转速判断慢射速弹种是否连贯
+        this.lastFireSuccessTick = this.tickCount;
     }
 
     // ==================================================================
@@ -732,6 +835,43 @@ public class HellfireTurretEntity extends ModularTurretEntity {
     /** 本 tick 实际发射发数。 */
     private int firedCountThisTick;
 
+    /**
+     * 「最近开过火」的记忆窗口（tick）。
+     *
+     * <p>效果是：只要在这么多 tick 内成功打出过一发，就算"仍在持续开火"，
+     * 三阶段转速的累计值继续上涨。</p>
+     *
+     * <p><b>为什么需要它</b>：慢射速弹种（如煤球弹 8 tick/发）在两次射击
+     * 之间有 7 个 tick 是"没开火"的。若按"本 tick 是否开火"判断，
+     * 累计值会在这 7 个 tick 里被 HOLD_DECAY 拖回去，永远升不了档。</p>
+     *
+     * <p>取 10 tick（0.5 秒）：比煤球的 8 tick 间隔略大，
+     * 保证慢射速也能连上；又不会在真正停火后还误判为"在打"。</p>
+     */
+    private static final int FIRE_MEMORY_TICKS = 10;
+
+    /** 最近一次成功开火的 tickCount（初值保证首帧不算"刚开过火"）。 */
+    private int lastFireSuccessTick = -1000;
+
+    /**
+     * 煤球弹的发射间隔（tick）。
+     *
+     * <p>作者要求「减少煤球的发射频率」。4 tick = 0.2 秒 = 5 发/秒。
+     * 是"重武器"该有的节奏，而不是机炮的 20~60 发/秒。</p>
+     *
+     * <p>初版是 8 tick（2.5 发/秒），作者后来要求「煤球射速 *2」，
+     * 于是改成 4 tick。注意这影响的是<b>发射间隔</b>，
+     * 不是弹丸飞行速度（后者见 {@code CoalBallEntity.TURRET_SPEED}）。</p>
+     */
+    private static final int COAL_BALL_INTERVAL_TICKS = 4;
+
+    /**
+     * 上一枚煤球弹的发射时刻。
+     *
+     * <p>初值取 {@code -1000}，保证首次开火不会被间隔闸门挡住。</p>
+     */
+    private int lastCoalBallTick = -1000;
+
     /** 双管交替的相位（0 = 下次从左侧开始，1 = 从右侧开始）。 */
     private int barrelToggle;
 
@@ -740,7 +880,7 @@ public class HellfireTurretEntity extends ModularTurretEntity {
     // ==================================================================
 
     /** 连续开火多久才过热（tick）。30 秒。 */
-    private static final int OVERHEAT_AFTER_TICKS = 30 * 20;
+    private static final int OVERHEAT_AFTER_TICKS = (int) (30 * 20 * 1.5F);
 
     /** 满档（3 阶段）每 tick 3 发，是最快的情况，按它归一化热量。 */
     private static final int MAX_SHOTS_PER_TICK = TurretSpinStage.MAX_SHOTS_PER_TICK;
@@ -829,10 +969,12 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         return this.overheatedLocked;
     }
 
-    /** 过热锁定中（供 HUD / 调试用）。 */
+    /** 过热锁定中（服务端权威，客户端读同步值）。 */
     @Override
     public boolean isOverheatedLocked() {
-        return this.overheatedLocked;
+        return this.level().isClientSide
+                ? this.entityData.get(DATA_OVERHEATED)
+                : this.overheatedLocked;
     }
 
 
@@ -878,58 +1020,85 @@ public class HellfireTurretEntity extends ModularTurretEntity {
             return false;
         }
 
-        // ---------- 【先决定弹种，再扣对应弹药】----------
-        //
-        // 作者反馈过两个问题，本质是同一个：**扣的弹和打出去的弹不是一回事**。
-        //   1. 「煤球弹放进炮塔显示 308 且没有煤球效果」
-        //      —— 扣了煤球弹，却生成曳光弹；
-        //   2. 「只放煤球弹却夹带 308 / 火箭弹」
-        //      —— 旧实现只有 slot 0 走煤球分支，slot 1/2 仍是曳光弹。
-        //
-        // 现在：只要槽里有煤球弹，**本 tick 的每一发都打煤球弹**。
+        // 先确定弹种（煤球弹优先且独占发射通道）
         boolean wantCoalBall = com.fib.fib.miscellaneous.turret.TurretItems
                 .hasCoalBall(getInventory(), SLOT_AMMO_START);
 
-        // 扣<b>同一种</b>弹：要打煤球就优先扣煤球（盒或散装），否则按常规口径扣
-        if (!consumeAmmoForHellfire(level, wantCoalBall)) {
+        if (wantCoalBall
+                && this.tickCount - this.lastCoalBallTick < COAL_BALL_INTERVAL_TICKS) {
+            return false;
+        }
+
+        // 左右枪管组各自有独立炮口位置，弹道必须从当前开火的炮口出发
+        Vec3 from = barrelMuzzle(leftBarrel);
+
+        // ---------- 【煤球弹路径：先解算含阻力的耦合拦截弹道，再扣弹药与能量】----------
+        //
+        // 修复旧实现的三个连环问题：
+        //   1) 旧代码先扣最后一颗煤球再重判 hasCoalBall()，导致最后一发按 308 弹速 6.0 瞄准；
+        //   2) 旧代码超射程返回 false 后竟回落成免费 308 曳光弹（违反「只放煤球就只打煤球」）；
+        //   3) 旧代码在 spawnTracer 和 tryFire 两边各加一次热量，煤球双倍过热。
+        if (wantCoalBall) {
+            boolean rain = getSettings().isCoalBallRain();
+            Vec3 coalLaunchDir;
+            if (rain) {
+                Vec3 aimCenter = com.fib.fib.miscellaneous.turret.TurretSmartChip.aimCenterOf(target);
+                Vec3 vel = hasSmartModule() ? getTrackedTargetVelocity(target) : Vec3.ZERO;
+                // 洒水模式也加上轻度目标提前量，避免落点总在移动怪身后
+                double estFlight = from.distanceTo(aimCenter) / Math.max(0.5D, CoalBallEntity.TURRET_SPEED * 0.75D);
+                Vec3 rainAim = aimCenter.add(vel.scale(estFlight));
+                coalLaunchDir = rainLaunchDirection(from, rainAim);
+            } else {
+                Vec3 targetBase = com.fib.fib.miscellaneous.turret.TurretSmartChip.aimCenterOf(target);
+                Vec3 targetVel = getTrackedTargetVelocity(target);
+                Vec3 leadVel = hasSmartModule() && targetVel.lengthSqr() >= 0.000225D
+                        ? targetVel : Vec3.ZERO;
+                CoalBallEntity.BallisticSolution sol = CoalBallEntity.solveBallisticIntercept(
+                        from, targetBase, leadVel,
+                        CoalBallEntity.TURRET_SPEED, CoalBallEntity.GRAVITY_PER_TICK);
+                if (sol == null) {
+                    // 目标超出煤球弹道可达射程：不扣弹药、不回落成 308
+                    return false;
+                }
+                coalLaunchDir = sol.direction();
+            }
+
+            if (!consumeAmmoForHellfire(level, true)) {
+                return false;
+            }
+            this.getEnergyStorage().extractEnergy(ENERGY_PER_SHOT, false);
+
+            if (spawnCoalBallWithDirection(level, from, coalLaunchDir)) {
+                this.lastCoalBallTick = this.tickCount;
+                spawnMuzzleEffects(level, from, coalLaunchDir, leftBarrel);
+                if (leftBarrel) {
+                    this.recoilLeft = RECOIL_TICKS;
+                } else {
+                    this.recoilRight = RECOIL_TICKS;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // ---------- 【常规 308 曳光弹路径】----------
+        if (!consumeAmmoForHellfire(level, false)) {
             return false;
         }
         this.getEnergyStorage().extractEnergy(ENERGY_PER_SHOT, false);
 
-        // 【双加特林】左右枪管组各自有独立炮口位置。
-        // 模型里 bone2 在 x=-7.5、bone3 在 x=+7.25，
-        // 对应「旋转」(x=-11.3) 与「旋转2」(x=+11.05) 两组转管。
-        Vec3 from = barrelMuzzle(leftBarrel);
+        // 从实际开火炮口计算提前量 + 重力下坠补偿（TRACER_GRAVITY = 0.004）
+        Vec3 aim = smartAimPoint(target, from);
+        Vec3 delta = aim.subtract(from);
+        Vec3 dir = delta.lengthSqr() > 1.0E-6D
+                ? delta.normalize()
+                : viewVector(this.getAimPitch(), this.getAimYaw()).normalize();
 
-        // 【弹道提前量】复用火控算出的瞄准点，而不是直接瞄眼睛 ——
-        // 旧实现直接瞄 target.getEyePosition()，把父类
-        // TurretSmartChip.predictAimPoint() 的提前量整个浪费掉，
-        // 打高速飞行目标时永远落后一个身位。
-        Vec3 aim = smartAimPoint(target);
-        Vec3 dir = aim.subtract(from).normalize();
+        // 沿垂直于弹道轴的圆盘施加收紧后的圆锥散布（稳定器可再减半）
+        dir = applyConeSpread(dir, spreadForStage());
 
-        // 【散布】随档位放大：1 档 0.025 → 3 档 0.045。
-        // 机枪本来就该有明显散布（不是狙击枪），档位越高压制散布越大。
-        double spread = spreadForStage();
-        dir = dir.add(
-                (this.random.nextDouble() - 0.5D) * spread,
-                (this.random.nextDouble() - 0.5D) * spread,
-                (this.random.nextDouble() - 0.5D) * spread).normalize();
-
-        // 【同 tick 错位】第 2、3 发沿弹道往前推 0.35 / 0.70 格，
-        // 视觉上是一条连贯火链，而不是三颗黏在一起的子弹。
+        // 同 tick 的第 2、3 发沿弹道前推错位，形成连贯火链
         Vec3 spawnAt = slot == 0 ? from : from.add(dir.scale(slot * 0.35D));
-
-        // ---------- 【煤球弹】发射真正的煤球弹实体 ----------
-        //
-        // 它和曳光弹是两种完全不同的实体：命中后 2×2 烟雾 + 范围伤害，
-        // 这些逻辑都在 CoalBallEntity 里，不能走曳光弹通道。
-        if (wantCoalBall) {
-            if (spawnCoalBall(level, spawnAt, dir)) {
-                return true;
-            }
-            // 生成失败（实体注册缺失等）→ 回落到曳光弹，保证还能打
-        }
 
         TurretTracerEntity tracer = TurretTracerEntity.create(level, this, spawnAt, dir, false);
         // 每 3 发混入 1 发高亮曳光弹：把亮度写进实体，客户端渲染时读
@@ -937,11 +1106,8 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         tracer.setAccent(this.tracerAccentCounter == 0);
         level.addFreshEntity(tracer);
 
-        // 枪口特效（参考 TACZ 的 MuzzleParticleManager）：
-        // 每发都有枪口焰，烟与火花抽稀，避免 60 发/秒时粒子爆量。
-        spawnMuzzleEffects(level, from, dir);
+        spawnMuzzleEffects(level, from, dir, leftBarrel);
 
-        // 双管交替微后坐（渲染层读取）
         if (leftBarrel) {
             this.recoilLeft = RECOIL_TICKS;
         } else {
@@ -954,37 +1120,100 @@ public class HellfireTurretEntity extends ModularTurretEntity {
     private int tracerAccentCounter;
 
     /**
-     * 当前档位的散布（单位向量上的随机偏移幅度）。
+     * 当前档位的圆锥散布半角（弧度）。
      *
-     * <p>1 档 0.025（精准起势）→ 2 档 0.035 → 3 档 0.045（扫射压制）。</p>
+     * <p>1 档 0.006 rad（≈0.34°，50 格内半径 0.30 格）→ 2 档 0.010 rad → 3 档 0.015 rad（压制弹幕）；
+     * 安装稳定器（{@code STABILIZER}）后散布减半。</p>
      */
     private double spreadForStage() {
-        return switch (this.spinStage.getStage()) {
-            case 3 -> 0.045D;
-            case 2 -> 0.035D;
-            default -> 0.025D;
+        double base = switch (this.spinStage.getStage()) {
+            case 3 -> 0.015D;
+            case 2 -> 0.010D;
+            default -> 0.006D;
         };
+        if (hasModule(com.fib.fib.miscellaneous.turret.TurretModule.STABILIZER)) {
+            base *= 0.5D;
+        }
+        return base;
+    }
+
+    /** 在垂直于 {@code dir} 的圆盘上施加均匀圆锥散布，避免旧立方体随机导致的对角线放大。 */
+    private Vec3 applyConeSpread(Vec3 dir, double maxRad) {
+        if (maxRad <= 1.0E-6D) {
+            return dir;
+        }
+        Vec3 fwd = dir.normalize();
+        Vec3 up = Math.abs(fwd.y) < 0.99D
+                ? new Vec3(0.0D, 1.0D, 0.0D)
+                : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 right = fwd.cross(up).normalize();
+        Vec3 orthoUp = right.cross(fwd).normalize();
+
+        double angle = this.random.nextDouble() * (Math.PI * 2.0D);
+        double radius = Math.sqrt(this.random.nextDouble()) * maxRad;
+        return fwd
+                .add(right.scale(Math.cos(angle) * radius))
+                .add(orthoUp.scale(Math.sin(angle) * radius))
+                .normalize();
     }
 
     /**
-     * 火控瞄准点（复用父类的提前量计算）。
-     *
-     * <p>与父类 {@code tickCombat} 里的逻辑保持一致：
-     * 有火控 → 两轮迭代提前量；静止目标 → 瞄弱点。</p>
+     * 覆写父类交战瞄准点：使炮塔云台指向与实际出膛弹种（煤球弹 / 308 曳光弹）完全一致。
      */
-    private Vec3 smartAimPoint(LivingEntity target) {
-        Vec3 muzzle = barrelMuzzle(true);
-        if (!hasSmartModule()) {
-            return target.getEyePosition();
+    @Override
+    protected Vec3 computeCombatAimPoint(LivingEntity target, Vec3 muzzle, TurretWeaponId weapon) {
+        Vec3 targetVel = getTrackedTargetVelocity(target);
+        boolean useCoalBall = com.fib.fib.miscellaneous.turret.TurretItems
+                .hasCoalBall(getInventory(), SLOT_AMMO_START);
+        if (useCoalBall) {
+            Vec3 base = com.fib.fib.miscellaneous.turret.TurretSmartChip.aimCenterOf(target);
+            Vec3 leadVel = hasSmartModule() && targetVel.lengthSqr() >= 0.000225D
+                    ? targetVel : Vec3.ZERO;
+            CoalBallEntity.BallisticSolution sol = CoalBallEntity.solveBallisticIntercept(
+                    muzzle, base, leadVel,
+                    CoalBallEntity.TURRET_SPEED, CoalBallEntity.GRAVITY_PER_TICK);
+            return sol != null ? sol.predictedImpact() : base;
         }
+        return smartAimPoint(target, muzzle);
+    }
+
+    /** 兼容无参调用：默认从左管口计算 308 瞄准点。 */
+    private Vec3 smartAimPoint(LivingEntity target) {
+        return smartAimPoint(target, barrelMuzzle(true));
+    }
+
+    /**
+     * 308 曳光弹的火控瞄准点：使用 EMA 真实位移速度 + 离散重力下坠补偿（{@code TRACER_GRAVITY = 0.004}）。
+     *
+     * <p>即使目标静止或未安装智能芯片，也会补偿 308 曳光弹的飞行重力下坠，避免中远距离系统性打低。</p>
+     */
+    private Vec3 smartAimPoint(LivingEntity target, Vec3 muzzle) {
+        Vec3 targetVel = getTrackedTargetVelocity(target);
+        boolean moving = hasSmartModule() && targetVel.lengthSqr() >= 0.000225D;
         double bulletSpeed = com.fib.fib.miscellaneous.turret.TurretSmartChip
                 .bulletSpeedOf(TurretWeaponId.GATLING);
-        Vec3 aim = com.fib.fib.miscellaneous.turret.TurretSmartChip
-                .predictAimPoint(target, muzzle, bulletSpeed);
-        if (target.getDeltaMovement().lengthSqr() < 0.02D) {
-            aim = com.fib.fib.miscellaneous.turret.TurretSmartChip.weakPointOf(target);
+        if (!moving) {
+            Vec3 base = hasSmartModule()
+                    ? com.fib.fib.miscellaneous.turret.TurretSmartChip.weakPointOf(target)
+                    : target.getEyePosition();
+            double t = muzzle.distanceTo(base) / Math.max(0.01D, bulletSpeed);
+            double drop = 0.5D * TurretExplosiveStats.TRACER_GRAVITY * t * (t + 1.0D);
+            return base.add(0.0D, drop, 0.0D);
         }
-        return aim;
+        return com.fib.fib.miscellaneous.turret.TurretSmartChip.predictAimPointWithGravity(
+                target, targetVel, muzzle, bulletSpeed, TurretExplosiveStats.TRACER_GRAVITY);
+    }
+
+    /** 火箭弹（无重力、弹速 12.0 格/tick）的火控瞄准点。 */
+    private Vec3 smartRocketAimPoint(LivingEntity target, Vec3 podMuzzle) {
+        Vec3 targetVel = getTrackedTargetVelocity(target);
+        if (!hasSmartModule() || targetVel.lengthSqr() < 0.000225D) {
+            return com.fib.fib.miscellaneous.turret.TurretSmartChip.aimCenterOf(target);
+        }
+        double rocketSpeed = com.fib.fib.miscellaneous.turret.TurretSmartChip
+                .bulletSpeedOf(TurretWeaponId.ROCKET);
+        return com.fib.fib.miscellaneous.turret.TurretSmartChip.predictAimPoint(
+                target, targetVel, podMuzzle, rocketSpeed);
     }
 
     // ==================================================================
@@ -996,14 +1225,20 @@ public class HellfireTurretEntity extends ModularTurretEntity {
 
     private float recoilLeft;
     private float recoilRight;
+    private float recoilLeftPrev;
+    private float recoilRightPrev;
+    private int firePulseCounter;
+    private int lastSeenFirePulse;
 
-    /** 左 / 右枪管的当前后坐量 0~1（渲染层读）。 */
+    /** 左 / 右枪管的当前后坐量 0~1（渲染层带 partialTick 插值读）。 */
     public float getRecoilLeft(float partialTick) {
-        return net.minecraft.util.Mth.clamp(this.recoilLeft, 0.0F, RECOIL_TICKS) / RECOIL_TICKS;
+        float v = net.minecraft.util.Mth.lerp(partialTick, this.recoilLeftPrev, this.recoilLeft);
+        return net.minecraft.util.Mth.clamp(v, 0.0F, RECOIL_TICKS) / RECOIL_TICKS;
     }
 
     public float getRecoilRight(float partialTick) {
-        return net.minecraft.util.Mth.clamp(this.recoilRight, 0.0F, RECOIL_TICKS) / RECOIL_TICKS;
+        float v = net.minecraft.util.Mth.lerp(partialTick, this.recoilRightPrev, this.recoilRight);
+        return net.minecraft.util.Mth.clamp(v, 0.0F, RECOIL_TICKS) / RECOIL_TICKS;
     }
     /**
      * 单侧枪管组的炮口位置。
@@ -1028,12 +1263,11 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         // 再沿瞄准方向伸出枪管长度。
         Vec3 axis = getPitchAxisPosition();
 
-        // 水平右向量（只用于左右分开，与俯仰无关）
+        // 水平右向量：前向 F = (-sin(yaw), 0, cos(yaw))，
+        // 右手正交右向量 R = F × Up = (-cos(yaw), 0, -sin(yaw))（确保左/右枪管与模型坐标一致）
         double yawRad = Math.toRadians(this.getAimYaw());
-        double fx = -Math.sin(yawRad);
-        double fz = Math.cos(yawRad);
-        double rx = fz;
-        double rz = -fx;
+        double rx = -Math.cos(yawRad);
+        double rz = -Math.sin(yawRad);
 
         double offset = leftBarrel ? LEFT_BARREL_OFFSET : RIGHT_BARREL_OFFSET;
         Vec3 barrelAxis = axis.add(rx * offset, 0.0D, rz * offset);
@@ -1059,6 +1293,9 @@ public class HellfireTurretEntity extends ModularTurretEntity {
      * 目标消失后由父类的目标选择自动切换。</p>
      */
     private void tryFireMissile(ServerLevel level, LivingEntity target) {
+        if (!getSettings().isAllowRocket()) {
+            return;
+        }
         if (!this.missilePod.hasAnyReady()) {
             return;
         }
@@ -1139,9 +1376,9 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         //
         // 注意：这里检查的是**弹巢出膛方向**，不是指向目标的方向 ——
         // 抛物线模式会先斜向上飞，所以用「上仰后的出膛方向」来判断。
-        boolean leftPod = this.missilePod.lastFiredLeft();
+        boolean leftPod = this.missilePod.peekNextIsLeft();
         Vec3 podMuzzle = missilePodMuzzle(leftPod);
-        Vec3 aimPoint = smartAimPoint(target);
+        Vec3 aimPoint = smartRocketAimPoint(target, podMuzzle);
         Vec3 toTarget = aimPoint.subtract(podMuzzle);
         if (toTarget.lengthSqr() < 1.0E-6D) {
             return;
@@ -1213,10 +1450,10 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         double localY = 25.50092D / 16.0D;
         // 偏航旋转（与模型坐标同向：模型 −Z 为前）
         double yawRad = Math.toRadians(this.getAimYaw());
-        double cos = Math.cos(yawRad);
-        double sin = Math.sin(yawRad);
-        double worldX = this.getX() + localX * cos;
-        double worldZ = this.getZ() + localX * sin;
+        double rx = -Math.cos(yawRad);
+        double rz = -Math.sin(yawRad);
+        double worldX = this.getX() + localX * rx;
+        double worldZ = this.getZ() + localX * rz;
         return new Vec3(worldX, this.getY() + localY, worldZ);
     }
 
@@ -1234,28 +1471,91 @@ public class HellfireTurretEntity extends ModularTurretEntity {
      *
      * @return 是否成功生成
      */
-    private boolean spawnCoalBall(ServerLevel level, Vec3 from, Vec3 dir) {
+    /**
+     * 生成一枚煤球弹（炮塔专用弹种）。
+     *
+     * <h3>两种发射模式</h3>
+     * <ul>
+     *   <li><b>直射</b>（默认）：用抛体解算算出仰角，直接瞄目标；</li>
+     *   <li><b>洒水</b>：抬高仰角把煤球抛上去，让它像下雨一样落下来砸地面。</li>
+     * </ul>
+     *
+     * <h3>为什么要解算弹道</h3>
+     * <p>作者反馈「炮塔没有计算煤球弹的下落偏差」。旧实现直接
+     * {@code (目标 − 炮口)} 归一化当方向，完全忽略重力 ——
+     * 煤球飞出去后会往下掉，落到目标<b>前面</b>。</p>
+     *
+     * <p>现在用 {@link CoalBallEntity#solveBallisticDirection} 解出
+     * 正确的仰角，保证「算出来的抛物线」与「实际飞行轨迹」一致。</p>
+     *
+     * @param from  炮口
+     * @param aim   想要命中的点（直射模式下是目标，洒水模式下是地面落点）
+     * @param rain  是否洒水模式
+     * @return 是否成功生成
+     */
+    private boolean spawnCoalBall(ServerLevel level, Vec3 from, Vec3 aim, boolean rain) {
+        Vec3 dir = rain
+                ? rainLaunchDirection(from, aim)
+                : CoalBallEntity.solveBallisticDirection(
+                        from, aim,
+                        CoalBallEntity.TURRET_SPEED,
+                        CoalBallEntity.GRAVITY_PER_TICK);
+        return spawnCoalBallWithDirection(level, from, dir);
+    }
+
+    /** 使用已解算好的发射方向生成煤球弹实体。 */
+    private boolean spawnCoalBallWithDirection(ServerLevel level, Vec3 from, Vec3 dir) {
+        if (dir == null || dir.lengthSqr() < 1.0E-8D) {
+            return false;
+        }
         try {
             CoalBallEntity ball = new CoalBallEntity(level, this);
-            // 【必须显式 setItem】ThrowableItemProjectile 的内部字段
-            // ENTITY_DATA_ITEM_STACK 需要初始化，否则 getItemRaw() 返回 null，
-            // 客户端渲染与 breakParticle() 都会 NPE。
-            //
-            // 玩家投掷时是 CoalBallItem#use 里调的 ball.setItem(stack)；
-            // 炮塔没有那份 stack，这里用物品本身造一个。
             ball.setItem(new net.minecraft.world.item.ItemStack(
                     com.fib.fib.init.item.ModItems.COAL_BALL.get()));
             ball.setPos(from.x, from.y, from.z);
-            // 速度按煤球弹自己的设定走（雪球量级，比机炮慢很多，看得见飞行）
-            ball.setDeltaMovement(dir.normalize().scale(CoalBallEntity.SHOOT_SPEED));
+            ball.setDeltaMovement(dir.normalize().scale(CoalBallEntity.TURRET_SPEED));
             ball.setOwner(this);
             level.addFreshEntity(ball);
             return true;
         } catch (Throwable t) {
-            // 实体注册缺失 / 类加载失败：静默回落，不让炮塔整体停火
             return false;
         }
     }
+
+    /**
+     * 洒水模式的发射方向：<b>抬高仰角，让煤球兜一个弧落下</b>。
+     *
+     * <h3>作者要求</h3>
+     * <p>「像洒水一样把煤球撒下来打击地面」。</p>
+     *
+     * <h3>做法</h3>
+     * <p>不直接打目标，而是把炮口抬到 {@link #RAIN_LAUNCH_PITCH}（默认 50°），
+     * 水平方向仍然朝目标 —— 这样煤球会先升空、再随重力坠落到目标附近，
+     * 形成一片覆盖。</p>
+     *
+     * <p>之所以不用精确弹道解算：洒水本身就是「不精确覆盖」，
+     * 落点自然散布反而更符合"撒"的感觉；每个 tick 的小幅随机
+     * （见 {@link #RAIN_SPREAD}）会让覆盖更均匀。</p>
+     */
+    private Vec3 rainLaunchDirection(Vec3 from, Vec3 aim) {
+        double dx = aim.x - from.x;
+        double dz = aim.z - from.z;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        if (horiz < 1.0E-4D) {
+            return new Vec3(0.0D, 1.0D, 0.0D);
+        }
+        // 水平方向朝目标 + 固定仰角 + 一点随机散布（让"雨滴"不重叠）
+        double pitchRad = Math.toRadians(RAIN_LAUNCH_PITCH
+                + (this.random.nextDouble() - 0.5D) * RAIN_SPREAD);
+        double cos = Math.cos(pitchRad);
+        double sin = Math.sin(pitchRad);
+        return new Vec3(dx / horiz * cos, sin, dz / horiz * cos).normalize();
+    }
+
+    /** 洒水模式的发射仰角（度）。50° 能让煤球升空后明显下坠。 */
+    private static final double RAIN_LAUNCH_PITCH = 50.0D;
+    /** 洒水模式的仰角随机幅度（度）。让落点分散，覆盖更均匀。 */
+    private static final double RAIN_SPREAD = 8.0D;
 
     /** 导弹出膛前推距离（格）。必须大于炮塔半对角线 + 安全余量。 */
     private static final double MISSILE_SPAWN_OFFSET = 3.0D;
@@ -1376,7 +1676,9 @@ public class HellfireTurretEntity extends ModularTurretEntity {
      */
     @Override
     protected boolean hasRocketAmmoForFire() {
-        return this.missilePod.hasAnyReady() && hasRocketAmmoInSlots();
+        return getSettings().isAllowRocket()
+                && this.missilePod.hasAnyReady()
+                && hasRocketAmmoInSlots();
     }
 
     /**
@@ -1563,7 +1865,8 @@ public class HellfireTurretEntity extends ModularTurretEntity {
                 continue;
             }
             if (com.fib.fib.miscellaneous.turret.TurretAmmoBox
-                    .isBoxFor(st, TurretWeaponId.ROCKET)) {
+                    .isBoxFor(st, TurretWeaponId.ROCKET)
+                    && com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(st)) {
                 return true;
             }
             if (com.fib.fib.miscellaneous.turret.TurretItems
@@ -1621,7 +1924,7 @@ public class HellfireTurretEntity extends ModularTurretEntity {
      * 粒子数量会爆炸式增长导致掉帧。所以这里<b>按概率抽稀</b>：
      * 枪口焰每发都出（1 个），烟和火花只有 1/3 概率出。</p>
      */
-    private void spawnMuzzleEffects(ServerLevel level, Vec3 at, Vec3 dir) {
+    private void spawnMuzzleEffects(ServerLevel level, Vec3 at, Vec3 dir, boolean leftBarrel) {
         // 参数参照 TACZ minigun 的 muzzle_flash：
         //   scale 1.5 / initial_speed_scale 1.7 / smoke_scale 1.65 / smoke_count 18
         //
@@ -1665,10 +1968,11 @@ public class HellfireTurretEntity extends ModularTurretEntity {
 
         // ---------- 3. 抛壳火花（抽稀到 1/4，朝外侧弹）----------
         if (this.random.nextInt(4) == 1) {
-            // 水平右向量，让火花朝机炮外侧甩出去（更像真实抛壳）
+            // 与炮口朝向严格正交的水平右向量 R = (-cos, -sin)，左管朝外(-R)、右管朝外(+R)
             double yawRad = Math.toRadians(this.getAimYaw());
-            double rx = Math.cos(yawRad);
-            double rz = -Math.sin(yawRad);
+            double side = leftBarrel ? -1.0D : 1.0D;
+            double rx = -Math.cos(yawRad) * side;
+            double rz = -Math.sin(yawRad) * side;
             level.sendParticles(ParticleTypes.CRIT,
                     at.x, at.y, at.z, 1,
                     rx * 0.12D, 0.10D, rz * 0.12D, 0.10D);

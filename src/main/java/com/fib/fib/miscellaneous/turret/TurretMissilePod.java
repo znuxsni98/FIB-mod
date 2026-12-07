@@ -5,18 +5,12 @@ package com.fib.fib.miscellaneous.turret;
  *
  * <h2>机制（作者指定）</h2>
  * <ul>
- *   <li>左右各 {@code missilesPerPod} 发（默认 4），<b>与弹药槽独立</b>；
- *       也就是说导弹不消耗炮塔那 12 格（现为更大容量）的机炮弹药；</li>
- *   <li><b>耗尽或空闲</b>时才装弹，装弹 1 秒（20 tick）；</li>
- *   <li><b>左右独立</b>：左侧装弹时右侧仍可发射；</li>
- *   <li>发射条件：<b>敌人强大</b>，或 <b>扎堆且血量 &gt; 10</b>；</li>
- *   <li>目标消失后<b>自动切换目标</b>。</li>
+ *   <li>左右各 {@code missilesPerPod} 发（默认 4），与弹药槽独立装弹周期；</li>
+ *   <li>耗尽或空闲时才装弹，装弹 1 秒（20 tick）；</li>
+ *   <li>左右独立：左侧装弹时右侧仍可发射；</li>
+ *   <li>发射条件：敌人强大，或扎堆且血量 &gt; 10；</li>
+ *   <li>目标消失后自动切换目标。</li>
  * </ul>
- *
- * <h2>为什么"耗尽或空闲才装弹"</h2>
- * <p>如果打一发装一发，导弹就变成了"无限连发"，失去"4 发打完要等"的节奏。
- * 现在的规则是：一个弹仓打空后，或长时间没用，才走装弹流程，
- * 让导弹真正成为"应对强敌的有限资源"。</p>
  */
 public final class TurretMissilePod {
 
@@ -63,14 +57,11 @@ public final class TurretMissilePod {
     private final Pod left;
     private final Pod right;
 
-    /**
-     * 左右交替标记：{@code true} = 下次优先打左仓。
-     *
-     * <p>旧实现是 {@code left.canFire() ? left : right}，
-     * 恒定先抽空左仓 4 发再打右仓 —— 与类注释里写的
-     * 「<b>左右交替</b>」不符，视觉上导弹也永远只从左肩出来。</p>
-     */
+    /** 左右交替标记：{@code true} = 下次优先打左仓。 */
     private boolean preferLeft = true;
+
+    /** 最近一次发射是否来自左仓。 */
+    private boolean lastFiredLeft = true;
 
     public TurretMissilePod(int perPod) {
         this.left = new Pod(perPod);
@@ -82,7 +73,23 @@ public final class TurretMissilePod {
         return this.lastFiredLeft;
     }
 
-    private boolean lastFiredLeft = true;
+    /**
+     * 预判下一次 {@link #fireOne()} 将使用哪一侧弹仓（{@code true} = 左仓，{@code false} = 右仓）。
+     *
+     * <p>供 {@code HellfireTurretEntity#tryFireMissile} 在实际扣仓前计算正确的出膛口坐标与遮挡检测，
+     * 避免读取 {@link #lastFiredLeft()} 导致用成上一发的相反侧弹巢。</p>
+     */
+    public boolean peekNextIsLeft() {
+        Pod first = this.preferLeft ? this.left : this.right;
+        Pod second = this.preferLeft ? this.right : this.left;
+        if (first.canFire()) {
+            return first == this.left;
+        }
+        if (second.canFire()) {
+            return second == this.left;
+        }
+        return this.preferLeft;
+    }
 
     public Pod left() {
         return this.left;
@@ -103,7 +110,7 @@ public final class TurretMissilePod {
     }
 
     /**
-     * 发射一发（自动挑有弹的一侧，<b>左右交替</b>）。
+     * 发射一发（自动挑有弹的一侧，左右交替）。
      *
      * @return 是否成功发射
      */
@@ -117,27 +124,17 @@ public final class TurretMissilePod {
         p.count--;
         p.idleTicks = 0;
         this.lastFiredLeft = (p == this.left);
-        // 下一次换另一边（若另一边没弹，下一次自然还是这边）
         this.preferLeft = !this.lastFiredLeft;
         return true;
     }
 
-    /**
-     * 每 tick 推进装弹与空闲计时。
-     *
-     * <p>「耗尽或空闲」才装弹：</p>
-     * <ul>
-     *   <li>打空了 → 立刻开始装弹</li>
-     *   <li>没打空但已空闲超过 {@link #IDLE_BEFORE_RELOAD} → 补满</li>
-     * </ul>
-     */
+    /** 每 tick 推进装弹与空闲计时。 */
     public void tick() {
         tickPod(this.left);
         tickPod(this.right);
     }
 
     private void tickPod(Pod p) {
-        // 装弹进行中
         if (p.reloadTicks > 0) {
             p.reloadTicks--;
             if (p.reloadTicks == 0) {
@@ -145,12 +142,10 @@ public final class TurretMissilePod {
             }
             return;
         }
-        // 已满，不动
         if (p.count >= p.capacity) {
             p.idleTicks = 0;
             return;
         }
-        // 不足但仍有余弹 → 累计空闲
         p.idleTicks++;
         boolean empty = p.count <= 0;
         if (empty || p.idleTicks >= IDLE_BEFORE_RELOAD) {
@@ -163,28 +158,14 @@ public final class TurretMissilePod {
     // 发射判定（作者指定条件）
     // ==================================================================
 
-    /**
-     * 是否值得为这个目标发射导弹。
-     *
-     * <p>条件（作者指定）：</p>
-     * <ol>
-     *   <li><b>敌人强大</b> —— 血量 &gt; {@link #STRONG_HP}，或距离 &gt; {@link #STRONG_RANGE}；</li>
-     *   <li><b>扎堆且血量 &gt; 10</b> —— {@link #CROWD_RADIUS} 格内敌人数 ≥ {@link #CROWD_MIN}，
-     *       且该目标血量 &gt; {@link #CROWD_MIN_HP}。</li>
-     * </ol>
-     * <p>普通杂兵（如单只低血僵尸）不该吃导弹 —— 那是浪费。</p>
-     */
     public static boolean shouldFireMissile(float targetHealth, float targetMaxHealth,
                                             double distance, int nearbyEnemies) {
-        // 1) 强大：血量高 或 距离远
         if (targetHealth > STRONG_HP || distance > STRONG_RANGE) {
             return true;
         }
-        // 2) 扎堆且血量 > 10
         if (nearbyEnemies >= CROWD_MIN && targetHealth > CROWD_MIN_HP) {
             return true;
         }
-        // 3) 高血量比例目标（精英怪）
         if (targetMaxHealth > 0 && targetHealth / targetMaxHealth > 0.8F
                 && targetMaxHealth > STRONG_HP) {
             return true;

@@ -99,7 +99,27 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
     private static final int CARD1_Y = 16, CARD1_BODY_Y = 32, CARD1_BODY_H = 44;  // 炮塔信息
     private static final int CARD2_Y = 80, CARD2_BODY_Y = 96, CARD2_BODY_H = 24;  // 防御塔网络
     private static final int CARD3_Y = 124, CARD3_BODY_Y = 140, CARD3_BODY_H = 24; // 黑白名单
-    private static final int CARD4_Y = 168, CARD4_BODY_Y = 184, CARD4_BODY_H = 52; // 功能开关
+    /**
+     * 功能开关卡片的位置与高度。
+     *
+     * <h3>为什么这几个数字要一起调</h3>
+     * <p>面板总高 {@link #PANEL_H} = 242，卡片从 y=16 开始往下排。
+     * 前三个卡片（信息 / 网络 / 名单）分别占 16~76、80~120、124~164，
+     * 所以第四个卡片原本落在 168。</p>
+     *
+     * <p>但「功能开关」的<b>行数会随 {@code Toggle} 增长</b>：
+     * 每行 {@link #TOGGLE_ROW_H} px。原来写死 52 高 + 每行 12，
+     * 只够 4 行；加「煤球洒水模式」变成 5 个后，最后一行会溢出面板底边。</p>
+     */
+    private static final int CARD4_Y = 164;
+    private static final int CARD4_BODY_Y = 179;
+    /**
+     * 每行开关的高度。从 12 压到 10 —— 5 行只需 50px，
+     * 加 4px 内边距共 54px，正好落在 179+54=233 < 242 之内。
+     */
+    private static final int TOGGLE_ROW_H = 10;
+    private static final int CARD4_BODY_H =
+            TurretSettings.Toggle.values().length * TOGGLE_ROW_H + 4;   // 功能开关
 
     // 工业深灰配色（采样自 turret_gui.png）
     private static final int COLOR_OUTER_BORDER = 0xFF0D0F13;
@@ -510,9 +530,9 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
                 TurretSettings.Toggle toggle = toggles[i];
                 boolean on = snapshot.get(i);
                 int rowX = x0 + CARD_X + 2;
-                int rowY = iy + i * 12;
+                int rowY = iy + i * TOGGLE_ROW_H;
                 int rowW = CARD_W - 4;
-                int rowH = 11;
+                int rowH = TOGGLE_ROW_H - 1;
                 boolean hover = mouseX >= rowX && mouseX < rowX + rowW
                         && mouseY >= rowY && mouseY < rowY + rowH;
 
