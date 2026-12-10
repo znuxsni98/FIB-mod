@@ -96,6 +96,10 @@ public class ModItems {
             ITEMS.register("nuke_caller", () -> new com.fib.fib.init.item.custom.NukeCallerItem(
                     new Item.Properties().stacksTo(1)));
 
+    /** 活体血清束带：Curios 腰带饰品，提供不可叠加的 +4 血液槽。 */
+    public static final RegistryObject<Item> FLESH_SERUM_BELT =
+            ITEMS.register("flesh_serum_belt", com.fib.fib.item.curio.FleshSerumBeltItem::new);
+
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
     }

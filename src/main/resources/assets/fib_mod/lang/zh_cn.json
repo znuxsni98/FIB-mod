@@ -1,6 +1,5 @@
 {
   "itemGroup.fib_tab": "§c菌染亵渎MOD",
-
   "item.fib_mod.fib_logo_mod": "FIB-LOGO",
   "item.fib_mod.canned_mushrooms": "真菌罐头",
   "item.fib_mod.spring_and_autumn_intestines": "春秋肠",
@@ -8,10 +7,7 @@
   "item.fib_mod.solar_panel_controller": "太阳能板控制器",
   "item.fib_mod.ice_ball": "冰球",
   "item.fib_mod.coal_ball": "煤球弹",
-
   "ammo.fib_mod.coal_ball.name": "煤球弹",
-
-
   "block.fib_mod.ice_maker": "制冰机",
   "block.fib_mod.radio_station": "电台",
   "block.fib_mod.engineer_workbench": "工程师工作台",
@@ -31,14 +27,11 @@
   "block.fib_mod.solar_panel": "太阳能板",
   "block.fib_mod.rtg": "RTG-同位素热发电机",
   "item.fib_mod.ru_meng_doll.preset": "预设：%s",
-
   "sounds.fib_mod.block_place": "方块：被放置",
   "sounds.fib_mod.block_break": "方块：被破坏",
   "sounds.fib_mod.block_hit": "方块：损坏中",
   "sounds.fib_mod.block_step": "脚部声",
   "sounds.fib_mod.block_fall": "摔落",
-
-
   "entity.minecraft.villager.tacz_merchant": "军火商",
   "entity.minecraft.villager.engineer_merchant": "工程师",
   "entity.minecraft.villager.rs_merchant": "网络管理员",
@@ -47,7 +40,6 @@
   "entity.minecraft.villager.doctor_merchant": "医生",
   "entity.minecraft.villager.flesh_scholar_merchant": "生肉收集者",
   "entity.minecraft.villager.ticket_agent_merchant": "票务员",
-
   "entity.minecraft.villager.fib_mod.tacz_merchant": "军火商",
   "entity.minecraft.villager.fib_mod.engineer_merchant": "工程师",
   "entity.minecraft.villager.fib_mod.rs_merchant": "网络管理员",
@@ -56,15 +48,11 @@
   "entity.minecraft.villager.fib_mod.doctor_merchant": "医生",
   "entity.minecraft.villager.fib_mod.flesh_scholar_merchant": "生肉收集者",
   "entity.minecraft.villager.fib_mod.ticket_agent_merchant": "票务员",
-
-
   "be.title.corpse2": "尸体",
   "be.title.corpse1": "尸体",
   "be.title.ice_maker": "制冰机",
   "be.title.crate": "板条箱",
   "be.title.trash_can": "垃圾桶",
-
-
   "fib_mod.gui.goggles.solar_panel.stats": "太阳能板状态：",
   "fib_mod.gui.goggles.solar_panel.slave": "从板（无控制器）：由相邻同朝向的控制器板并网发电",
   "fib_mod.gui.goggles.solar_panel.array": "阵列：受光 %s 块 / 共 %s 块",
@@ -76,40 +64,32 @@
   "fib_mod.gui.goggles.ice_maker.stats": "制冰机状态：",
   "fib_mod.gui.goggles.ice_maker.progress": "进度：",
   "fib_mod.gui.goggles.ice_maker.fluid": "流体：",
-
   "fib_mod.generic.unit.fe_per_tick": "FE/t",
   "fib_mod.generic.unit.fe": "FE",
   "fib_mod.generic.unit.celsius": "°C",
   "fib_mod.generic.unit.tick": "tick",
   "fib_mod.generic.unit.mb": "mB",
-
   "fib_mod.jei.ice_maker.title": "制冰机",
   "fib_mod.jei.ice_maker.time": "耗时：%s tick",
   "fib_mod.jei.ice_maker.energy_per_tick": "耗电：%s FE/t",
   "fib_mod.jei.ice_maker.recycle": "回流：%s tick（机器空闲且输入槽空时）",
-
   "fib_mod.direction.north": "北",
   "fib_mod.direction.south": "南",
   "fib_mod.direction.west": "西",
   "fib_mod.direction.east": "东",
   "fib_mod.direction.up": "上",
   "fib_mod.direction.down": "下",
-
-
   "entity.fib_mod.hajji_author": "哈吉作",
   "entity.fib_mod.dimensional_crack": "维度裂缝",
   "entity.fib_mod.ice_ball": "冰球",
   "entity.fib_mod.coal_ball": "煤球弹",
-
   "effect.fib_mod.freezing": "冰冻",
-
   "advancements.fib_mod.root.title": "菌染亵渎",
   "advancements.fib_mod.root.description": "菌染亵渎",
   "advancements.fib_mod.ice_maker.title": "冰冰冰",
   "advancements.fib_mod.ice_maker.description": "“队友制冰机关一下”",
   "advancements.fib_mod.hellfire_turret.title": "空军梦魇，后勤的火葬场",
   "advancements.fib_mod.hellfire_turret.description": "获得盖特地狱火防空机炮",
-
   "item.minecraft.potion.effect.freezing": "冰冻药水",
   "item.minecraft.potion.effect.long_freezing": "冰冻药水",
   "item.minecraft.splash_potion.effect.freezing": "喷溅型冰冻药水",
@@ -118,7 +98,6 @@
   "item.minecraft.lingering_potion.effect.long_freezing": "滞留型冰冻药水",
   "item.minecraft.tipped_arrow.effect.freezing": "冰冻之箭",
   "item.minecraft.tipped_arrow.effect.long_freezing": "冰冻之箭",
-
   "item.fib_mod.grappling_hook_gun": "钩爪枪",
   "item.fib_mod.basic_hook": "基础钩爪",
   "item.fib_mod.prismarine_hook": "海晶钩爪",
@@ -132,15 +111,12 @@
   "item.fib_mod.item_protection_module": "掉落物保护模块",
   "item.fib_mod.mining_module": "挖掘模块",
   "item.fib_mod.grapple_module": "抓取模块",
-
   "entity.fib_mod.grappling_hook": "钩爪",
-
   "fib_mod.hook_upgrade.type.hook": "部件类型：[钩爪材质]",
   "fib_mod.hook_upgrade.type.module": "部件类型：[性能模块]",
   "fib_mod.hook_upgrade.type.function": "部件类型：[功能模块]",
   "fib_mod.hook_upgrade.type.improvement": "部件类型：[改进模块]",
   "fib_mod.hook_upgrade.type.hook_module": "部件类型：[钩爪模块]",
-
   "fib_mod.hook_upgrade.basic_hook.desc": "基础材质，在水中阻力大，无法锚定高硬度方块。",
   "fib_mod.hook_upgrade.prismarine_hook.desc": "海晶材质，水中无阻力并加速20%，水下造成额外伤害。",
   "fib_mod.hook_upgrade.wool_hook.desc": "羊毛包裹，伤害为0且无法钩方块，仅用于安全拉取生物与掉落物。",
@@ -151,7 +127,6 @@
   "fib_mod.hook_upgrade.item_protection_module.desc": "保护牵引中的掉落物免遭岩浆、火焰、仙人掌及虚空销毁。",
   "fib_mod.hook_upgrade.mining_module.desc": "解锁 [G] 键挖掘模式（三态切换）。远程破坏方块并将产物存入内置 16 格仓，对生物持续磨血。",
   "fib_mod.hook_upgrade.grapple_module.desc": "安装于钩爪模块槽，按 [G] 键切换稳固模式（自身固定不动并极大增强拉怪力，遇方块等不可拉取物立即收回）与拉向模式（除小碰撞箱生物外一律拉向目标）。",
-
   "fib_mod.hook_mode.pull": "牵引模式",
   "fib_mod.hook_mode.climb": "攀岩模式",
   "fib_mod.hook_mode.pickup": "拾取模式",
@@ -162,7 +137,6 @@
   "fib_mod.mining_mode.breakable": "仅破坏",
   "fib_mod.grapple_mode.stable": "稳固模式 (自身不动)",
   "fib_mod.grapple_mode.pull_towards": "拉向模式 (拉向目标)",
-
   "fib_mod.hook.mode_switched": "钩爪模式切换为：%s",
   "fib_mod.hook.mining_mode_switched": "挖掘模式切换为：%s",
   "fib_mod.hook.grapple_mode_switched": "抓取模式切换为：%s",
@@ -173,30 +147,25 @@
   "fib_mod.hook.charged": "从背罐转换了 %s 点能量！",
   "fib_mod.hook.retracted_targeted": "已收回对准的钩爪",
   "fib_mod.hook.retracted_all": "已收回所有钩爪",
-
   "fib_mod.hook.energy_tooltip": "能量储备：%s / %s",
   "fib_mod.hook.mode_tooltip": "当前模式：%s",
   "fib_mod.hook.mining_tooltip": "挖掘状态：%s",
   "fib_mod.hook.grapple_tooltip": "抓取模式：%s",
   "fib_mod.hook.upgrades_header": "已安装模块：",
-
   "fib_mod.gui.grappling_hook.title": "钩爪枪改装与存储",
   "fib_mod.gui.grappling_hook.upgrades": "改装槽位",
   "fib_mod.gui.grappling_hook.storage": "存储仓 (16格)",
   "fib_mod.gui.slot_locked_smart_module": "该模块槽未解锁！请在功能槽安装「智能升级模块」。",
-
   "fib_mod.hud.energy": "⚡ 能量: %s + %s",
   "fib_mod.hud.energy_single": "⚡ 能量: %s",
   "fib_mod.hud.mode": "模式: %s",
   "fib_mod.hud.mining": "挖掘: %s",
   "fib_mod.hud.storage": "存储仓: %s/%s",
-
-  "key.categories.fib_mod": "菌染亵渎 (FIB)",
+  "key.categories.fib_mod": "真菌感染：亵渎 (FIB)",
   "key.fib_mod.hook_mode_switch": "钩爪枪：模式切换",
   "key.fib_mod.hook_mining_toggle": "钩爪枪：挖掘模式切换",
   "key.fib_mod.hook_climb": "钩爪枪：攀岩控制 (Z+左/右键收放绳，Z+中键自动上升)",
   "key.fib_mod.hook_open_gui": "钩爪枪：打开改装界面",
-
   "sounds.fib_mod.hook_shoot": "钩爪枪：发射",
   "sounds.fib_mod.hook_hit_block": "钩爪：命中方块",
   "sounds.fib_mod.hook_hit_entity": "钩爪：命中实体",
@@ -205,36 +174,29 @@
   "sounds.fib_mod.hook_drill": "钩爪钻头：运转",
   "fib_mod.hook.single_hook_cannot_retract": "单钩无法回收",
   "fib_mod.hook.single_hook_cannot_shear": "单钩无法用剪刀回收，请发射第二枚完成配对",
-
   "item.fib_mod.nuke_caller": "打击呼叫器",
-    "item.fib_mod.nuke_caller.desc": "长按右键 5 秒锁定核爆坐标；按 V 切到高空自由视角瞄准（按键可在控制里改）。",
+  "item.fib_mod.nuke_caller.desc": "长按右键 5 秒锁定核爆坐标；按 V 切到高空自由视角瞄准（按键可在控制里改）。",
   "item.fib_mod.nuke_caller.desc2": "锁定后 3 分钟，核弹将从目标上方 400 格落下。",
-
   "entity.fib_mod.nuke": "核武器",
-
   "effect.fib_mod.radiation": "辐射",
-
   "death.attack.nuke": "%1$s 被气化了",
   "death.attack.nuke.player": "%1$s 被气化了",
   "death.attack.nuke_fire": "%1$s 被气化了",
   "death.attack.nuke_fire.player": "%1$s 被气化了",
   "death.attack.radiation": "%1$s 死于辐射病",
   "death.attack.radiation.player": "%1$s 死于辐射病",
-
   "fib_mod.nuke.vaporized": "你被核爆气化了",
   "fib_mod.fallout.no_growth": "辐射尘中植物无法生长",
-
   "fib_mod.caller.too_far": "目标超出呼叫器射程",
   "fib_mod.caller.no_target": "指针没有指向任何方块",
   "fib_mod.caller.locked": "坐标已锁定：%s %s %s",
   "fib_mod.caller.countdown": "核弹将在 %s 秒后抵达",
   "fib_mod.caller.launched": "核弹已投放",
-    "fib_mod.caller.freecam_enter": "已进入自由视角：WASD 平移 · %s 上升 · %s 下降 · 滚轮调爆炸高度 · %s 退出",
+  "fib_mod.caller.freecam_enter": "已进入自由视角：WASD 平移 · %s 上升 · %s 下降 · 滚轮调爆炸高度 · %s 退出",
   "fib_mod.caller.freecam_exit": "已退出自由视角",
-    "fib_mod.caller.hint": "按住 %s 锁定 / %s 自由视角",
-    "fib_mod.caller.hint_freecam": "WASD 平移 / %s↑ %s↓ / 滚轮高度 / %s 锁定 / %s 退出",
+  "fib_mod.caller.hint": "按住 %s 锁定 / %s 自由视角",
+  "fib_mod.caller.hint_freecam": "WASD 平移 / %s↑ %s↓ / 滚轮高度 / %s 锁定 / %s 退出",
   "fib_mod.caller.countdown_hud": "核弹抵达倒计时 %s",
-
   "block.fib_mod.carbonized_log": "碳化原木",
   "block.fib_mod.carbonized_planks": "碳化木板",
   "block.fib_mod.carbonized_stairs": "碳化楼梯",
@@ -243,7 +205,6 @@
   "block.fib_mod.large_charred_wood_pile": "大型碳化木堆",
   "block.fib_mod.contaminated_soil": "污染土",
   "block.fib_mod.radioactive_dust": "放射性尘埃",
-
   "block.fib_mod.traffic_cone": "警示路锥",
   "block.fib_mod.concrete_barrier": "水泥防撞墩",
   "block.fib_mod.street_hydrant": "老式消防栓",
@@ -283,11 +244,19 @@
   "fib_mod.turret.no_energy": "炮塔没电：周围 4 格内放 RTG / 太阳能板等供电方块",
   "fib_mod.turret.no_ammo": "弹药不足或类型不匹配",
   "fib_mod.turret.need_ground": "炮塔必须放在实心方块上",
-      "item.fib_mod.turret_module_smart": "炮塔模块：智能模块",
-      "item.fib_mod.turret_module_armor_plate": "炮塔模块：装甲板",
-      "item.fib_mod.turret_module_cooling": "炮塔模块：冷却组件",
-      "item.fib_mod.turret_module_stabilizer": "炮塔模块：稳定器",
-      "item.fib_mod.turret_module_auto_feed": "炮塔模块：自动供弹",
-      "item.fib_mod.turret_module_thermal": "炮塔模块：热成像",
-      "item.fib_mod.turret_module_repair_nano": "炮塔模块：维修纳米机"
+  "item.fib_mod.turret_module_smart": "炮塔模块：智能模块",
+  "item.fib_mod.turret_module_armor_plate": "炮塔模块：装甲板",
+  "item.fib_mod.turret_module_cooling": "炮塔模块：冷却组件",
+  "item.fib_mod.turret_module_stabilizer": "炮塔模块：稳定器",
+  "item.fib_mod.turret_module_auto_feed": "炮塔模块：自动供弹",
+  "item.fib_mod.turret_module_thermal": "炮塔模块：热成像",
+  "item.fib_mod.turret_module_repair_nano": "炮塔模块：维修纳米机",
+  "item.fib_mod.flesh_serum_belt": "活体血清束带",
+  "item.fib_mod.flesh_serum_belt.desc1": "佩戴于腰带槽：+4 血液槽位（不可叠加）",
+  "item.fib_mod.flesh_serum_belt.desc2": "由活性血肉与孢子肌腱编织而成的采血携行具，可稳定承载额外血清样本。",
+  "message.fib_mod.fungified.lich_conflict": "你体内的亡灵巫妖之力排斥了菌丝的灵魂覆写！",
+  "message.fib_mod.fungified.need_disguise": "村民察觉到了你非人的真菌躯壳，请先佩戴伪装（如防毒面具）！",
+  "message.fib_mod.fungified.feral_start": "灵魂压制崩溃——菌丝本能接管了你的躯体！",
+  "message.fib_mod.fungified.feral_recover": "灵魂能量重新锚定了你的意识，你夺回了身体控制权。",
+  "key.fib_mod.skill_fungified_health": "真菌化技能：血肉再生（消耗100生物质）"
 }

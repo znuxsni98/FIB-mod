@@ -43,6 +43,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.MINING_MODULE.get());
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
                         pOutput.accept(ModItems.NUKE_CALLER.get());
+                        pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
 
                         // 模块化炮塔：本体 + 五把武器 + 模块
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.MODULAR_TURRET.get());

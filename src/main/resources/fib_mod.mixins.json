@@ -8,7 +8,10 @@
     "LivingEntityMixin",
     "EntityMixin",
     "StructureManagerAccessor",
-    "ChunkGeneratorMixin"
+    "ChunkGeneratorMixin",
+    "fungified.FungifiedCanAttackMixin",
+    "fungified.FungifiedTargetingConditionsMixin",
+    "fungified.FungifiedMobSetTargetMixin"
   ],
   "client": [
     "CameraMixin",

@@ -125,6 +125,19 @@ public class ModMessages {
                 .encoder(com.fib.fib.network.packet.TurretToggleSettingPacket::toBytes)
                 .consumerMainThread(com.fib.fib.network.packet.TurretToggleSettingPacket::handle)
                 .add();
+
+        // ---------- 真菌化系统 ----------
+        INSTANCE.messageBuilder(com.fib.fib.fungified.network.SyncFungifiedDataPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.fungified.network.SyncFungifiedDataPacket::decode)
+                .encoder(com.fib.fib.fungified.network.SyncFungifiedDataPacket::encode)
+                .consumerMainThread(com.fib.fib.fungified.network.SyncFungifiedDataPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.fungified.network.FungifiedHealthSkillPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.fungified.network.FungifiedHealthSkillPacket::decode)
+                .encoder(com.fib.fib.fungified.network.FungifiedHealthSkillPacket::encode)
+                .consumerMainThread(com.fib.fib.fungified.network.FungifiedHealthSkillPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

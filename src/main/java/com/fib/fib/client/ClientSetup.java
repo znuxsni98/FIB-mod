@@ -2,6 +2,7 @@ package com.fib.fib.client;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.client.render.block.RuMengDollBlockEntityRenderer;
+import com.fib.fib.client.render.curio.FleshSerumBeltCurioRenderer;
 import com.fib.fib.client.render.custom.nuke.NukeCallerOverlay;
 import com.fib.fib.client.render.entity.DimensionalCrackRenderer;
 import com.fib.fib.client.render.entity.HajjiAuthorRenderer;
@@ -43,6 +44,10 @@ public class ClientSetup {
         // enqueueWork 表示把任务排进主线程队列执行，防止多线程并发冲突导致界面注册崩溃
         event.enqueueWork(() -> {
             registerScreens();
+            top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
+                    com.fib.fib.init.item.ModItems.FLESH_SERUM_BELT.get(),
+                    FleshSerumBeltCurioRenderer::new
+            );
         });
     }
 

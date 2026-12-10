@@ -1,6 +1,5 @@
 {
   "itemGroup.fib_tab": "FIBMOD",
-
   "item.fib_mod.fib_logo_mod": "FIB-LOGO",
   "item.fib_mod.canned_mushrooms": "canned Mushrooms",
   "item.fib_mod.spring_and_autumn_intestines": "Spring And Autumn Intestines",
@@ -8,10 +7,7 @@
   "item.fib_mod.solar_panel_controller": "Solar Panel Controller",
   "item.fib_mod.ice_ball": "Ice Ball",
   "item.fib_mod.coal_ball": "Coal Ball",
-
   "ammo.fib_mod.coal_ball.name": "Coal Ball",
-
-
   "block.fib_mod.ice_maker": "Ice Maker",
   "block.fib_mod.radio_station": "radio station",
   "block.fib_mod.engineer_workbench": "engineer workbench",
@@ -31,15 +27,11 @@
   "block.fib_mod.solar_panel": "Solar Panel",
   "block.fib_mod.rtg": "RTG",
   "item.fib_mod.ru_meng_doll.preset": "Preset: %s",
-
   "sounds.fib_mod.block_place": "Block:Place",
   "sounds.fib_mod.block_break": "Block:break",
   "sounds.fib_mod.block_hit": "Block:hit",
   "sounds.fib_mod.block_step": "Step",
   "sounds.fib_mod.block_fall": "Fall",
-
-
-
   "entity.minecraft.villager.tacz_merchant": "Arms dealer",
   "entity.minecraft.villager.engineer_merchant": "Engineer",
   "entity.minecraft.villager.rs_merchant": "RS merchant",
@@ -48,7 +40,6 @@
   "entity.minecraft.villager.doctor_merchant": "Doctor",
   "entity.minecraft.villager.flesh_scholar_merchant": "Flesh and blood scholar",
   "entity.minecraft.villager.ticket_agent_merchant": "Ticket agent",
-
   "entity.minecraft.villager.fib_mod.tacz_merchant": "Arms dealer",
   "entity.minecraft.villager.fib_mod.engineer_merchant": "Engineer",
   "entity.minecraft.villager.fib_mod.rs_merchant": "RS merchant",
@@ -57,15 +48,11 @@
   "entity.minecraft.villager.fib_mod.doctor_merchant": "Doctor",
   "entity.minecraft.villager.fib_mod.flesh_scholar_merchant": "Flesh and blood scholar",
   "entity.minecraft.villager.fib_mod.ticket_agent_merchant": "Ticket agent",
-
-
   "be.title.corpse1": "corpse",
   "be.title.corpse2": "corpse",
   "be.title.ice_maker": "Ice Maker",
   "be.title.crate": "Crate",
   "be.title.trash_can": "Trash Can",
-
-
   "fib_mod.gui.goggles.solar_panel.stats": "Solar Panel Status:",
   "fib_mod.gui.goggles.solar_panel.slave": "Slave panel (no controller): supplied by an adjacent controller panel",
   "fib_mod.gui.goggles.solar_panel.array": "Array: %s lit / %s total",
@@ -77,40 +64,32 @@
   "fib_mod.gui.goggles.ice_maker.stats": "Ice Maker Status:",
   "fib_mod.gui.goggles.ice_maker.progress": "Progress:",
   "fib_mod.gui.goggles.ice_maker.fluid": "Fluid:",
-
   "fib_mod.generic.unit.fe_per_tick": "FE/t",
   "fib_mod.generic.unit.fe": "FE",
   "fib_mod.generic.unit.celsius": "°C",
   "fib_mod.generic.unit.tick": "tick",
   "fib_mod.generic.unit.mb": "mB",
-
   "fib_mod.jei.ice_maker.title": "Ice Maker",
   "fib_mod.jei.ice_maker.time": "Time: %s ticks",
   "fib_mod.jei.ice_maker.energy_per_tick": "Energy: %s FE/t",
   "fib_mod.jei.ice_maker.recycle": "Recycle: %s ticks (idle + input slot empty)",
-
   "fib_mod.direction.north": "North",
   "fib_mod.direction.south": "South",
   "fib_mod.direction.west": "West",
   "fib_mod.direction.east": "East",
   "fib_mod.direction.up": "Up",
   "fib_mod.direction.down": "Down",
-
-
   "entity.fib_mod.hajji_author": "Hajji Author",
   "entity.fib_mod.dimensional_crack": "Dimensional Crack",
   "entity.fib_mod.ice_ball": "Ice Ball",
   "entity.fib_mod.coal_ball": "Coal Ball",
-
   "effect.fib_mod.freezing": "Freezing",
-
   "advancements.fib_mod.root.title": "Fungal Defilement",
   "advancements.fib_mod.root.description": "Fungal Defilement",
   "advancements.fib_mod.ice_maker.title": "Ice Ice Ice",
   "advancements.fib_mod.ice_maker.description": "“Teammate, turn off the ice maker”",
   "advancements.fib_mod.hellfire_turret.title": "Air Force's Nightmare, Logistics' Crematorium",
   "advancements.fib_mod.hellfire_turret.description": "Obtain the Gatling Hellfire Anti-Air Cannon",
-
   "item.minecraft.potion.effect.freezing": "Potion of Freezing",
   "item.minecraft.potion.effect.long_freezing": "Potion of Freezing",
   "item.minecraft.splash_potion.effect.freezing": "Splash Potion of Freezing",
@@ -119,7 +98,6 @@
   "item.minecraft.lingering_potion.effect.long_freezing": "Lingering Potion of Freezing",
   "item.minecraft.tipped_arrow.effect.freezing": "Arrow of Freezing",
   "item.minecraft.tipped_arrow.effect.long_freezing": "Arrow of Freezing",
-
   "item.fib_mod.grappling_hook_gun": "Grappling Hook Gun",
   "item.fib_mod.basic_hook": "Basic Hook",
   "item.fib_mod.prismarine_hook": "Prismarine Hook",
@@ -133,15 +111,12 @@
   "item.fib_mod.item_protection_module": "Item Protection Module",
   "item.fib_mod.mining_module": "Mining Module",
   "item.fib_mod.grapple_module": "Grapple Module",
-
   "entity.fib_mod.grappling_hook": "Grappling Hook",
-
   "fib_mod.hook_upgrade.type.hook": "Part Type: [Hook Material]",
   "fib_mod.hook_upgrade.type.module": "Part Type: [Performance Module]",
   "fib_mod.hook_upgrade.type.function": "Part Type: [Function Module]",
   "fib_mod.hook_upgrade.type.improvement": "Part Type: [Improvement Module]",
   "fib_mod.hook_upgrade.type.hook_module": "Part Type: [Hook Module]",
-
   "fib_mod.hook_upgrade.basic_hook.desc": "Standard material with water drag; cannot anchor to high-hardness blocks.",
   "fib_mod.hook_upgrade.prismarine_hook.desc": "Prismarine material with no water drag and +20% speed; deals extra damage underwater.",
   "fib_mod.hook_upgrade.wool_hook.desc": "Padded wool with 0 damage; cannot hook blocks, safely pulls entities and items.",
@@ -152,7 +127,6 @@
   "fib_mod.hook_upgrade.item_protection_module.desc": "Protects hooked items from fire, lava, cactus and void.",
   "fib_mod.hook_upgrade.mining_module.desc": "Unlocks [G] mining mode. Remotely drills blocks into 16-slot storage and damages living targets.",
   "fib_mod.hook_upgrade.grapple_module.desc": "Installed in Hook Module Slot. [G] toggles Stable Mode (player stays still, maximum pull on entities, immediately retracts on blocks) and Pull-to-Target Mode (pulls player to target unless tiny).",
-
   "fib_mod.hook_mode.pull": "Pull Mode",
   "fib_mod.hook_mode.climb": "Climb Mode",
   "fib_mod.hook_mode.pickup": "Pickup Mode",
@@ -163,7 +137,6 @@
   "fib_mod.mining_mode.breakable": "Break Only",
   "fib_mod.grapple_mode.stable": "Stable (Player Immobile)",
   "fib_mod.grapple_mode.pull_towards": "Pull Towards (Pulls to Target)",
-
   "fib_mod.hook.mode_switched": "Hook mode switched to: %s",
   "fib_mod.hook.mining_mode_switched": "Mining mode switched to: %s",
   "fib_mod.hook.grapple_mode_switched": "Grapple mode switched to: %s",
@@ -174,30 +147,25 @@
   "fib_mod.hook.charged": "Transferred %s energy from Backtank air!",
   "fib_mod.hook.retracted_targeted": "Retracted targeted hook",
   "fib_mod.hook.retracted_all": "Retracted all hooks",
-
   "fib_mod.hook.energy_tooltip": "Energy: %s / %s",
   "fib_mod.hook.mode_tooltip": "Mode: %s",
   "fib_mod.hook.mining_tooltip": "Mining: %s",
   "fib_mod.hook.grapple_tooltip": "Grapple: %s",
   "fib_mod.hook.upgrades_header": "Installed Modules:",
-
   "fib_mod.gui.grappling_hook.title": "Grappling Hook Gun Customization",
   "fib_mod.gui.grappling_hook.upgrades": "Upgrade Slots",
   "fib_mod.gui.grappling_hook.storage": "Mined Storage (16 slots)",
   "fib_mod.gui.slot_locked_smart_module": "Slot locked! Install a Smart Upgrade Module in the Function Slot.",
-
   "fib_mod.hud.energy": "⚡ Energy: %s + %s",
   "fib_mod.hud.energy_single": "⚡ Energy: %s",
   "fib_mod.hud.mode": "Mode: %s",
   "fib_mod.hud.mining": "Mining: %s",
   "fib_mod.hud.storage": "Storage: %s/%s",
-
-  "key.categories.fib_mod": "FIB Mod",
+  "key.categories.fib_mod": "Fungal Infection: Blasphemy (FIB)",
   "key.fib_mod.hook_mode_switch": "Hook Gun: Mode Switch",
   "key.fib_mod.hook_mining_toggle": "Hook Gun: Mining Toggle",
   "key.fib_mod.hook_climb": "Hook Gun: Climb Modifier (hold Z + LMB/RMB)",
   "key.fib_mod.hook_open_gui": "Hook Gun: Open Customization",
-
   "sounds.fib_mod.hook_shoot": "Hook Gun: Shoot",
   "sounds.fib_mod.hook_hit_block": "Hook: Hit Block",
   "sounds.fib_mod.hook_hit_entity": "Hook: Hit Entity",
@@ -206,36 +174,29 @@
   "sounds.fib_mod.hook_drill": "Hook Drill: Drilling",
   "fib_mod.hook.single_hook_cannot_retract": "Single hook cannot be retracted",
   "fib_mod.hook.single_hook_cannot_shear": "A single hook cannot be sheared. Fire the second hook to pair.",
-
   "item.fib_mod.nuke_caller": "Strike Caller",
-    "item.fib_mod.nuke_caller.desc": "Hold right-click for 5s to lock a strike coordinate; press V for the free-camera aim view (rebindable).",
+  "item.fib_mod.nuke_caller.desc": "Hold right-click for 5s to lock a strike coordinate; press V for the free-camera aim view (rebindable).",
   "item.fib_mod.nuke_caller.desc2": "3 minutes after locking, the warhead falls from 400 blocks above the target.",
-
   "entity.fib_mod.nuke": "Warhead",
-
   "effect.fib_mod.radiation": "Radiation",
-
   "death.attack.nuke": "%1$s was vaporized",
   "death.attack.nuke.player": "%1$s was vaporized",
   "death.attack.nuke_fire": "%1$s was vaporized",
   "death.attack.nuke_fire.player": "%1$s was vaporized",
   "death.attack.radiation": "%1$s died of radiation sickness",
   "death.attack.radiation.player": "%1$s died of radiation sickness",
-
   "fib_mod.nuke.vaporized": "You were vaporized",
   "fib_mod.fallout.no_growth": "Nothing grows in the fallout",
-
   "fib_mod.caller.too_far": "Target out of range",
   "fib_mod.caller.no_target": "No block under the pointer",
   "fib_mod.caller.locked": "Coordinate locked: %s %s %s",
   "fib_mod.caller.countdown": "Warhead arrival in %s s",
   "fib_mod.caller.launched": "Warhead launched",
-    "fib_mod.caller.freecam_enter": "Free camera: WASD pan · %s up · %s down · scroll blast height · %s exit",
+  "fib_mod.caller.freecam_enter": "Free camera: WASD pan · %s up · %s down · scroll blast height · %s exit",
   "fib_mod.caller.freecam_exit": "Free camera closed",
-    "fib_mod.caller.hint": "Hold %s to lock / %s free camera",
-    "fib_mod.caller.hint_freecam": "WASD pan / %s up %s down / scroll height / %s lock / %s exit",
+  "fib_mod.caller.hint": "Hold %s to lock / %s free camera",
+  "fib_mod.caller.hint_freecam": "WASD pan / %s up %s down / scroll height / %s lock / %s exit",
   "fib_mod.caller.countdown_hud": "Warhead arrival in %s",
-
   "block.fib_mod.carbonized_log": "Carbonized Log",
   "block.fib_mod.carbonized_planks": "Carbonized Planks",
   "block.fib_mod.carbonized_stairs": "Carbonized Stairs",
@@ -244,7 +205,6 @@
   "block.fib_mod.large_charred_wood_pile": "Large Charred Wood Pile",
   "block.fib_mod.contaminated_soil": "Contaminated Soil",
   "block.fib_mod.radioactive_dust": "Radioactive Dust",
-
   "block.fib_mod.traffic_cone": "Traffic Cone",
   "block.fib_mod.concrete_barrier": "Concrete Barrier",
   "block.fib_mod.street_hydrant": "Street Hydrant",
@@ -284,11 +244,19 @@
   "fib_mod.turret.no_energy": "Turret has no power: place an RTG / solar panel within 4 blocks",
   "fib_mod.turret.no_ammo": "Out of ammo or wrong ammo type",
   "fib_mod.turret.need_ground": "The turret must be placed on a solid block",
-      "item.fib_mod.turret_module_smart": "Turret Module: Smart Core",
-      "item.fib_mod.turret_module_armor_plate": "Turret Module: Armor Plate",
-      "item.fib_mod.turret_module_cooling": "Turret Module: Cooling",
-      "item.fib_mod.turret_module_stabilizer": "Turret Module: Stabilizer",
-      "item.fib_mod.turret_module_auto_feed": "Turret Module: Auto Feed",
-      "item.fib_mod.turret_module_thermal": "Turret Module: Thermal",
-      "item.fib_mod.turret_module_repair_nano": "Turret Module: Repair Nano"
+  "item.fib_mod.turret_module_smart": "Turret Module: Smart Core",
+  "item.fib_mod.turret_module_armor_plate": "Turret Module: Armor Plate",
+  "item.fib_mod.turret_module_cooling": "Turret Module: Cooling",
+  "item.fib_mod.turret_module_stabilizer": "Turret Module: Stabilizer",
+  "item.fib_mod.turret_module_auto_feed": "Turret Module: Auto Feed",
+  "item.fib_mod.turret_module_thermal": "Turret Module: Thermal",
+  "item.fib_mod.turret_module_repair_nano": "Turret Module: Repair Nano",
+  "item.fib_mod.flesh_serum_belt": "Living Serum Bandolier",
+  "item.fib_mod.flesh_serum_belt.desc1": "Belt Curio: +4 Blood Slots (Non-stackable)",
+  "item.fib_mod.flesh_serum_belt.desc2": "Woven from living flesh and fungal tendons to sustain extra serum vials.",
+  "message.fib_mod.fungified.lich_conflict": "Your Lichdom rejects the fungal soul-override!",
+  "message.fib_mod.fungified.need_disguise": "Villagers recoil from your fungal body. Wear a disguise (e.g. Gas Mask) first!",
+  "message.fib_mod.fungified.feral_start": "Soul suppression collapsed — fungal instincts have seized your body!",
+  "message.fib_mod.fungified.feral_recover": "Soul energy re-anchors your consciousness. You regain control.",
+  "key.fib_mod.skill_fungified_health": "Fungified Skill: Flesh Regeneration"
 }
