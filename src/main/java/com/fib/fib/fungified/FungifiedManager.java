@@ -125,12 +125,12 @@ public final class FungifiedManager {
                 player.server.getPlayerList().broadcastSystemMessage(
                         Component.translatable("hivemind_summon_message"), false
                 );
-                SoundEvent rebirth = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("spore", "rebirth"));
-                if (rebirth != null) {
-                    for (ServerPlayer p : player.server.getPlayerList().getPlayers()) {
-                        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), rebirth, SoundSource.PLAYERS, 1.0F, 1.0F);
-                    }
+                SoundEvent rebirth = FungifiedSounds.resolveSpore("rebirth", SoundEvents.WITHER_SPAWN);
+                for (ServerPlayer p : player.server.getPlayerList().getPlayers()) {
+                    p.level().playSound(null, p.getX(), p.getY(), p.getZ(), rebirth, SoundSource.PLAYERS, 1.0F, 1.0F);
                 }
+            } else if (stage.level > 1 && stage.level > prevHighest) {
+                FungifiedSounds.playServer(player.level(), player, "hyper_evolve", SoundEvents.PLAYER_LEVELUP, 1.0F, 0.95F);
             }
             sync(player);
         });
@@ -209,7 +209,7 @@ public final class FungifiedManager {
 
             data.setBiomass(data.getBiomass() - SKILL_HEALTH_BIOMASS_COST);
             data.setHealthSkillReadyTick(now + SKILL_HEALTH_CD_TICKS);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9F, 1.2F);
+            FungifiedSounds.playServer(player.level(), player, "fungal_burst", SoundEvents.BEACON_ACTIVATE, 0.9F, 1.15F);
             player.displayClientMessage(Component.translatable("skill.fungified.health.success"), true);
             sync(player);
         });
@@ -246,7 +246,8 @@ public final class FungifiedManager {
                     Component.translatable("message.fib_mod.fungified.feral_start").withStyle(ChatFormatting.DARK_RED),
                     true
             );
-            player.level().playSound(null, player.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2F, 0.7F);
+            FungifiedSounds.playServer(player.level(), player, "howler_growl", SoundEvents.WARDEN_ROAR, 1.25F, 0.85F);
+            FungifiedSounds.playServer(player.level(), player, "broken_screams", SoundEvents.WARDEN_HEARTBEAT, 0.85F, 0.80F);
             sync(player);
         });
     }
@@ -302,8 +303,15 @@ public final class FungifiedManager {
                     );
                     player.level().playSound(null, player.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.0F, 1.1F);
                     dirty = true;
-                } else if (left % 10 == 0) {
-                    dirty = true;
+                } else {
+                    if (left % 34 == 0) {
+                        String growl = FungifiedSounds.pickRandomFeralGrowl(player.level());
+                        float pitch = 0.80F + player.getRandom().nextFloat() * 0.18F;
+                        FungifiedSounds.playServer(player.level(), player, growl, SoundEvents.ZOMBIE_AMBIENT, 1.1F, pitch);
+                    }
+                    if (left % 10 == 0) {
+                        dirty = true;
+                    }
                 }
             } else {
                 // C. 应急灵魂锚定（稳定度 <= 35% 时，每 10 tick 优先从灵魂方舟/图腾高速抽魂回稳）

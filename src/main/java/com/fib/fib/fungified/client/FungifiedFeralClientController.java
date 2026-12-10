@@ -2,6 +2,7 @@ package com.fib.fib.fungified.client;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.fungified.FungifiedNeutralityManager;
+import com.fib.fib.fungified.FungifiedSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
@@ -92,7 +93,10 @@ public final class FungifiedFeralClientController {
         // 2. 低稳定度幻觉/幻听（仅客户端演出，零服务端开销）
         float stability = ClientFungifiedState.getStability();
         if (stability < 35.0F && player.tickCount % 55 == 0 && mc.level.random.nextFloat() < 0.45F) {
-            player.playSound(SoundEvents.WARDEN_HEARTBEAT, 0.55F, 0.75F + mc.level.random.nextFloat() * 0.2F);
+            FungifiedSounds.playClient(player, "heart_beat", SoundEvents.WARDEN_HEARTBEAT, 0.65F, 0.85F + mc.level.random.nextFloat() * 0.15F);
+            if (mc.level.random.nextFloat() < 0.35F) {
+                FungifiedSounds.playClient(player, "madness", SoundEvents.AMBIENT_CAVE.get(), 0.45F, 0.8F + mc.level.random.nextFloat() * 0.2F);
+            }
             // 在视野外侧刷出短暂的孢子幻影粒子团
             Vec3 look = player.getLookAngle();
             double dist = 2.5 + mc.level.random.nextDouble() * 3.0;

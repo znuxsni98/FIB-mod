@@ -182,7 +182,8 @@ public final class FungifiedEvents {
                 FungifiedManager.setStage(sp, 1);
                 FungifiedManager.setBiomass(sp, FungifiedStage.STAGE_1.maxBiomass);
                 data.setStability(75.0F);
-                sp.level().playSound(null, sp.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.2F, 0.8F);
+                FungifiedSounds.playServer(sp.level(), sp, "syringe_inject", SoundEvents.SOUL_ESCAPE, 1.1F, 0.9F);
+                sp.level().playSound(null, sp.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.0F, 0.8F);
                 sp.displayClientMessage(Component.translatable("item.fib.fungified_potion.tip.success"), true);
                 sp.swing(event.getHand(), true);
                 FungifiedManager.sync(sp);
@@ -242,6 +243,7 @@ public final class FungifiedEvents {
             FungifiedDataProvider.get(attacker).ifPresent(d -> {
                 if (d.getFeralTicks() > 0 && event.getAmount() > 0) {
                     attacker.heal(Math.min(4.0F, event.getAmount() * 0.2F));
+                    FungifiedSounds.playServer(attacker.level(), attacker, "sieger_bite", SoundEvents.PHANTOM_BITE, 0.9F, 0.85F);
                 }
             });
         }

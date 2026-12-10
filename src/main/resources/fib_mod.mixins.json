@@ -15,7 +15,9 @@
   ],
   "client": [
     "CameraMixin",
-    "InputMixin"
+    "InputMixin",
+    "fungified.GameRendererAccessor",
+    "fungified.PostChainAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

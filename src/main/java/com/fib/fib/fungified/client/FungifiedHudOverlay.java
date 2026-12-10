@@ -4,6 +4,7 @@ import com.fib.fib.FIBMod;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -43,6 +44,7 @@ public final class FungifiedHudOverlay {
     public static final IGuiOverlay OVERLAY = (gui, gg, partialTick, screenW, screenH) -> {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
+        if (mc.screen != null && !(mc.screen instanceof ChatScreen)) return;
         int stage = ClientFungifiedState.getStage();
         if (stage <= 0) {
             hungerFade = 0.0F;
@@ -121,7 +123,8 @@ public final class FungifiedHudOverlay {
         String evoStr = maxEvo < 0 ? "∞ / ∞" : (ClientFungifiedState.getEvolution() + " / " + maxEvo);
         String stageName = Component.translatable("stage.fungified." + stage).getString();
         gg.drawString(mc.font, stageName + "  [" + evoStr + "]", x + 4, y - 10, 0xFFE8D5D5, true);
-        gg.drawString(mc.font, biomass + "/" + maxBio, x + 166, y + 4, 0xFFD97B7B, true);
+        gg.drawString(mc.font, biomass + "/" + maxBio, x + 166, y + 2, 0xFFD97B7B, true);
+        gg.drawString(mc.font, Math.round(stability) + "%", x + 166, barY - 3, stabColor, true);
     };
 
     private static void renderInstabilityVignette(GuiGraphics gg, int w, int h, float stability, boolean feral, float time) {
