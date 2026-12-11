@@ -258,5 +258,6 @@
   "message.fib_mod.fungified.need_disguise": "村民察觉到了你非人的真菌躯壳，请先佩戴伪装（如防毒面具）！",
   "message.fib_mod.fungified.feral_start": "灵魂压制崩溃——菌丝本能接管了你的躯体！",
   "message.fib_mod.fungified.feral_recover": "灵魂能量重新锚定了你的意识，你夺回了身体控制权。",
-  "key.fib_mod.skill_fungified_health": "真菌化技能：血肉再生（消耗100生物质）"
+  "key.fib_mod.skill_fungified_health": "真菌化技能：血肉再生（消耗100生物质）",
+  "key.fib_mod.skill_fungified_devour": "真菌化技能：活体吞噬"
 }

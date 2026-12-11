@@ -1,0 +1,46 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:freeze",
+    {
+      "id": "goety:direct_freeze",
+      "required": false
+    },
+    {
+      "id": "goety:indirect_freeze",
+      "required": false
+    },
+    {
+      "id": "goety:frost_breath",
+      "required": false
+    },
+    {
+      "id": "goety:frost_attacks",
+      "required": false
+    },
+    {
+      "id": "goety:ice_bouquet",
+      "required": false
+    },
+    {
+      "id": "goety:ice_spike",
+      "required": false
+    },
+    {
+      "id": "aether:is_cold",
+      "required": false
+    },
+    {
+      "id": "legendarysurvivaloverhaul:hypothermia",
+      "required": false
+    },
+    {
+      "id": "attributeslib:cold_damage",
+      "required": false
+    },
+    {
+      "id": "torchesbecomesunlight:frostnova_frost",
+      "required": false
+    }
+  ]
+}

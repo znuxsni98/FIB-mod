@@ -8,8 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 真中立第一道拦截（源头过滤）：拦截 LivingEntity#canAttack(LivingEntity)
- * 彻底阻止 NearestAttackableTargetGoal 等标准索敌扫描到真菌化玩家，消除转头抽搐与警报误触发
+ * 真中立与防内斗第一道拦截（源头过滤）：拦截 LivingEntity#canAttack(LivingEntity)
  */
 @Mixin(LivingEntity.class)
 public abstract class FungifiedCanAttackMixin {
@@ -21,6 +20,10 @@ public abstract class FungifiedCanAttackMixin {
     )
     private void fib$sporeTrueNeutralityCanAttack(LivingEntity target, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
+        if (FungifiedNeutralityManager.shouldPreventSporeInfighting(self, target)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (self.getLastHurtByMob() == target) return;
         if (FungifiedNeutralityManager.shouldSporeIgnorePlayer(self, target)) {
             cir.setReturnValue(false);

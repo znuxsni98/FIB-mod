@@ -3,6 +3,10 @@ package com.fib.fib.fungified.capability;
 import com.fib.fib.fungified.FungifiedStage;
 import net.minecraft.nbt.CompoundTag;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
 public class FungifiedData implements IFungifiedData {
     private int stage = 0;
     private int highestStage = 0;
@@ -13,6 +17,7 @@ public class FungifiedData implements IFungifiedData {
     private int feralRecoveryCooldown = 0;
     private long healthSkillReadyTick = 0L;
     private boolean migratedFromKubeJS = false;
+    private final Map<String, Integer> traitPoints = new HashMap<>();
 
     @Override
     public int getStage() {
@@ -36,6 +41,7 @@ public class FungifiedData implements IFungifiedData {
             this.feralTicks = 0;
             this.feralRecoveryCooldown = 0;
             this.healthSkillReadyTick = 0L;
+            this.traitPoints.clear();
         }
     }
 
@@ -126,6 +132,27 @@ public class FungifiedData implements IFungifiedData {
     }
 
     @Override
+    public Map<String, Integer> getTraitPointsMap() {
+        return Collections.unmodifiableMap(traitPoints);
+    }
+
+    @Override
+    public void addTraitPoints(String traitKey, int delta) {
+        if (traitKey == null || traitKey.isEmpty() || delta == 0) return;
+        int next = Math.max(0, traitPoints.getOrDefault(traitKey, 0) + delta);
+        if (next == 0) {
+            traitPoints.remove(traitKey);
+        } else {
+            traitPoints.put(traitKey, next);
+        }
+    }
+
+    @Override
+    public void clearTraitPoints() {
+        traitPoints.clear();
+    }
+
+    @Override
     public void copyFrom(IFungifiedData other) {
         this.stage = other.getStage();
         this.highestStage = other.getHighestStage();
@@ -136,6 +163,8 @@ public class FungifiedData implements IFungifiedData {
         this.feralRecoveryCooldown = other.getFeralRecoveryCooldown();
         this.healthSkillReadyTick = other.getHealthSkillReadyTick();
         this.migratedFromKubeJS = other.isMigratedFromKubeJS();
+        this.traitPoints.clear();
+        this.traitPoints.putAll(other.getTraitPointsMap());
     }
 
     @Override
@@ -150,6 +179,11 @@ public class FungifiedData implements IFungifiedData {
         tag.putInt("FeralCooldown", feralRecoveryCooldown);
         tag.putLong("HealthSkillReadyTick", healthSkillReadyTick);
         tag.putBoolean("MigratedKjs", migratedFromKubeJS);
+        CompoundTag traitsTag = new CompoundTag();
+        for (Map.Entry<String, Integer> e : traitPoints.entrySet()) {
+            traitsTag.putInt(e.getKey(), e.getValue());
+        }
+        tag.put("CalamityTraits", traitsTag);
         return tag;
     }
 
@@ -164,5 +198,13 @@ public class FungifiedData implements IFungifiedData {
         this.feralRecoveryCooldown = tag.getInt("FeralCooldown");
         this.healthSkillReadyTick = tag.getLong("HealthSkillReadyTick");
         this.migratedFromKubeJS = tag.getBoolean("MigratedKjs");
+        this.traitPoints.clear();
+        if (tag.contains("CalamityTraits")) {
+            CompoundTag traitsTag = tag.getCompound("CalamityTraits");
+            for (String key : traitsTag.getAllKeys()) {
+                int v = traitsTag.getInt(key);
+                if (v > 0) this.traitPoints.put(key, v);
+            }
+        }
     }
 }

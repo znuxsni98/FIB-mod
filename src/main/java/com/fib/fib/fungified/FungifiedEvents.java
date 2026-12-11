@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -26,6 +27,7 @@ import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -33,19 +35,17 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.Set;
 
 /**
- * 真菌化服务端事件总管（100% 承接并取代所有旧 KubeJS 真菌化脚本）：
- * - item_right.js（fib:fungified_potion 右键开启 + goety:undeath_potion 互斥拦截）
- * - food_eaten.js（20 种食物生物质/进化度 + 血液槽共生效果）
- * - entity_death.js（击杀实体增加生物质与进化度，并修复原脚本 player 未定义报错）
- * - player_respawned.js（死亡复活后重置至 1 阶 + 10 生物质）
- * - player_tick.js / forge_attack / forge_hurt / forge_heal / forge_player_effect
- * - 人类阵营伪装校验（与稳定度无关）
+ * 真菌化服务端事件总管（感染重做 v1）：
+ * - 全包寒冷伤害 5 倍易伤（真菌化玩家无视类心智限伤；Spore 生物同样受全包寒冷 5 倍伤）
+ * - 高两级主动活吞（独立吞噬键 V 或潜行右键直接活吞，普通击杀不再误触发吞噬）
+ * - 灾厄特质战斗/治疗钩子（ballistic / corrosives / toxicity / rejuvenation）
+ * - 类心智低阶菌群协同同步 + 10 格僵尸猪人式反击仇恨共享
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class FungifiedEvents {
 
     private static final float MYCELIUM_DAMAGE_MUL = 0.05F;
-    private static final float FREEZE_DAMAGE_TOTAL_MUL = 3.0F;
+    private static final float COLD_DAMAGE_MULTIPLIER = 5.0F;
     private static final ResourceLocation FUNGIFIED_POTION_ID = new ResourceLocation("fib", "fungified_potion");
     private static final ResourceLocation UNDEATH_POTION_ID = new ResourceLocation("goety", "undeath_potion");
     private static final ResourceLocation MYCELIUM_EFFECT_ID = new ResourceLocation("spore", "mycelium_ef");
@@ -55,9 +55,6 @@ public final class FungifiedEvents {
             "effect.spore.mycelium_ef",
             "effect.spore.corrosion",
             "effect.spore.madness"
-    );
-    private static final Set<String> FREEZE_DAMAGE_IDS = Set.of(
-            "freeze", "goety.frostBreath", "goety.indirectFreeze", "goety.directFreeze"
     );
 
     private FungifiedEvents() {}
@@ -80,7 +77,6 @@ public final class FungifiedEvents {
                 FungifiedDataProvider.get(event.getEntity()).ifPresent(newData -> {
                     newData.copyFrom(oldData);
                     if (event.isWasDeath() && oldData.getStage() > 0) {
-                        // 完整承接原 player_respawned.js：死亡复活后退回 1 阶 + 10 生物质，保留历史最高阶
                         newData.setStage(1);
                         newData.setBiomass(FungifiedStage.STAGE_1.maxBiomass);
                         newData.setEvolution(0);
@@ -129,11 +125,6 @@ public final class FungifiedEvents {
         }
     }
 
-    /**
-     * 完整承接原 item_right.js：
-     * - fib:fungified_potion 右键直接消耗并开启真菌化 1 阶（因该物品为普通物品而非食物）
-     * - goety:undeath_potion 真菌化后禁止饮用万灵药
-     */
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         ItemStack stack = event.getItemStack();
@@ -193,14 +184,12 @@ public final class FungifiedEvents {
         }
     }
 
-    /** 进食结算：20 种生物质/进化食物 + 血液饰品槽共生效果（原 food_eaten.js） */
     @SubscribeEvent
     public static void onFinishUseItem(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof ServerPlayer sp) || sp.level().isClientSide()) return;
         FungifiedFoodTable.handleFoodFinished(sp, event.getItem());
     }
 
-    /** 免疫特定伤害（原 forge_attack.js） */
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
         if (event.getEntity() instanceof Player player && FungifiedNeutralityManager.isFungified(player)) {
@@ -211,15 +200,24 @@ public final class FungifiedEvents {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onLivingHurt(LivingHurtEvent event) {
         LivingEntity victim = event.getEntity();
 
         // 1. 真菌化玩家攻击目标
         if (event.getSource().getEntity() instanceof ServerPlayer attacker && FungifiedNeutralityManager.isFungified(attacker)) {
-            if (FungifiedNeutralityManager.isSporeMob(victim)) {
+            // 灾厄特质战斗增伤/负面状态（弹道/腐蚀/剧毒）
+            float boosted = CalamityTraitManager.applyCombatTraitsOnHit(
+                    attacker, victim, event.getSource().isIndirect(), event.getAmount());
+            event.setAmount(boosted);
+
+            if (SporeHierarchy.isSporeMob(victim)) {
+                // 攻击感染生物：触发 10 格范围仇恨共享（同僵尸猪人）
                 FungifiedNeutralityManager.provokeSporeMob(victim, attacker);
             } else {
+                // 类心智（5 阶）攻击非真菌目标：同步附近 <= 超进化级别菌群协同作战
+                FungifiedNeutralityManager.syncPseudoHivemindTarget(attacker, victim);
+
                 MobEffect mycelium = ForgeRegistries.MOB_EFFECTS.getValue(MYCELIUM_EFFECT_ID);
                 if (mycelium != null) {
                     MobEffectInstance existing = victim.getEffect(mycelium);
@@ -248,40 +246,58 @@ public final class FungifiedEvents {
             });
         }
 
-        // 2. 真菌化玩家受击（冰冻 3 倍弱点、5 阶 20 点单次承伤上限、受创掉稳定度）
+        // 2. 真菌化玩家受击：全包寒冷伤害 5 倍且无视类心智限伤
         if (victim instanceof ServerPlayer sp) {
             FungifiedDataProvider.get(sp).ifPresent(data -> {
                 int stage = data.getStage();
                 if (stage <= 0) return;
 
-                String msgId = event.getSource().type().msgId();
-                boolean isFreeze = FREEZE_DAMAGE_IDS.contains(msgId);
-                if (isFreeze) {
-                    event.setAmount(event.getAmount() * FREEZE_DAMAGE_TOTAL_MUL);
+                boolean isCold = SporeHierarchy.isColdDamage(event.getSource());
+                if (isCold) {
+                    // Spore FrostBite 原版百分比公式不重复乘 5x，但同样无视类心智 20 限伤
+                    if (!SporeHierarchy.isInFrostbiteTickDamage()) {
+                        event.setAmount(event.getAmount() * COLD_DAMAGE_MULTIPLIER);
+                    }
                 } else if (stage >= 5) {
                     event.setAmount(Math.min(event.getAmount(), 20.0F));
                 }
 
-                float stabLoss = Math.min(22.0F, event.getAmount() * (isFreeze ? 1.4F : 0.65F));
+                float stabLoss = Math.min(25.0F, event.getAmount() * (isCold ? 1.5F : 0.65F));
                 if (stabLoss >= 1.5F) {
                     FungifiedManager.damageStability(sp, stabLoss);
                 }
             });
+            return;
+        }
+
+        // 3. 真菌方生物调整：整合包内各种寒冷伤害均视为 5 倍受伤（遵从原模组，不与无主原版冰冻/FrostBite重复叠乘）
+        if (SporeHierarchy.isSporeMob(victim) && SporeHierarchy.isColdDamage(event.getSource())) {
+            boolean isPassiveVanillaFreeze = event.getSource().is(DamageTypeTags.IS_FREEZING)
+                    && event.getSource().getEntity() == null;
+            if (!isPassiveVanillaFreeze) {
+                event.setAmount(event.getAmount() * COLD_DAMAGE_MULTIPLIER);
+                victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze() + 100, victim.getTicksFrozen() + 60));
+            }
         }
     }
 
-    /** 生物质为 0 时禁止常规回血（原 forge_heal.js） */
     @SubscribeEvent
     public static void onLivingHeal(LivingHealEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         FungifiedDataProvider.get(player).ifPresent(data -> {
-            if (data.getStage() > 0 && data.getBiomass() <= 0 && data.getFeralTicks() <= 0) {
-                event.setCanceled(true);
+            if (data.getStage() > 0) {
+                if (data.getBiomass() <= 0 && data.getFeralTicks() <= 0) {
+                    event.setCanceled(true);
+                    return;
+                }
+                float mul = CalamityTraitManager.getRejuvenationHealMultiplier(player);
+                if (mul > 1.001F) {
+                    event.setAmount(event.getAmount() * mul);
+                }
             }
         });
     }
 
-    /** 免疫菌丝/腐蚀/疯狂效果（原 forge_player_effect.js） */
     @SubscribeEvent
     public static void onEffectApplicable(MobEffectEvent.Applicable event) {
         if (!(event.getEntity() instanceof Player player)) return;
@@ -292,32 +308,50 @@ public final class FungifiedEvents {
         }
     }
 
-    /** 人类阵营伪装规则：未伪装的真菌化玩家无法与村民交易（与稳定度无关） */
+    /**
+     * 交互事件：
+     * 1. 未伪装无法与村民交易
+     * 2. 潜行右键残血（<= 35%）且低两级的 Spore 生物可直接吞噬处决
+     */
     @SubscribeEvent
-    public static void onInteractVillager(PlayerInteractEvent.EntityInteract event) {
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (event.getLevel().isClientSide()) return;
-        if (!(event.getTarget() instanceof AbstractVillager)) return;
         Player player = event.getEntity();
         if (!FungifiedNeutralityManager.isFungified(player)) return;
-        if (!FungifiedNeutralityManager.isDisguisedForHumans(player)) {
-            event.setCanceled(true);
-            player.displayClientMessage(
-                    Component.translatable("message.fib_mod.fungified.need_disguise").withStyle(ChatFormatting.YELLOW),
-                    true
-            );
+
+        if (event.getTarget() instanceof AbstractVillager) {
+            if (!FungifiedNeutralityManager.isDisguisedForHumans(player)) {
+                event.setCanceled(true);
+                player.displayClientMessage(
+                        Component.translatable("message.fib_mod.fungified.need_disguise").withStyle(ChatFormatting.YELLOW),
+                        true
+                );
+            }
+            return;
+        }
+
+        // 潜行右键任意低两级存活 Spore 生物直接活吞（无需压血或打死）
+        if (player instanceof ServerPlayer sp && sp.isShiftKeyDown() && event.getTarget() instanceof LivingEntity target && target.isAlive()) {
+            if (FungifiedManager.tryLiveDevourTarget(sp, target, event.getHand())) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.CONSUME);
+            }
         }
     }
 
-    /** 实体死亡：清理仇恨表 + 击杀增加进化度与生物质（原 entity_death.js，修复 player 未定义 bug） */
+    /** 实体死亡：清理仇恨表 + 击杀成长（高两级 Spore 目标触发完整吞噬结算） */
     @SubscribeEvent
     public static void onMobDeath(LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide()) return;
-        FungifiedNeutralityManager.clearAngerForMob(event.getEntity().getUUID());
+        LivingEntity victim = event.getEntity();
+        FungifiedNeutralityManager.clearAngerForMob(victim.getUUID());
 
         if (event.getSource().getEntity() instanceof ServerPlayer killer) {
             FungifiedDataProvider.get(killer).ifPresent(data -> {
                 int stage = data.getStage();
                 if (stage <= 0) return;
+
+                // 普通击杀仅增加常规生物质与进化点（高两级吞噬改为 V 键或潜行右键主动活吞）
                 FungifiedManager.addBiomass(killer, 1);
                 if (stage < FungifiedStage.maxLevel()) {
                     FungifiedManager.addEvolution(killer, 1);

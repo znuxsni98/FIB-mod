@@ -138,6 +138,12 @@ public class ModMessages {
                 .encoder(com.fib.fib.fungified.network.FungifiedHealthSkillPacket::encode)
                 .consumerMainThread(com.fib.fib.fungified.network.FungifiedHealthSkillPacket::handle)
                 .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.fungified.network.FungifiedDevourPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.fungified.network.FungifiedDevourPacket::decode)
+                .encoder(com.fib.fib.fungified.network.FungifiedDevourPacket::encode)
+                .consumerMainThread(com.fib.fib.fungified.network.FungifiedDevourPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

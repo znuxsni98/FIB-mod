@@ -2,6 +2,8 @@ package com.fib.fib.fungified.capability;
 
 import net.minecraft.nbt.CompoundTag;
 
+import java.util.Map;
+
 public interface IFungifiedData {
     int getStage();
     void setStage(int stage);
@@ -40,6 +42,11 @@ public interface IFungifiedData {
     /** 是否已从旧版 KubeJS persistentData 完成一次性无缝迁移 */
     boolean isMigratedFromKubeJS();
     void setMigratedFromKubeJS(boolean migrated);
+
+    /** 灾厄合成特质权重积分表（7 项灾厄属性） */
+    Map<String, Integer> getTraitPointsMap();
+    void addTraitPoints(String traitKey, int delta);
+    void clearTraitPoints();
 
     void copyFrom(IFungifiedData other);
     CompoundTag serializeNBT();

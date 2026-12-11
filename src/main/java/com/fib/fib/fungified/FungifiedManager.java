@@ -8,33 +8,37 @@ import com.fib.fib.network.ModMessages;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.registries.ForgeRegistries;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 真菌化核心业务调度器（完全独立于 KubeJS）：
- * - 属性与 Curios organ 槽位同步
- * - 旧版 KubeJS persistentData 一次性无缝迁移
- * - 生物质定时消耗、饱食度锁定、归零饥饿扣血
- * - 3 阶主动技能（消耗 100 生物质满血并净化负面效果，120 秒冷却）
- * - 主体稳定度自然回稳 + 临界点自动抽取 Goety 灵魂能量（含灵魂方舟）+ 归零失控触发
+ * 真菌化核心业务调度器（感染重做 v1）：
+ * - 300 血上限 + 每阶 +10% 攻击乘区 + 灾厄特质权重池属性同步
+ * - 高两级吞噬结算（大幅掉稳定度、补充生物质、补充进化点、吸收灾厄特质）
+ * - 遵从 Spore 原模组：每 80 tick 结算 FrostBite 冻伤、每 200 tick 扫描 CDU 作用域
+ * - 生物质代谢、3 阶回血净化、稳定度回稳/灵魂抽魂/失控狂暴
  */
 public final class FungifiedManager {
 
@@ -43,22 +47,21 @@ public final class FungifiedManager {
     private static final UUID ATTR_ARMOR_UUID  = UUID.fromString("a81c4f03-5b11-4d9a-9120-7c1b6a001003");
     private static final UUID ATTR_ORGAN_UUID  = UUID.fromString("a81c4f04-5b11-4d9a-9120-7c1b6a001004");
 
-    /** 3 阶主动回血技能参数（原 constdef.js） */
     public static final int SKILL_HEALTH_MIN_STAGE = 3;
     public static final int SKILL_HEALTH_CD_TICKS = 2400; // 120s
     public static final int SKILL_HEALTH_BIOMASS_COST = 100;
 
-    /** 稳定度低于此阈值时，启动 Goety 灵魂能量应急抽取 */
     public static final float EMERGENCY_SOUL_THRESHOLD = 35.0F;
-    /** 每次应急抽取（每 10 tick）消耗的灵魂能量与换取的稳定度 */
     public static final int EMERGENCY_SOUL_COST_PER_PULSE = 25;
     public static final float EMERGENCY_STABILITY_GAIN = 3.5F;
-    /** 常规自然回稳速度（每 20 tick） */
     public static final float PASSIVE_STABILITY_RECOVERY = 0.35F;
-    /** 归零失控持续时间（8 秒 = 160 ticks）与缓回保护冷却（20 秒 = 400 ticks） */
     public static final int FERAL_DURATION_TICKS = 160;
     public static final int FERAL_RECOVERY_COOLDOWN_TICKS = 400;
     public static final float FERAL_REBOUND_STABILITY = 45.0F;
+    /** 主动活吞的最小冷却（15 ticks = 0.75 秒，防止主副手连点重复触发）与最大吞噬距离 */
+    private static final long DEVOUR_COOLDOWN_TICKS = 15L;
+    private static final double DEVOUR_KEY_RANGE = 4.8D;
+    private static final Map<UUID, Long> LAST_DEVOUR_TICK = new ConcurrentHashMap<>();
 
     private FungifiedManager() {}
 
@@ -74,9 +77,6 @@ public final class FungifiedManager {
         );
     }
 
-    /**
-     * 无缝迁移旧版 KubeJS persistentData（老存档兼容，迁移后清理旧键避免冲突）
-     */
     public static void migrateFromLegacyKubeJSIfNeeded(ServerPlayer player) {
         FungifiedDataProvider.get(player).ifPresent(data -> {
             CompoundTag persisted = player.getPersistentData();
@@ -97,7 +97,6 @@ public final class FungifiedManager {
                 data.setEvolution(legacyEvo);
                 data.setStability(100.0F);
 
-                // 清理旧 KubeJS 键防止重复迁移
                 kjs.remove("fungified");
                 kjs.remove("fungified_biomass");
                 kjs.remove("fungified_evolution");
@@ -174,8 +173,99 @@ public final class FungifiedManager {
     }
 
     /**
-     * 3 阶主动回血与净化技能（原 kubejs_event/network_received.js）
+     * 独立吞噬键（默认 V）入口：
+     * 优先锁定玩家准星方向 4.8 格内最近的低两级 Spore 活体目标，无需打死直接活吞
      */
+    public static void tryActiveDevourKey(ServerPlayer player) {
+        int stage = FungifiedNeutralityManager.getPlayerStage(player);
+        if (stage < 3) {
+            player.displayClientMessage(Component.literal("至少达到 3 阶才可吞噬低两级感染生物").withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        AABB box = player.getBoundingBox().inflate(DEVOUR_KEY_RANGE);
+
+        LivingEntity best = null;
+        double bestScore = -1.0D;
+        for (LivingEntity cand : player.level().getEntitiesOfClass(LivingEntity.class, box,
+                e -> e != player && e.isAlive() && SporeHierarchy.canDevourMob(stage, SporeHierarchy.getMobTier(e)))) {
+            Vec3 toTarget = cand.getBoundingBox().getCenter().subtract(eye);
+            double dist = toTarget.length();
+            if (dist > DEVOUR_KEY_RANGE || dist < 0.01D) continue;
+            double dot = look.dot(toTarget.normalize());
+            if (dot < 0.35D) continue;
+            double score = dot * 2.0D - dist * 0.25D;
+            if (score > bestScore) {
+                bestScore = score;
+                best = cand;
+            }
+        }
+
+        if (best == null) {
+            player.displayClientMessage(Component.literal("准星附近没有可吞噬的低两级感染生物").withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
+        tryLiveDevourTarget(player, best, InteractionHand.MAIN_HAND);
+    }
+
+    /** 主动活吞统一执行入口（支持独立吞噬键 V 与潜行右键）：无需打死，直接吞噬并触发周围 10 格同类警报 */
+    public static boolean tryLiveDevourTarget(ServerPlayer player, LivingEntity target, InteractionHand hand) {
+        if (target == null || !target.isAlive() || target == player) return false;
+        int stage = FungifiedNeutralityManager.getPlayerStage(player);
+        int mobTier = SporeHierarchy.getMobTier(target);
+        if (!SporeHierarchy.canDevourMob(stage, mobTier)) return false;
+
+        long now = player.level().getGameTime();
+        Long last = LAST_DEVOUR_TICK.get(player.getUUID());
+        if (last != null && now - last < DEVOUR_COOLDOWN_TICKS) return false;
+        LAST_DEVOUR_TICK.put(player.getUUID(), now);
+
+        FungifiedNeutralityManager.provokeSporeMob(target, player);
+        FungifiedNeutralityManager.clearAngerForMob(target.getUUID());
+
+        player.serverLevel().sendParticles(
+                ParticleTypes.DAMAGE_INDICATOR,
+                target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                10, 0.35D, 0.35D, 0.35D, 0.08D
+        );
+        devourSporeMob(player, target, mobTier);
+        target.discard();
+        player.swing(hand, true);
+        return true;
+    }
+
+    /**
+     * 高两级吞噬结算：
+     * - 大幅掉稳定度
+     * - 补充生物质与进化点
+     * - 若目标位于 Spore 灾厄合成表内，同步吸收并更新玩家真实 Spore 灾厄属性
+     */
+    public static void devourSporeMob(ServerPlayer player, LivingEntity victim, int mobTier) {
+        int bioGain;
+        int evoGain;
+        float stabLoss;
+        switch (mobTier) {
+            case SporeHierarchy.TIER_INFECTED -> { bioGain = 15; evoGain = 12; stabLoss = 14.0F; }
+            case SporeHierarchy.TIER_EVOLVED ->  { bioGain = 40; evoGain = 35; stabLoss = 22.0F; }
+            default ->                           { bioGain = 90; evoGain = 85; stabLoss = 30.0F; }
+        }
+
+        addBiomass(player, bioGain);
+        addEvolution(player, evoGain);
+        damageStability(player, stabLoss);
+
+        List<String> gainedTraits = CalamityTraitManager.absorbFromMob(player, victim, mobTier);
+        FungifiedSounds.playServer(player.level(), player, "sieger_bite", SoundEvents.GENERIC_EAT, 1.15F, 0.85F);
+
+        String traitSuffix = gainedTraits.isEmpty() ? "" : " | 灾厄特质+" + String.join("/", gainedTraits);
+        player.displayClientMessage(
+                Component.literal("吞噬成功：生物质+" + bioGain + " 进化点+" + evoGain + " 稳定度-" + (int) stabLoss + traitSuffix)
+                        .withStyle(ChatFormatting.DARK_RED),
+                true
+        );
+    }
+
     public static void useHealthSkill(ServerPlayer player) {
         FungifiedDataProvider.get(player).ifPresent(data -> {
             if (data.getStage() < SKILL_HEALTH_MIN_STAGE) {
@@ -258,18 +348,14 @@ public final class FungifiedManager {
         }
     }
 
-    /**
-     * 每服务端 tick 驱动：
-     * - 生物质自然消耗（每 30 秒 -1）、饱食度维持（>5 锁满 20）、归零饥饿扣血（每秒 -2）
-     * - 稳定度自然回稳 + <=35% 应急抽取 Goety 灵魂方舟/图腾 + 失控倒计时
-     */
     public static void tickServerPlayer(ServerPlayer player) {
         FungifiedDataProvider.get(player).ifPresent(data -> {
-            if (data.getStage() <= 0) return;
+            int stage = data.getStage();
+            if (stage <= 0) return;
 
             boolean dirty = false;
 
-            // A. 生物质代谢与饱食度维持（完整承接原 player_tick.js）
+            // A. 生物质代谢与饱食度维持
             if (player.tickCount % 20 == 0) {
                 int bio = data.getBiomass();
                 if (bio <= 5) {
@@ -284,13 +370,27 @@ public final class FungifiedManager {
                     data.setBiomass(bio - 1);
                     dirty = true;
                 }
+
+                // 心智仇恨广播检测（每 20 ticks）
+                FungifiedNeutralityManager.tickHivemindBroadcast(player);
+            }
+
+            // B. Spore 冻伤效果（每 80 ticks，遵从原模组 FrostBite）与再生灾厄特质回血
+            if (player.tickCount % 80 == 0) {
+                SporeHierarchy.tickFrostbiteForPlayer(player, stage);
+                CalamityTraitManager.tickRejuvenation(player, data);
+            }
+
+            // C. Spore CDU 低温装置扫描（每 200 ticks，遵从原模组 CDUBlockEntity#cleanInfection）
+            if (player.tickCount % 200 == 0) {
+                SporeHierarchy.tickCduExposureForPlayer(player, stage);
             }
 
             if (data.getFeralRecoveryCooldown() > 0) {
                 data.setFeralRecoveryCooldown(data.getFeralRecoveryCooldown() - 1);
             }
 
-            // B. 失控自主行动倒计时
+            // D. 失控自主行动倒计时
             if (data.getFeralTicks() > 0) {
                 int left = data.getFeralTicks() - 1;
                 data.setFeralTicks(left);
@@ -314,14 +414,14 @@ public final class FungifiedManager {
                     }
                 }
             } else {
-                // C. 应急灵魂锚定（稳定度 <= 35% 时，每 10 tick 优先从灵魂方舟/图腾高速抽魂回稳）
+                // E. 应急灵魂锚定（稳定度 <= 35%）
                 if (data.getStability() <= EMERGENCY_SOUL_THRESHOLD && player.tickCount % 10 == 0) {
                     if (FungifiedGoetyBridge.tryConsumeSouls(player, EMERGENCY_SOUL_COST_PER_PULSE)) {
                         data.addStability(EMERGENCY_STABILITY_GAIN);
                         dirty = true;
                     }
                 }
-                // D. 常规自然缓慢回稳（每 20 tick）
+                // F. 常规自然缓慢回稳（每 20 tick）
                 if (data.getStability() < 100.0F && player.tickCount % 20 == 0) {
                     data.addStability(PASSIVE_STABILITY_RECOVERY);
                     dirty = true;
@@ -335,9 +435,14 @@ public final class FungifiedManager {
     }
 
     public static void applyStageAttributes(Player player, FungifiedStage stage) {
-        applyModifier(player, Attributes.MAX_HEALTH, ATTR_HEALTH_UUID, "fib_fungified_health", stage.maxHealthBonus);
-        applyModifier(player, Attributes.ATTACK_DAMAGE, ATTR_DAMAGE_UUID, "fib_fungified_damage", stage.attackDamageBonus);
-        applyModifier(player, Attributes.ARMOR, ATTR_ARMOR_UUID, "fib_fungified_armor", stage.armorBonus);
+        applyModifier(player, Attributes.MAX_HEALTH, ATTR_HEALTH_UUID, "fib_fungified_health",
+                stage.maxHealthBonus, AttributeModifier.Operation.ADDITION);
+        applyModifier(player, Attributes.ATTACK_DAMAGE, ATTR_DAMAGE_UUID, "fib_fungified_damage_mul",
+                stage.attackDamageMultiplier, AttributeModifier.Operation.MULTIPLY_TOTAL);
+        applyModifier(player, Attributes.ARMOR, ATTR_ARMOR_UUID, "fib_fungified_armor",
+                stage.armorBonus, AttributeModifier.Operation.ADDITION);
+
+        FungifiedDataProvider.get(player).ifPresent(data -> CalamityTraitManager.applyTraitAttributes(player, data));
 
         try {
             CuriosApi.getCuriosInventory(player).ifPresent(inv ->
@@ -353,21 +458,20 @@ public final class FungifiedManager {
                         }
                     })
             );
-        } catch (Throwable ignored) {
-            // 若 Curios 未定义 organ 槽则静默跳过
-        }
+        } catch (Throwable ignored) {}
 
         if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
         }
     }
 
-    private static void applyModifier(Player player, Attribute attr, UUID uuid, String name, double amount) {
+    private static void applyModifier(Player player, Attribute attr, UUID uuid, String name,
+                                      double amount, AttributeModifier.Operation op) {
         AttributeInstance inst = player.getAttribute(attr);
         if (inst == null) return;
         inst.removeModifier(uuid);
         if (amount != 0.0D) {
-            inst.addPermanentModifier(new AttributeModifier(uuid, name, amount, AttributeModifier.Operation.ADDITION));
+            inst.addPermanentModifier(new AttributeModifier(uuid, name, amount, op));
         }
     }
 }

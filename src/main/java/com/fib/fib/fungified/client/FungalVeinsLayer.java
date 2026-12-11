@@ -21,10 +21,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 身体感染体征第一层：表层菌丝脉络覆层
- * - 贴合玩家原版 PlayerModel 骨骼（外扩 0.025F），兼容所有玩家皮肤且不遮挡原版结构
+ * 身体感染体征主渲染层：表层菌丝脉络覆层 + 3D 菌造物直挂入口（v8 DirectHook）
+ * - 贴合玩家原版 PlayerModel 骨骼（外扩 1.015F），兼容所有玩家皮肤且不遮挡原版结构
  * - 1 -> 5 阶永久加深菌丝侵蚀脉络（即使 100% 稳定度也可见感染印记）
- * - 稳定度 <= 35% 触发灵魂方舟/图腾抽魂时，叠加青蓝灵魂能量自发光脉冲，体现「灵魂对抗菌丝」
+ * - 稳定度 <= 35% 触发灵魂方舟/图腾抽魂时，叠加青蓝灵魂能量自发光脉冲
+ * - 在脉络绘制完成后同帧调用 FungalOutgrowthLayer.renderOutgrowths(...)，确保 3D 器官不会因独立 Layer 注册遗漏而不渲染
  */
 public class FungalVeinsLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 
@@ -58,11 +59,12 @@ public class FungalVeinsLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
         boolean feral = ClientFungifiedState.isFeral();
         float stageAlpha = Mth.clamp(0.22F + stage * 0.13F + (feral ? 0.18F : 0.0F), 0.25F, 0.92F);
 
+        PlayerModel<AbstractClientPlayer> model = this.getParentModel();
+
         poseStack.pushPose();
         // 轻微外扩贴合皮肤表面，避免 Z-fighting
         poseStack.scale(1.015F, 1.012F, 1.015F);
 
-        PlayerModel<AbstractClientPlayer> model = this.getParentModel();
         VertexConsumer veinsVc = buffer.getBuffer(RenderType.entityTranslucent(VEINS_TEX));
         model.renderToBuffer(poseStack, veinsVc, packedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, stageAlpha);
 
@@ -74,18 +76,24 @@ public class FungalVeinsLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
         }
 
         poseStack.popPose();
+
+        // v8 DirectHook：直接在已确认生效的脉络层同一帧内渲染 3D 菌造物器官
+        FungalOutgrowthLayer.renderOutgrowths(model, poseStack, buffer, packedLight, player, ageInTicks);
     }
 
     @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class Registration {
         @SubscribeEvent
         public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+            int added = 0;
             for (String skin : event.getSkins()) {
                 LivingEntityRenderer<? extends Player, ?> renderer = event.getSkin(skin);
                 if (renderer instanceof PlayerRenderer playerRenderer) {
                     playerRenderer.addLayer(new FungalVeinsLayer(playerRenderer));
+                    added++;
                 }
             }
+            FIBMod.LOGGER.info("[FIBMod] FungalVeinsLayer+Outgrowth(v8 DirectHook) registered to {} player skin renderers.", added);
         }
     }
 }

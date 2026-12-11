@@ -1,8 +1,10 @@
 package com.fib.fib.fungified;
 
 import com.fib.fib.FIBMod;
+import com.fib.fib.fungified.capability.FungifiedDataProvider;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
@@ -10,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+
+import java.util.Locale;
 
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class FungifiedCommands {
@@ -77,6 +81,35 @@ public final class FungifiedCommands {
                                     ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
                                     int ticks = IntegerArgumentType.getInteger(ctx, "ticks");
                                     FungifiedManager.triggerFeral(target, ticks);
+                                    return 1;
+                                }))));
+
+        event.getDispatcher().register(Commands.literal("fungified_traits")
+                .requires(src -> src.hasPermission(2))
+                .then(Commands.literal("view")
+                        .then(Commands.argument("target", EntityArgument.player())
+                                .executes(ctx -> {
+                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
+                                    FungifiedDataProvider.get(target).ifPresent(data -> {
+                                        StringBuilder sb = new StringBuilder("灾厄特质权重: ");
+                                        for (String t : CalamityTraitManager.ALL_TRAITS) {
+                                            int raw = data.getTraitPointsMap().getOrDefault(t, 0);
+                                            int pct = (int) Math.round(CalamityTraitManager.getEffectiveRatio(data, t) * 100.0D);
+                                            sb.append(String.format(Locale.ROOT, "%s=%d(%d%%) ", t, raw, pct));
+                                        }
+                                        ctx.getSource().sendSuccess(() -> Component.literal(sb.toString()).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+                                    });
+                                    return 1;
+                                })))
+                .then(Commands.literal("clear")
+                        .then(Commands.argument("target", EntityArgument.player())
+                                .executes(ctx -> {
+                                    ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
+                                    FungifiedDataProvider.get(target).ifPresent(data -> {
+                                        data.clearTraitPoints();
+                                        CalamityTraitManager.applyTraitAttributes(target, data);
+                                    });
+                                    ctx.getSource().sendSuccess(() -> Component.literal("已清空灾厄特质权重").withStyle(ChatFormatting.YELLOW), false);
                                     return 1;
                                 }))));
     }

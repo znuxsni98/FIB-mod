@@ -258,5 +258,6 @@
   "message.fib_mod.fungified.need_disguise": "Villagers recoil from your fungal body. Wear a disguise (e.g. Gas Mask) first!",
   "message.fib_mod.fungified.feral_start": "Soul suppression collapsed — fungal instincts have seized your body!",
   "message.fib_mod.fungified.feral_recover": "Soul energy re-anchors your consciousness. You regain control.",
-  "key.fib_mod.skill_fungified_health": "Fungified Skill: Flesh Regeneration"
+  "key.fib_mod.skill_fungified_health": "Fungified Skill: Flesh Regeneration",
+  "key.fib_mod.skill_fungified_devour": "Fungified Skill: Live Devour"
 }
