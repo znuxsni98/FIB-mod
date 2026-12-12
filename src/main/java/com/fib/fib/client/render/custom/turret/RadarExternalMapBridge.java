@@ -15,16 +15,19 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * 雷达外置地图桥接器（v5.3，零硬依赖反射 + 磁盘瓦片缓存）：
+ * 雷达外置地图桥接器（v5.4 性能优化版，零硬依赖反射 + 后台异步瓦片解码）：
  * <ul>
- *   <li>自动检测是否安装 <b>Xaero's World Map</b>（{@code xaeroworldmap}）与 <b>JourneyMap</b>（{@code journeymap}）；</li>
- *   <li>两者同时存在时，按 {@code config/fib_mod-turret.toml} 的 {@code [radar].map_provider_priority} 选择优先来源；</li>
- *   <li>未探索的本地像素自动回落至 {@link RadarMapUnionManager}（网络其他成员的探索地图并集）与原版实时已加载区块。</li>
+ *   <li>自动检测 <b>Xaero's World Map</b>（{@code xaeroworldmap}）与 <b>JourneyMap</b>（{@code journeymap}）；</li>
+ *   <li>两者同时存在时，按 {@code config/fib_mod-turret.toml} 的 {@code [radar].map_provider_priority} 决定优先来源；</li>
+ *   <li>JourneyMap 512×512 PNG 瓦片全部移至后台单线程异步解码为扁平 {@code int[]}，彻底消除渲染线程磁盘卡顿；</li>
+ *   <li>缓存 JourneyMap / Xaero 反射方法句柄与世界目录，登出时自动清空缓存防止内存泄漏。</li>
  * </ul>
  */
 public final class RadarExternalMapBridge {
@@ -36,13 +39,22 @@ public final class RadarExternalMapBridge {
     }
 
     private static final int JM_CACHE_LIMIT = 16;
-    private static final Map<String, BufferedImage> JM_REGION_CACHE = new LinkedHashMap<>(24, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> eldest) {
-            return size() > JM_CACHE_LIMIT;
-        }
-    };
-    private static final Map<String, Long> JM_MISS_TIMESTAMP = new HashMap<>();
+    private static final Map<String, int[]> JM_PIXEL_CACHE = new ConcurrentHashMap<>();
+    private static final Set<String> JM_LOADING_KEYS = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Long> JM_MISS_TIMESTAMP = new ConcurrentHashMap<>();
+
+    private static final ExecutorService IO_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "FIB-RadarMapIO");
+        t.setDaemon(true);
+        return t;
+    });
+
+    // JourneyMap 反射与世界目录缓存（避免每像素 Class.forName + isDirectory()）
+    private static boolean jmInitAttempted = false;
+    private static Method mJmGetWorldDir = null;
+    private static volatile String cachedJmLevelKey = "";
+    @Nullable private static volatile File cachedJmWorldDir = null;
+    private static volatile long cachedJmDirCheckMs = 0L;
 
     // Xaero 反射句柄缓存（延迟初始化，失败时静默降级）
     private static boolean xaeroInitAttempted = false;
@@ -57,6 +69,16 @@ public final class RadarExternalMapBridge {
     private static Method mXaeroBlockGetHeight;
 
     private RadarExternalMapBridge() {
+    }
+
+    /** 登出或切换存档时清理全部外置地图瓦片与目录缓存，防止跨存档残留与堆内存泄漏。 */
+    public static void clearCache() {
+        JM_PIXEL_CACHE.clear();
+        JM_LOADING_KEYS.clear();
+        JM_MISS_TIMESTAMP.clear();
+        cachedJmLevelKey = "";
+        cachedJmWorldDir = null;
+        cachedJmDirCheckMs = 0L;
     }
 
     /** 根据已安装模组与配置文件优先级，决定当前生效的雷达地图来源。 */
@@ -98,7 +120,6 @@ public final class RadarExternalMapBridge {
         }
 
         if (rgb == 0) return 0;
-        // 外置地图使用较高不透明度以清晰呈现地图纹理，原版使用柔和战术透明
         int alpha = (provider == Provider.VANILLA) ? 0x84 : 0xD2;
         return (alpha << 24) | (rgb & 0x00FFFFFF);
     }
@@ -156,65 +177,103 @@ public final class RadarExternalMapBridge {
     }
 
     // ==================================================================
-    // 1. JourneyMap 磁盘 512×512 PNG 瓦片读取
+    // 1. JourneyMap 异步 512×512 PNG 瓦片读取（渲染线程零阻塞）
     // ==================================================================
 
     private static int sampleJourneyMapRgb(Minecraft mc, int wx, int wz) {
         if (mc.level == null) return 0;
+        File worldDir = resolveJourneyMapWorldDirCached(mc);
+        if (worldDir == null) return 0;
+
         int regX = wx >> 9;
         int regZ = wz >> 9;
         String dimFolder = resolveJourneyMapDimFolder(mc);
-        File worldDir = resolveJourneyMapWorldDir(mc);
-        if (worldDir == null) return 0;
+        String cacheKey = dimFolder + "|" + regX + "," + regZ;
 
-        String cacheKey = worldDir.getAbsolutePath() + "|" + dimFolder + "|" + regX + "," + regZ;
-        BufferedImage img = JM_REGION_CACHE.get(cacheKey);
-        if (img == null) {
+        int[] pixels = JM_PIXEL_CACHE.get(cacheKey);
+        if (pixels == null) {
             long now = System.currentTimeMillis();
             Long lastMiss = JM_MISS_TIMESTAMP.get(cacheKey);
             if (lastMiss != null && now - lastMiss < 8000L) {
                 return 0;
             }
-            File png = new File(new File(new File(worldDir, dimFolder), "day"), regX + "," + regZ + ".png");
-            if (!png.isFile()) {
-                // 兼容地形/夜视图目录
-                png = new File(new File(new File(worldDir, dimFolder), "topo"), regX + "," + regZ + ".png");
+            if (JM_LOADING_KEYS.add(cacheKey)) {
+                final File dir = worldDir;
+                final String df = dimFolder;
+                final int rx = regX, rz = regZ;
+                IO_EXECUTOR.submit(() -> loadJourneyMapRegionAsync(dir, df, rx, rz, cacheKey));
             }
-            if (!png.isFile()) {
-                JM_MISS_TIMESTAMP.put(cacheKey, now);
-                return 0;
-            }
-            try {
-                img = ImageIO.read(png);
-                if (img != null && img.getWidth() >= 512 && img.getHeight() >= 512) {
-                    JM_REGION_CACHE.put(cacheKey, img);
-                } else {
-                    JM_MISS_TIMESTAMP.put(cacheKey, now);
-                    return 0;
-                }
-            } catch (Exception ignored) {
-                JM_MISS_TIMESTAMP.put(cacheKey, now);
-                return 0;
-            }
+            return 0;
         }
         int px = wx & 511;
         int pz = wz & 511;
-        int argb = img.getRGB(px, pz);
+        int argb = pixels[(pz << 9) | px];
         int a = (argb >>> 24) & 0xFF;
         if (a < 16) return 0;
         return argb & 0x00FFFFFF;
     }
 
-    @Nullable
-    private static File resolveJourneyMapWorldDir(Minecraft mc) {
+    private static void loadJourneyMapRegionAsync(File worldDir, String dimFolder, int regX, int regZ, String cacheKey) {
         try {
-            Class<?> fh = Class.forName("journeymap.client.io.FileHandler");
-            Method m = fh.getMethod("getJMWorldDir", Minecraft.class);
-            Object res = m.invoke(null, mc);
-            if (res instanceof File f && f.isDirectory()) return f;
-        } catch (Throwable ignored) {
+            File png = new File(new File(new File(worldDir, dimFolder), "day"), regX + "," + regZ + ".png");
+            if (!png.isFile()) {
+                png = new File(new File(new File(worldDir, dimFolder), "topo"), regX + "," + regZ + ".png");
+            }
+            if (!png.isFile()) {
+                JM_MISS_TIMESTAMP.put(cacheKey, System.currentTimeMillis());
+                return;
+            }
+            BufferedImage img = ImageIO.read(png);
+            if (img != null && img.getWidth() >= 512 && img.getHeight() >= 512) {
+                int[] flat = img.getRGB(0, 0, 512, 512, null, 0, 512);
+                if (JM_PIXEL_CACHE.size() >= JM_CACHE_LIMIT) {
+                    var it = JM_PIXEL_CACHE.keySet().iterator();
+                    if (it.hasNext()) {
+                        JM_PIXEL_CACHE.remove(it.next());
+                    }
+                }
+                JM_PIXEL_CACHE.put(cacheKey, flat);
+                JM_MISS_TIMESTAMP.remove(cacheKey);
+            } else {
+                JM_MISS_TIMESTAMP.put(cacheKey, System.currentTimeMillis());
+            }
+        } catch (Exception ignored) {
+            JM_MISS_TIMESTAMP.put(cacheKey, System.currentTimeMillis());
+        } finally {
+            JM_LOADING_KEYS.remove(cacheKey);
         }
-        return null;
+    }
+
+    @Nullable
+    private static File resolveJourneyMapWorldDirCached(Minecraft mc) {
+        if (mc.level == null) return null;
+        String levelKey = mc.level.dimension().location().toString();
+        long now = System.currentTimeMillis();
+        if (levelKey.equals(cachedJmLevelKey) && (now - cachedJmDirCheckMs) < 5000L) {
+            return cachedJmWorldDir;
+        }
+        cachedJmLevelKey = levelKey;
+        cachedJmDirCheckMs = now;
+        if (!jmInitAttempted) {
+            jmInitAttempted = true;
+            try {
+                Class<?> fh = Class.forName("journeymap.client.io.FileHandler");
+                mJmGetWorldDir = fh.getMethod("getJMWorldDir", Minecraft.class);
+            } catch (Throwable ignored) {
+                mJmGetWorldDir = null;
+            }
+        }
+        if (mJmGetWorldDir == null) {
+            cachedJmWorldDir = null;
+            return null;
+        }
+        try {
+            Object res = mJmGetWorldDir.invoke(null, mc);
+            cachedJmWorldDir = (res instanceof File f && f.isDirectory()) ? f : null;
+        } catch (Throwable ignored) {
+            cachedJmWorldDir = null;
+        }
+        return cachedJmWorldDir;
     }
 
     private static String resolveJourneyMapDimFolder(Minecraft mc) {

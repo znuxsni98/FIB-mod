@@ -54,7 +54,9 @@ public final class FalloutZoneManager {
      * 换自定义方块要重写一整套 {@code SnowLayerBlock} 逻辑。
      * 若后续有灰尘贴图，把这里换成自定义方块即可，其余逻辑不用动。</p>
      */
-    private static final Block DUST_BLOCK = ModBlocks.RADIOACTIVE_DUST.get();
+    private static Block dustBlock() {
+        return ModBlocks.RADIOACTIVE_DUST.get();
+    }
     /** 每隔多少 tick 给区域内生物补一次辐射。 */
     private static final int RADIATION_INTERVAL = 100;
     /** 粒子刷新间隔（tick）。 */
@@ -179,6 +181,9 @@ public final class FalloutZoneManager {
             if (zone.isExpired(now)) {
                 continue;
             }
+            if (level.getChunkSource().getChunkNow(zone.chunkX, zone.chunkZ) == null) {
+                continue;
+            }
             AABB box = new AABB(
                     zone.chunkX * 16, level.getMinBuildHeight(), zone.chunkZ * 16,
                     zone.chunkX * 16 + 16, level.getMaxBuildHeight(), zone.chunkZ * 16 + 16);
@@ -217,6 +222,9 @@ public final class FalloutZoneManager {
         RandomSource random = level.random;
         for (FalloutSavedData.Zone zone : data.zones()) {
             if (zone.isExpired(now)) {
+                continue;
+            }
+            if (level.getChunkSource().getChunkNow(zone.chunkX, zone.chunkZ) == null) {
                 continue;
             }
             float remaining = zone.remaining(now);
@@ -264,7 +272,7 @@ public final class FalloutZoneManager {
         BlockState groundState = level.getBlockState(groundPos);
 
         // 1.5) 工作面本身就是辐射尘 → 保持单层，不再往上堆高
-        if (groundState.is(DUST_BLOCK)) {
+        if (groundState.is(dustBlock())) {
             return;
         }
 
@@ -279,7 +287,7 @@ public final class FalloutZoneManager {
             BlockPos above = groundPos.above();
             BlockState aboveState = level.getBlockState(above);
             if (aboveState.isAir()) {
-                level.setBlock(above, DUST_BLOCK.defaultBlockState()
+                level.setBlock(above, dustBlock().defaultBlockState()
                         .setValue(BlockStateProperties.LAYERS, 1), 3);
             }
             return;
@@ -294,7 +302,7 @@ public final class FalloutZoneManager {
         if (!aboveState.isAir()) {
             return;
         }
-        level.setBlock(above, DUST_BLOCK.defaultBlockState()
+        level.setBlock(above, dustBlock().defaultBlockState()
                 .setValue(BlockStateProperties.LAYERS, 1), 3);
     }
 }

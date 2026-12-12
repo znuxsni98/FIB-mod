@@ -79,9 +79,11 @@ public class RadioBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel serverLevel)) return;
         if (level.getGameTime() % SCAN_INTERVAL != 0) return;
 
+        if (!be.hasViewer()) return;
+        be.viewers.removeIf(id -> serverLevel.getPlayerByUUID(id) == null);
         if (!be.hasViewer()) {
-            be.viewers.removeIf(id -> serverLevel.getPlayerByUUID(id) == null);
-            if (!be.hasViewer()) return;
+            be.playerSelectedNetworks.keySet().removeIf(id -> serverLevel.getPlayerByUUID(id) == null);
+            return;
         }
         be.scanAndBroadcast(serverLevel, pos);
     }

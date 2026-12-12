@@ -21,6 +21,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
@@ -492,6 +493,18 @@ public final class TurretManualClientHandler {
                 || id.equals(VanillaGuiOverlay.ITEM_NAME.id())) {
             event.setCanceled(true);
         }
+    }
+
+    @SubscribeEvent
+    public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        activeTurretId = -1;
+        lockedTargetId = -1;
+        tempBlockTargetPos = null;
+        pointerInBoxEntity = null;
+        nightVisionActive = false;
+        TurretHudOverlay.clearRenderCaches();
+        RadarExternalMapBridge.clearCache();
+        com.fib.fib.miscellaneous.turret.RadarMapUnionManager.clearClientCache();
     }
 
     @SubscribeEvent

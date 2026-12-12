@@ -51,6 +51,7 @@ public class FungalVeinsLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
             float netHeadYaw,
             float headPitch
     ) {
+        if (player != net.minecraft.client.Minecraft.getInstance().player) return;
         if (player.isSpectator() || player.isInvisible()) return;
         int stage = ClientFungifiedState.getStage();
         if (stage <= 0) return;

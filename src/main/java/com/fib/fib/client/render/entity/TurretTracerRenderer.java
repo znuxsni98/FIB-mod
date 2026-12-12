@@ -175,6 +175,6 @@ public class TurretTracerRenderer extends EntityRenderer<TurretTracerEntity> {
     public boolean shouldRender(TurretTracerEntity entity,
                                 net.minecraft.client.renderer.culling.Frustum frustum,
                                 double x, double y, double z) {
-        return true;
+        return frustum.isVisible(entity.getBoundingBox().inflate(LENGTH));
     }
 }

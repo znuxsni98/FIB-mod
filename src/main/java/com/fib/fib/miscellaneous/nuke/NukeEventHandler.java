@@ -258,9 +258,16 @@ public class NukeEventHandler {
             }
             BlockPos origin = player.blockPosition();
             int r = 16;
-            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-r, -8, -r), origin.offset(r, 8, r))) {
-                if (NukeBlockRules.isLeaves(level.getBlockState(pos))) {
-                    level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            var rand = level.random;
+            BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+            // 改为有界随机采样 + flag 2（仅同步客户端，避免 18,513 格全扫与 flag 3 邻接枯叶级联卡顿）
+            for (int i = 0; i < 96; i++) {
+                int dx = rand.nextInt(r * 2 + 1) - r;
+                int dy = rand.nextInt(17) - 8;
+                int dz = rand.nextInt(r * 2 + 1) - r;
+                mpos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                if (level.isLoaded(mpos) && NukeBlockRules.isLeaves(level.getBlockState(mpos))) {
+                    level.setBlock(mpos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
                 }
             }
         }

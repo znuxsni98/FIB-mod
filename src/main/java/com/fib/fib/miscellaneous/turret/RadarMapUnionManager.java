@@ -73,10 +73,10 @@ public final class RadarMapUnionManager {
 
         int maxSample = 48;
         int sampled = 0;
+        int clampedRadius = Mth.clamp(radiusChunks, 1, 24);
         for (ServerPlayer sp : sl.players()) {
             UUID uid = sp.getUUID();
-            boolean inNet = uid.equals(network.ownerUuid()) || network.members.containsKey(uid);
-            if (!inNet) continue;
+            if (!network.isMember(uid)) continue;
             int pcx = sp.blockPosition().getX() >> 4;
             int pcz = sp.blockPosition().getZ() >> 4;
             int r = 4;
@@ -84,7 +84,7 @@ public final class RadarMapUnionManager {
                 for (int dx = -r; dx <= r && sampled < maxSample; dx++) {
                     int cx = pcx + dx;
                     int cz = pcz + dz;
-                    if (Math.abs(cx - centerCx) > radiusChunks + 4 || Math.abs(cz - centerCz) > radiusChunks + 4) {
+                    if (Math.abs(cx - centerCx) > clampedRadius + 4 || Math.abs(cz - centerCz) > clampedRadius + 4) {
                         continue;
                     }
                     long key = chunkKey(cx, cz);

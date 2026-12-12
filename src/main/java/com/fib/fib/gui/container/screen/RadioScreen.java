@@ -572,12 +572,18 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
     }
 
     private void applyScaleFieldValue(int fieldIdx, float val) {
+        applyScaleFieldValue(fieldIdx, val, true);
+    }
+
+    private void applyScaleFieldValue(int fieldIdx, float val, boolean saveNow) {
         var prefs = TurretPlayerPrefs.get();
         float clamped = TurretPlayerPrefs.clampIconScale(val);
         if (fieldIdx == 0) prefs.radarHostileIconScale = clamped;
         else if (fieldIdx == 1) prefs.radarPlayerIconScale = clamped;
         else if (fieldIdx == 2) prefs.radarTurretIconScale = clamped;
-        prefs.save();
+        if (saveNow) {
+            prefs.save();
+        }
     }
 
     private void commitScaleInputBox() {
@@ -851,7 +857,8 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         }
 
         if (this.viewMode == ViewMode.MASTER_LIST) {
-            if (this.masterTreeWidget.mouseClicked(mx, my, button)) {
+            if (this.masterTreeWidget.mouseClicked(mx, my, button,
+                    this.masterTree, this.masterListKind, this::commitMasterTree)) {
                 return true;
             }
         } else if (this.viewMode == ViewMode.RADAR) {
@@ -922,7 +929,7 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         if (button == 0 && this.viewMode == ViewMode.SETTINGS && this.draggingScaleField >= 0 && this.scaleSliderW > 0) {
             float norm = (float) ((mx - this.scaleSliderX) / this.scaleSliderW);
             norm = Math.max(0.0f, Math.min(1.0f, norm));
-            applyScaleFieldValue(this.draggingScaleField, 0.4f + norm * (2.5f - 0.4f));
+            applyScaleFieldValue(this.draggingScaleField, 0.4f + norm * (2.5f - 0.4f), false);
             return true;
         }
         if (this.viewMode == ViewMode.RADAR) {
@@ -941,7 +948,10 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         if (this.radar.selection.isBoxSelecting()) {
             this.radar.finishBoxSelect(hasControlDown());
         }
-        this.draggingScaleField = -1;
+        if (this.draggingScaleField >= 0) {
+            TurretPlayerPrefs.get().save();
+            this.draggingScaleField = -1;
+        }
         this.radar.mouseReleased();
         this.preview.mouseReleased();
         return super.mouseReleased(mx, my, button);

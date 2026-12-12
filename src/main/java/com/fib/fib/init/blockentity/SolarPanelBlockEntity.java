@@ -102,17 +102,16 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
 
         if (generation > 0) {
             // 储能"只出不进"，发电用内部 addEnergy 写入（不走 receiveEnergy，避免被外部注入影响）
-            if (energyStorage.addEnergy(generation) > 0) {
-                setChanged(); // 标记存档脏，但不立即发包
-            }
+            energyStorage.addEnergy(generation);
         }
 
-        // 每20tick(1秒)同步一次到客户端。只有储能变化时才发送网络包，避免静止时无谓发包
+        // 每20tick(1秒)同步一次到客户端并统一标脏存档，避免每 tick 触发邻接比较器与区块标脏
         if (++syncCooldown >= 20) {
             syncCooldown = 0;
             if (energyStorage.getEnergyStored() != lastSyncedEnergy) {
                 lastSyncedEnergy = energyStorage.getEnergyStored();
-                level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), 3);
+                setChanged();
+                level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), 2);
             }
         }
 
@@ -131,7 +130,6 @@ public class SolarPanelBlockEntity extends BlockEntity implements IHaveGoggleInf
                     int received = receiver.receiveEnergy(extracted, false);
                     if (received > 0) {
                         energyStorage.extractEnergy(received, false); // 真实扣除
-                        setChanged();
                     }
                 }
             });

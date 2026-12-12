@@ -67,8 +67,21 @@ public class TurretPowerSupplyBlockEntity extends BlockEntity {
      * <p>{@code maxExtract = 0}：<b>外部不能从供电器抽电</b>，
      * 它只往里存、只往炮塔推。这样避免被其它机器当电池薅。</p>
      */
-    private final EnergyStorage energy =
-            new EnergyStorage(CAPACITY, MAX_RECEIVE, 0, 0);
+    private static final class SupplyEnergyStorage extends EnergyStorage {
+        SupplyEnergyStorage() {
+            super(CAPACITY, MAX_RECEIVE, 0, 0);
+        }
+        void consumeInternal(int amount) {
+            if (amount > 0) {
+                this.energy = Math.max(0, this.energy - amount);
+            }
+        }
+        void setStoredInternal(int amount) {
+            this.energy = Math.max(0, Math.min(this.capacity, amount));
+        }
+    }
+
+    private final SupplyEnergyStorage energy = new SupplyEnergyStorage();
 
     private final LazyOptional<IEnergyStorage> energyCap = LazyOptional.of(() -> this.energy);
 
@@ -138,6 +151,7 @@ public class TurretPowerSupplyBlockEntity extends BlockEntity {
         }
         // 每座塔最多 PUSH_PER_TICK * PUSH_INTERVAL（因为 4 tick 才推一次）
         int perTurret = PUSH_PER_TICK * PUSH_INTERVAL;
+        int totalSent = 0;
         for (var turret : turrets) {
             if (this.energy.getEnergyStored() <= 0) {
                 break;
@@ -156,10 +170,13 @@ public class TurretPowerSupplyBlockEntity extends BlockEntity {
             }
             int accepted = target.receiveEnergy(send, false);
             if (accepted > 0) {
-                this.energy.extractEnergy(accepted, false);
+                this.energy.consumeInternal(accepted);
+                totalSent += accepted;
             }
         }
-        this.setChanged();
+        if (totalSent > 0) {
+            this.setChanged();
+        }
     }
 
     // ==================================================================
@@ -176,20 +193,7 @@ public class TurretPowerSupplyBlockEntity extends BlockEntity {
     public void load(CompoundTag tag) {
         super.load(tag);
         if (tag.contains("Energy")) {
-            // 直接写回：EnergyStorage 没有 setEnergy，
-            // 先清空再 receive 会受 MAX_RECEIVE 限流，所以用反射式重灌。
-            int stored = Math.min(CAPACITY, Math.max(0, tag.getInt("Energy")));
-            this.energy.extractEnergy(this.energy.getEnergyStored(), false);
-            // 分多次灌入以绕过单次 receive 的限流
-            int remaining = stored;
-            while (remaining > 0) {
-                int chunk = Math.min(MAX_RECEIVE, remaining);
-                int got = this.energy.receiveEnergy(chunk, false);
-                if (got <= 0) {
-                    break;
-                }
-                remaining -= got;
-            }
+            this.energy.setStoredInternal(tag.getInt("Energy"));
         }
     }
 }

@@ -6,10 +6,15 @@ import com.fib.fib.network.ModMessages;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraftforge.network.NetworkEvent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -19,6 +24,12 @@ import java.util.function.Supplier;
 public class RadioMapSyncC2SPacket {
 
     private static final int MAX_UPLOAD_TILES = 48;
+    private static final long MIN_SYNC_INTERVAL_TICKS = 20L;
+    private static final Map<UUID, Long> LAST_SYNC_TICK = new ConcurrentHashMap<>();
+
+    public static void clearRateLimitCache() {
+        LAST_SYNC_TICK.clear();
+    }
 
     private final String networkId;
     private final int centerCx;
@@ -39,8 +50,8 @@ public class RadioMapSyncC2SPacket {
         this.networkId = buf.readUtf(64);
         this.centerCx = buf.readInt();
         this.centerCz = buf.readInt();
-        this.radiusChunks = buf.readVarInt();
-        int count = Math.min(buf.readVarInt(), MAX_UPLOAD_TILES);
+        this.radiusChunks = Mth.clamp(buf.readVarInt(), 1, 24);
+        int count = Mth.clamp(buf.readVarInt(), 0, MAX_UPLOAD_TILES);
         Map<Long, int[]> map = new HashMap<>(count);
         for (int i = 0; i < count; i++) {
             long key = buf.readLong();
@@ -57,19 +68,21 @@ public class RadioMapSyncC2SPacket {
         buf.writeUtf(this.networkId, 64);
         buf.writeInt(this.centerCx);
         buf.writeInt(this.centerCz);
-        buf.writeVarInt(this.radiusChunks);
-        int count = Math.min(this.uploadedTiles.size(), MAX_UPLOAD_TILES);
-        buf.writeVarInt(count);
-        int written = 0;
+        buf.writeVarInt(Mth.clamp(this.radiusChunks, 1, 24));
+        List<Map.Entry<Long, int[]>> valid = new ArrayList<>(Math.min(this.uploadedTiles.size(), MAX_UPLOAD_TILES));
         for (var e : this.uploadedTiles.entrySet()) {
-            if (written >= count) break;
+            if (valid.size() >= MAX_UPLOAD_TILES) break;
             int[] arr = e.getValue();
-            if (arr == null || arr.length != RadarMapUnionManager.TILE_LEN) continue;
+            if (arr != null && arr.length == RadarMapUnionManager.TILE_LEN) {
+                valid.add(e);
+            }
+        }
+        buf.writeVarInt(valid.size());
+        for (var e : valid) {
             buf.writeLong(e.getKey());
-            for (int v : arr) {
+            for (int v : e.getValue()) {
                 buf.writeInt(v);
             }
-            written++;
         }
     }
 
@@ -80,12 +93,17 @@ public class RadioMapSyncC2SPacket {
             if (player == null || !(player.level() instanceof ServerLevel sl)) return;
             if (this.networkId.isEmpty()) return;
 
+            long now = sl.getGameTime();
+            Long lastTick = LAST_SYNC_TICK.get(player.getUUID());
+            if (lastTick != null && now >= lastTick && now - lastTick < MIN_SYNC_INTERVAL_TICKS) {
+                return;
+            }
+            LAST_SYNC_TICK.put(player.getUUID(), now);
+
             var saved = TurretNetworkSavedData.get(sl);
             var network = saved.getNetwork(this.networkId);
             if (network == null) return;
-            boolean isMember = player.getUUID().equals(network.ownerUuid())
-                    || network.members.containsKey(player.getUUID());
-            if (!isMember) return;
+            if (!network.isMember(player.getUUID())) return;
 
             String dimId = sl.dimension().location().toString();
             if (!this.uploadedTiles.isEmpty()) {

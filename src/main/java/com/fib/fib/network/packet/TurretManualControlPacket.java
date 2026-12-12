@@ -99,8 +99,19 @@ public class TurretManualControlPacket {
             if (!(ent instanceof AbstractTurretEntity turret)) return;
             if (!turret.canAccess(player)) return;
 
+            if (this.action != Action.ENTER_MANUAL && this.action != Action.EXIT_MANUAL) {
+                var activeOp = turret.getManualOperatorUuid();
+                if (activeOp == null || !activeOp.equals(player.getUUID())) {
+                    return;
+                }
+            }
+
             switch (this.action) {
-                case AIM_DELTA -> turret.applyManualAimDelta(this.f1, this.f2);
+                case AIM_DELTA -> {
+                    if (Float.isFinite(this.f1) && Float.isFinite(this.f2)) {
+                        turret.applyManualAimDelta(this.f1, this.f2);
+                    }
+                }
                 case FIRE -> turret.fireManualWeapon(player);
                 case SWITCH_WEAPON -> turret.switchManualWeapon(this.i1);
                 case RELOAD -> turret.triggerManualReload();
@@ -108,13 +119,23 @@ public class TurretManualControlPacket {
                 case SET_ROCKET_KIND -> turret.setManualRocketKind(TurretRocketKind.byOrdinal(this.i1));
                 case SET_TOP_ATTACK -> turret.setManualRocketTopAttack(this.flag);
                 case SET_GUN_AMMO_MODE -> turret.setManualUseCoalBall(this.flag);
-                case FIRE_ROCKET -> turret.fireManualRocket(
-                        player,
-                        this.flag,
-                        TurretRocketKind.byOrdinal(this.i2),
-                        this.f1 > 0.5F,
-                        this.i1,
-                        this.targetPos);
+                case FIRE_ROCKET -> {
+                    Vec3 safeTarget = null;
+                    if (this.targetPos != null
+                            && Double.isFinite(this.targetPos.x)
+                            && Double.isFinite(this.targetPos.y)
+                            && Double.isFinite(this.targetPos.z)
+                            && this.targetPos.distanceToSqr(turret.position()) <= 256.0D * 256.0D) {
+                        safeTarget = this.targetPos;
+                    }
+                    turret.fireManualRocket(
+                            player,
+                            this.flag,
+                            TurretRocketKind.byOrdinal(this.i2),
+                            Float.isFinite(this.f1) && this.f1 > 0.5F,
+                            this.i1,
+                            safeTarget);
+                }
                 case MARK_TARGET -> {
                     Entity tgt = sl.getEntity(this.i1);
                     if (tgt instanceof LivingEntity le && le.isAlive()) {
@@ -122,7 +143,7 @@ public class TurretManualControlPacket {
                         if (netId != null && !netId.isBlank()) {
                             var data = TurretNetworkSavedData.get(sl);
                             var net = data.getNetwork(netId);
-                            if (net != null) {
+                            if (net != null && net.isMember(player.getUUID())) {
                                 var mt = new TurretNetworkSavedData.MarkedTarget();
                                 mt.targetUuid = le.getUUID();
                                 mt.entityId = le.getId();

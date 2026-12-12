@@ -91,8 +91,6 @@ public class RTGBlockEntity extends BlockEntity implements IHaveGoggleInformatio
             temperatureUpdateTimer = 0;
         }
 
-        int prevEnergy = energyStorage.getEnergyStored();
-
         // 2. 每 tick 计算发电量
         int generation = calculateGeneration(cachedTemperature);
 
@@ -112,19 +110,14 @@ public class RTGBlockEntity extends BlockEntity implements IHaveGoggleInformatio
             level.setBlock(worldPosition, currentState.setValue(com.fib.fib.init.block.custom.RTG.LIT, shouldLit), 3);
         }
 
-        // 性能关键：只有当电量确实发生变化时才调用 setChanged() 标脏区块，杜绝满电静止时无休止存盘
-        boolean energyChanged = (prevEnergy != energyStorage.getEnergyStored());
-        if (energyChanged) {
-            setChanged();
-        }
-
-        // 4. 每 20 tick 检查一次是否需要同步给客户端（护目镜），只有在电量或温度有实质改变时才发包
+        // 4. 每 20 tick 检查一次是否需要同步给客户端（护目镜）并统一标脏存档，避免每 tick 触发邻接更新
         if (++syncCooldown >= 20) {
             syncCooldown = 0;
             if (energyStorage.getEnergyStored() != lastSyncedEnergy || Math.abs(cachedTemperature - lastSyncedTemp) > 0.05f) {
                 lastSyncedEnergy = energyStorage.getEnergyStored();
                 lastSyncedTemp = cachedTemperature;
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                setChanged();
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
             }
         }
     }

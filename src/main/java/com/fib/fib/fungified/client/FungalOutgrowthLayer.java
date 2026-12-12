@@ -146,6 +146,7 @@ public class FungalOutgrowthLayer extends RenderLayer<AbstractClientPlayer, Play
             AbstractClientPlayer player,
             float ageInTicks
     ) {
+        if (player != net.minecraft.client.Minecraft.getInstance().player) return;
         if (player.isSpectator() || player.isInvisible()) return;
         int stage = ClientFungifiedState.getStage();
         if (stage <= 0) return;

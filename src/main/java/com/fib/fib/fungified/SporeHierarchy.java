@@ -140,10 +140,20 @@ public final class SporeHierarchy {
         }
     }
 
+    private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, Boolean> SPORE_TYPE_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Class<?>, Integer> MOB_TIER_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     public static boolean isSporeMob(@Nullable LivingEntity entity) {
         if (entity == null) return false;
-        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-        return key != null && "spore".equals(key.getNamespace());
+        net.minecraft.world.entity.EntityType<?> type = entity.getType();
+        Boolean cached = SPORE_TYPE_CACHE.get(type);
+        if (cached != null) return cached;
+        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(type);
+        boolean res = key != null && "spore".equals(key.getNamespace());
+        SPORE_TYPE_CACHE.put(type, res);
+        return res;
     }
 
     /**
@@ -152,16 +162,19 @@ public final class SporeHierarchy {
      */
     public static int getMobTier(@Nullable LivingEntity entity) {
         if (!isSporeMob(entity)) return TIER_NONE;
-        ensureInit();
         Class<?> clazz = entity.getClass();
-        if (clsProto != null && clsProto.isAssignableFrom(clazz)) return TIER_HIVEMIND;
-        if (clsCalamity != null && clsCalamity.isAssignableFrom(clazz)) return TIER_CALAMITY;
-        if (clsHyper != null && clsHyper.isAssignableFrom(clazz)) return TIER_HYPER_MID;
-        if (clsExperiment != null && clsExperiment.isAssignableFrom(clazz)) return TIER_HYPER_MID;
-        if (clsOrganoid != null && clsOrganoid.isAssignableFrom(clazz)) return TIER_HYPER_MID;
-        if (clsEvolved != null && clsEvolved.isAssignableFrom(clazz)) return TIER_EVOLVED;
-        if (clsInfected != null && clsInfected.isAssignableFrom(clazz)) return TIER_INFECTED;
-        return TIER_INFECTED;
+        Integer cached = MOB_TIER_CACHE.get(clazz);
+        if (cached != null) return cached;
+        ensureInit();
+        int tier = TIER_INFECTED;
+        if (clsProto != null && clsProto.isAssignableFrom(clazz)) tier = TIER_HIVEMIND;
+        else if (clsCalamity != null && clsCalamity.isAssignableFrom(clazz)) tier = TIER_CALAMITY;
+        else if (clsHyper != null && clsHyper.isAssignableFrom(clazz)) tier = TIER_HYPER_MID;
+        else if (clsExperiment != null && clsExperiment.isAssignableFrom(clazz)) tier = TIER_HYPER_MID;
+        else if (clsOrganoid != null && clsOrganoid.isAssignableFrom(clazz)) tier = TIER_HYPER_MID;
+        else if (clsEvolved != null && clsEvolved.isAssignableFrom(clazz)) tier = TIER_EVOLVED;
+        MOB_TIER_CACHE.put(clazz, tier);
+        return tier;
     }
 
     public static boolean isHivemind(@Nullable LivingEntity entity) {

@@ -24,6 +24,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -139,6 +140,18 @@ public final class TurretRocketManager {
     }
 
     @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel sl) {
+            LevelState state = STATES.remove(sl.dimension());
+            if (state != null) {
+                for (ActiveFlare flare : state.flares) {
+                    cleanupFlareLights(sl, flare);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         for (ServerLevel sl : event.getServer().getAllLevels()) {
             LevelState state = STATES.remove(sl.dimension());
@@ -148,6 +161,9 @@ public final class TurretRocketManager {
                 }
             }
         }
+        STATES.clear();
+        RadarMapUnionManager.clearServerCache();
+        com.fib.fib.network.packet.RadioMapSyncC2SPacket.clearRateLimitCache();
     }
 
     private static void tickRockets(ServerLevel sl, LevelState state) {
@@ -370,7 +386,9 @@ public final class TurretRocketManager {
         BlockPos center = BlockPos.containing(pos);
 
         // 照明范围随激活时离地高度动态变化：离地 <=10 格为 48 格（3 区块），离地 >=50 格达最大 128 格（8 区块）
-        int groundY = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ());
+        int groundY = sl.hasChunk(center.getX() >> 4, center.getZ() >> 4)
+                ? sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ())
+                : center.getY() - 20;
         double alt = Math.max(0.0D, pos.y - groundY);
         double ratio = Math.max(0.0D, Math.min(1.0D, (alt - 10.0D) / 40.0D));
         int radius = (int) Math.round(48.0D + ratio * 80.0D);
@@ -381,9 +399,10 @@ public final class TurretRocketManager {
                 if (dx * dx + dz * dz > radius * radius) continue;
                 int x = center.getX() + dx;
                 int z = center.getZ() + dz;
+                if (!sl.hasChunk(x >> 4, z >> 4)) continue;
                 int surfaceY = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos lp = new BlockPos(x, Math.min(sl.getMaxBuildHeight() - 2, surfaceY + 3), z);
-                if (sl.isLoaded(lp) && sl.getBlockState(lp).isAir()) {
+                if (sl.getBlockState(lp).isAir()) {
                     sl.setBlock(lp, light15, 2);
                     flare.placedLights.add(lp);
                 }

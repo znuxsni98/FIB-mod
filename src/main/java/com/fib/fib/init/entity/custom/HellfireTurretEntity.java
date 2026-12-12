@@ -1500,7 +1500,17 @@ public class HellfireTurretEntity extends AbstractTurretEntity {
         }
         toTarget = toTarget.normalize();
 
-        // 先判断直线是否有阻挡，决定用直飞还是抛物线
+        // 先做轻量扎堆与开火意愿判定，避免不需要发射时白做最多 12 次长距离射线检测
+        int nearby = level.getEntitiesOfClass(LivingEntity.class,
+                target.getBoundingBox().inflate(TurretMissilePod.CROWD_RADIUS),
+                e -> e.isAlive() && e != target && isHostileToTurret(e)).size();
+
+        if (!TurretMissilePod.shouldFireMissile(target.getHealth(), target.getMaxHealth(),
+                dist, nearby)) {
+            return;
+        }
+
+        // 再判断直线是否有阻挡，决定用直飞还是抛物线
         boolean blocked = !hasMissileClearPath(level, podMuzzle, aimPoint);
         Vec3 launchDir = blocked ? ballisticLaunchDir(level, podMuzzle, aimPoint) : toTarget;
         if (launchDir == null) {
@@ -1510,16 +1520,6 @@ public class HellfireTurretEntity extends AbstractTurretEntity {
 
         // 弹巢正前方 6 格仍有硬阻挡 → 不发射
         if (missileMuzzleBlocked(level, podMuzzle, launchDir)) {
-            return;
-        }
-
-        // 扎堆判定（只统计对炮塔敌对的生物，见 isCrowdSituation）
-        int nearby = level.getEntitiesOfClass(LivingEntity.class,
-                target.getBoundingBox().inflate(TurretMissilePod.CROWD_RADIUS),
-                e -> e.isAlive() && e != target && isHostileToTurret(e)).size();
-
-        if (!TurretMissilePod.shouldFireMissile(target.getHealth(), target.getMaxHealth(),
-                dist, nearby)) {
             return;
         }
         // 【顺序修正】先扣弹药槽，再扣弹仓。

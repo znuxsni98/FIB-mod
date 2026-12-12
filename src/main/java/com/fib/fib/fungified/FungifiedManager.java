@@ -218,7 +218,7 @@ public final class FungifiedManager {
 
         long now = player.level().getGameTime();
         Long last = LAST_DEVOUR_TICK.get(player.getUUID());
-        if (last != null && now - last < DEVOUR_COOLDOWN_TICKS) return false;
+        if (last != null && now >= last && now - last < DEVOUR_COOLDOWN_TICKS) return false;
         LAST_DEVOUR_TICK.put(player.getUUID(), now);
 
         FungifiedNeutralityManager.provokeSporeMob(target, player);

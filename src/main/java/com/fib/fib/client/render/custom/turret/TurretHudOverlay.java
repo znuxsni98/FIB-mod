@@ -50,6 +50,20 @@ public final class TurretHudOverlay {
     private static final ResourceLocation TEX_ROCKET_ICONS =
             new ResourceLocation("fib_mod", "textures/gui/turret_rocket_icons.png");
 
+    // 渲染线程节流缓存：避免每帧对每个实体重复做 1~2 次 level.clip 射线检测
+    private static final java.util.Map<Integer, Long> THERMAL_CACHE_TICK = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Boolean> THERMAL_CACHE_VAL = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Long> AIR_CACHE_TICK = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Boolean> AIR_CACHE_VAL = new java.util.HashMap<>();
+    private static long lastCachePruneTick = 0L;
+
+    public static void clearRenderCaches() {
+        THERMAL_CACHE_TICK.clear();
+        THERMAL_CACHE_VAL.clear();
+        AIR_CACHE_TICK.clear();
+        AIR_CACHE_VAL.clear();
+    }
+
     private TurretHudOverlay() {
     }
 
@@ -378,10 +392,19 @@ public final class TurretHudOverlay {
         if (e instanceof FlyingMob || e instanceof FlyingAnimal || e instanceof Bat) return true;
         if (e.isNoGravity()) return true;
         if (!e.onGround() && !e.isInWater()) {
+            long now = e.level().getGameTime();
+            int id = e.getId();
+            Long prev = AIR_CACHE_TICK.get(id);
+            if (prev != null && now >= prev && now - prev < 5L) {
+                return Boolean.TRUE.equals(AIR_CACHE_VAL.get(id));
+            }
             var below = e.level().clip(new ClipContext(
                     e.position(), e.position().add(0, -2.6D, 0),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e));
-            return below.getType() == HitResult.Type.MISS;
+            boolean air = below.getType() == HitResult.Type.MISS;
+            AIR_CACHE_TICK.put(id, now);
+            AIR_CACHE_VAL.put(id, air);
+            return air;
         }
         return false;
     }
@@ -412,13 +435,32 @@ public final class TurretHudOverlay {
         double tanHalfFov = Math.tan(fovRad * 0.5);
         double aspect = (double) sw / Math.max(1, sh);
 
+        long nowTick = mc.level.getGameTime();
+        if (nowTick - lastCachePruneTick > 100L || nowTick < lastCachePruneTick) {
+            lastCachePruneTick = nowTick;
+            THERMAL_CACHE_TICK.clear();
+            THERMAL_CACHE_VAL.clear();
+            AIR_CACHE_TICK.clear();
+            AIR_CACHE_VAL.clear();
+        }
         AABB search = turret.getBoundingBox().inflate(72.0D);
         for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, search,
                 ent -> ent.isAlive() && ent != mc.player)) {
             Vec3 tgtCenter = e.getBoundingBox().getCenter();
-            if (!isOccludedBySingleWall(mc, camPos, tgtCenter)) continue;
+            // 先做视锥投影裁剪，屏幕外/身后的实体直接跳过，避免无意义的 2 次方块射线检测
             int[] proj = projectToScreen(tgtCenter, camPos, forward, up, left, tanHalfFov, aspect, sw, sh);
             if (proj == null) continue;
+            int eid = e.getId();
+            Long prev = THERMAL_CACHE_TICK.get(eid);
+            boolean occluded;
+            if (prev != null && nowTick >= prev && nowTick - prev < 4L) {
+                occluded = Boolean.TRUE.equals(THERMAL_CACHE_VAL.get(eid));
+            } else {
+                occluded = isOccludedBySingleWall(mc, camPos, tgtCenter);
+                THERMAL_CACHE_TICK.put(eid, nowTick);
+                THERMAL_CACHE_VAL.put(eid, occluded);
+            }
+            if (!occluded) continue;
             int boxHalf = Mth.clamp((int) Math.round(104.0D / Math.max(1.0D, proj[2] / 100.0D)), 4, 12);
             g.renderOutline(proj[0] - boxHalf, proj[1] - boxHalf, boxHalf * 2, boxHalf * 2, 0xFFEF4444);
         }
@@ -445,6 +487,7 @@ public final class TurretHudOverlay {
         int slotSize = h - 4;
         g.fill(x + 2, y + 2, x + 2 + slotSize, y + 2 + slotSize, 0x880F172A);
         RenderSystem.enableBlend();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         g.pose().pushPose();
         g.pose().translate(x + 3, y + 3, 0);
         float sc = (slotSize - 2) / 32.0F;
@@ -452,6 +495,7 @@ public final class TurretHudOverlay {
         int u = Mth.clamp(iconIndex, 0, 5) * 32;
         g.blit(TEX_ROCKET_ICONS, 0, 0, u, 0, 32, 32, 192, 32);
         g.pose().popPose();
+        RenderSystem.disableBlend();
 
         int textX = x + slotSize + 6;
         g.drawString(mc.font, (active ? "▶ " : "") + name, textX, y + 3, active ? 0xFFE8EAED : 0xFF94A3B8, false);

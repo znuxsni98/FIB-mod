@@ -499,13 +499,21 @@ public final class TurretNetworkSavedData extends SavedData {
             return;
         }
         MemberSnapshot existing = net.members.get(incoming.turretUuid);
+        boolean persistentChanged = (existing == null);
         if (existing != null) {
             incoming.groupId = existing.groupId;
             incoming.listPolicy = existing.listPolicy;
+            if (!java.util.Objects.equals(existing.pos, incoming.pos)
+                    || !java.util.Objects.equals(existing.name, incoming.name)
+                    || existing.enabled != incoming.enabled) {
+                persistentChanged = true;
+            }
         }
         incoming.lastHeartbeatTick = gameTime;
         net.members.put(incoming.turretUuid, incoming);
-        setDirty();
+        if (persistentChanged) {
+            setDirty();
+        }
     }
 
     /** 创建成员分组（最多 5 层）。 */

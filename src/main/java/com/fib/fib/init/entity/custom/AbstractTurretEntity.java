@@ -893,11 +893,20 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             this.entityData.set(DATA_SETTINGS, this.settings.pack());
         }
 
-        // v5.1 手动接管期间彻底关闭原本 AI 火控、索敌与随机扫视移动
+        // v5.1 手动接管期间彻底关闭原本 AI 火控、索敌与随机扫视移动；
+        // 若操作者离线、死亡、切维度或超出远程范围，自动解除接管防止永久锁死 AI
         if (isManualControlled()) {
-            this.target = null;
-            resetTargetVelocityTracker();
-            return;
+            var op = serverLevel.getPlayerByUUID(this.manualOperatorUuid);
+            if (!(op instanceof net.minecraft.server.level.ServerPlayer sp)
+                    || !sp.isAlive()
+                    || sp.level() != serverLevel
+                    || sp.distanceToSqr(this) > 512.0D * 512.0D) {
+                setManualOperator(null);
+            } else {
+                this.target = null;
+                resetTargetVelocityTracker();
+                return;
+            }
         }
 
         // 没有武器 / 没电 → OFFLINE，什么都不做

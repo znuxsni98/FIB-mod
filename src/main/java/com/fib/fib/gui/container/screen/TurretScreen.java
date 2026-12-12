@@ -531,12 +531,16 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
                             this.activeListKind, this::commitRuleTreeToServer)) {
                 return true;
             }
-            // 2. 所有 Tab：通用 hits（含 Tab 切换按钮、卡片标题、开关、扳手）
-            for (Hit h : this.hits) {
+            // 2. 所有 Tab：通用 hits（逆序遍历确保后绘制的确认删除弹窗优先响应）
+            for (int i = this.hits.size() - 1; i >= 0; i--) {
+                Hit h = this.hits.get(i);
                 if (h.inside(mx, my)) {
                     h.action().run();
                     return true;
                 }
+            }
+            if (this.pendingDeleteAction != null) {
+                return true;
             }
         }
         return super.mouseClicked(mx, my, button);
