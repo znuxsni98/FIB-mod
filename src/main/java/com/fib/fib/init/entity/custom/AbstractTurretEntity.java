@@ -909,11 +909,11 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
         // v5.1 手动接管期间彻底关闭原本 AI 火控、索敌与随机扫视移动；
         // 若操作者离线、死亡、切维度或超出远程范围，自动解除接管防止永久锁死 AI
-        if (isManualControlled()) {
-            var op = serverLevel.getPlayerByUUID(this.manualOperatorUuid);
+        if (isManualControlled() && this.level() instanceof ServerLevel sl) {
+            var op = sl.getPlayerByUUID(this.manualOperatorUuid);
             if (!(op instanceof net.minecraft.server.level.ServerPlayer sp)
                     || !sp.isAlive()
-                    || sp.level() != serverLevel
+                    || sp.level() != sl
                     || sp.distanceToSqr(this) > 512.0D * 512.0D) {
                 setManualOperator(null);
             } else {
@@ -2812,7 +2812,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 自动喷火器范围灼烧时校验目标是否允许受击（避免误伤友方/白名单实体）。 */
     public boolean isFlameAutoTargetAllowed(LivingEntity e) {
-        if (e == null || !e.isAlive() || e == this) return false;
+        if (e == null || !e.isAlive()) return false;
         return isHostileToTurret(e);
     }
 

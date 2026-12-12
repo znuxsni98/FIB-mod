@@ -829,7 +829,7 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         for (int i = 0; i < visibleRows; i++) {
             int idx = this.networkDropdownScroll + i;
             if (idx >= total) break;
-            CompoundTag nt = list.getCompound(idx);
+            net.minecraft.nbt.CompoundTag nt = list.getCompound(idx);
             String id = nt.getString("Id");
             String name = nt.getString("Name");
             int cnt = nt.getInt("Count");
