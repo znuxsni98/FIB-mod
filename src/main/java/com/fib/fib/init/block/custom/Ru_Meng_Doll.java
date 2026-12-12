@@ -1,6 +1,6 @@
 package com.fib.fib.init.block.custom;
 
-import com.fib.fib.blockentity.RuMengDollBlockEntity;
+import com.fib.fib.init.blockentity.RuMengDollBlockEntity;
 import com.fib.fib.init.item.custom.DollBlockItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;

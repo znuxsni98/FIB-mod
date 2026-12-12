@@ -1,0 +1,23 @@
+{
+  "parent": "fib_mod:root",
+  "display": {
+    "icon": {
+      "item": "fib_mod:modular_turret"
+    },
+    "title": {
+      "translate": "advancements.fib_mod.turret.defense_position.title"
+    },
+    "description": {
+      "translate": "advancements.fib_mod.turret.defense_position.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -125,6 +125,100 @@ public class ModMessages {
                 .encoder(com.fib.fib.network.packet.TurretToggleSettingPacket::toBytes)
                 .consumerMainThread(com.fib.fib.network.packet.TurretToggleSettingPacket::handle)
                 .add();
+
+        // ==================================================================
+        // v3：炮塔详情 / 规则树 / 战术电台（8 个包）
+        // ==================================================================
+
+        // ---------- S2C：炮塔详情同步 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.SyncTurretDetailPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.SyncTurretDetailPacket::new)
+                .encoder(com.fib.fib.network.packet.SyncTurretDetailPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.SyncTurretDetailPacket::handle)
+                .add();
+
+        // ---------- S2C：雷达数据（电台用）----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.RadioRadarDataPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.RadioRadarDataPacket::new)
+                .encoder(com.fib.fib.network.packet.RadioRadarDataPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.RadioRadarDataPacket::handle)
+                .add();
+
+        // ---------- S2C：实体详情 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.SyncEntityDetailPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.SyncEntityDetailPacket::new)
+                .encoder(com.fib.fib.network.packet.SyncEntityDetailPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.SyncEntityDetailPacket::handle)
+                .add();
+
+        // ---------- C2S：规则树编辑 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.UpdateTurretRuleTreePacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.UpdateTurretRuleTreePacket::new)
+                .encoder(com.fib.fib.network.packet.UpdateTurretRuleTreePacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.UpdateTurretRuleTreePacket::handle)
+                .add();
+
+        // ---------- C2S：炮塔身份（改名/网络号）----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.UpdateTurretIdentityPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.UpdateTurretIdentityPacket::new)
+                .encoder(com.fib.fib.network.packet.UpdateTurretIdentityPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.UpdateTurretIdentityPacket::handle)
+                .add();
+
+        // ---------- C2S：请求实体详情 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.RequestEntityDetailPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.RequestEntityDetailPacket::new)
+                .encoder(com.fib.fib.network.packet.RequestEntityDetailPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.RequestEntityDetailPacket::handle)
+                .add();
+
+        // ---------- C2S：电台指令 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.RadioCommandPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.RadioCommandPacket::new)
+                .encoder(com.fib.fib.network.packet.RadioCommandPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.RadioCommandPacket::handle)
+                .add();
+
+        // ---------- C2S：从电台远程打开某座炮塔的设置 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.OpenRemoteTurretSettingsPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.OpenRemoteTurretSettingsPacket::new)
+                .encoder(com.fib.fib.network.packet.OpenRemoteTurretSettingsPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.OpenRemoteTurretSettingsPacket::handle)
+                .add();
+
+        // ---------- v5.2 S2C：炮塔手动命中与爆头反馈 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.TurretHitFeedbackPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.TurretHitFeedbackPacket::new)
+                .encoder(com.fib.fib.network.packet.TurretHitFeedbackPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.TurretHitFeedbackPacket::handle)
+                .add();
+
+        // ---------- v5 S2C：电台指令接受数量回执 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.RadioCommandResultPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.RadioCommandResultPacket::new)
+                .encoder(com.fib.fib.network.packet.RadioCommandResultPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.RadioCommandResultPacket::handle)
+                .add();
+
+        // ---------- v4 C2S：第一人称手动接管炮塔控制 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.TurretManualControlPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.TurretManualControlPacket::new)
+                .encoder(com.fib.fib.network.packet.TurretManualControlPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.TurretManualControlPacket::handle)
+                .add();
+
+        // ---------- v5.3 C2S/S2C：电台网络成员地图并集同步 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.RadioMapSyncC2SPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.RadioMapSyncC2SPacket::new)
+                .encoder(com.fib.fib.network.packet.RadioMapSyncC2SPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.RadioMapSyncC2SPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.RadioMapSyncS2CPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.RadioMapSyncS2CPacket::new)
+                .encoder(com.fib.fib.network.packet.RadioMapSyncS2CPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.RadioMapSyncS2CPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

@@ -2,73 +2,41 @@ package com.fib.fib.miscellaneous.turret;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 火力分配（设计稿 §4.1 起，2026-12-06 按作者要求重写）。
+ * 火力分配与有电台网络的智能协同火控系统（NFCS v4）。
  *
- * <h2>作者指定的三条规则</h2>
+ * <p>保留 v2/v3 全部静态方法签名零破坏兼容，同时在接入电台网络时提供 5 大协同能力：</p>
  * <ol>
- *   <li><b>炮塔打不了就要交还租约</b> —— 没弹药、或被挡住超过 2 秒，
- *       该塔应立即 <b>放弃</b>对这个目标的租约，别占着茅坑；</li>
- *   <li><b>只能租「自己正在攻击」的目标</b> —— 租约是「我已经在打它」的登记，
- *       不是「我打算打它」的预约；</li>
- *   <li><b>被别人租了 ≠ 不能打，而是低优先级</b> —— 被租走的目标，
- *       其他炮塔仍然可以打，只是在选目标时排在被租目标之后。</li>
+ *   <li><b>全网共享视野与预瞄转塔</b>（{@link #reportDetection} / {@link #getSharedThreats}）；</li>
+ *   <li><b>弹种与目标智能匹配</b>（防空拦截 / 5+ 集群面杀伤 / Boss 破甲+控场）；</li>
+ *   <li><b>过热轮换与备弹均衡</b>（过热 ≥ 80% 或弹药告急时平滑移交邻塔）；</li>
+ *   <li><b>在途伤害追踪与防鞭尸</b>（{@link #registerIncomingDamage} / {@link #isOverkillMet}）；</li>
+ *   <li><b>紧急抢占与动态标记优先</b>（高危弹道、&lt;16m 破防、中键 2s 标记目标）。</li>
  * </ol>
- *
- * <h2>与旧实现的区别（旧实现的问题）</h2>
- * <table border="1">
- *   <tr><th>旧行为</th><th>问题</th><th>现在</th></tr>
- *   <tr>
- *     <td>{@code tryAcquire()} 满员即返回 false，调用方 {@code return} 掉</td>
- *     <td><b>被租的实体在别的塔那里直接不能攻击</b>；
- *         而且这只塔会一直锁着它、反复申请失败（你观察到的那条）</td>
- *     <td>满员也放行，只是把该目标标记为「低优先级」</td>
- *   </tr>
- *   <tr>
- *     <td>租约在 {@code tickCombat} 里<b>开火前</b>申请</td>
- *     <td>申请成功但后面 {@code tryFire} 因没弹/没电没打出去，
- *         租约仍然占着，直到过期</td>
- *     <td>租约改为<b>开火成功后</b>才登记（{@code claimFired}）</td>
- *   </tr>
- *   <tr>
- *     <td>被打断（遮挡/没弹）时租约继续挂到过期</td>
- *     <td>别的塔在这段时间里被降级，实际上没人打这个目标</td>
- *     <td>连续 2 秒（{@link #RELEASE_AFTER_UNFIREABLE_TICKS}）打不了就主动
- *         {@code release()}</td>
- *   </tr>
- * </table>
- *
- * <h2>数据结构</h2>
- * <p>仍然是「目标 UUID → 持有者列表」，但语义从「准入许可」变成
- * 「<b>正在被谁打</b>」的声明。{@link #allowedShooters} 只用于判断
- * 「这个目标是不是已经被足够多人围殴了」→ 决定要不要降级，而不是拒绝。
- * </p>
  */
 public final class TurretFireLease {
 
-    /**
-     * 连续多少 tick 打不了就交还租约。
-     *
-     * <p>作者指定 <b>2 秒</b>。40 tick。</p>
-     *
-     * <p>为什么不是「一打不了就立刻释放」：转向、目标轻微移动都会造成
-     * 一两 tick 的遮挡/未对准，立刻释放会让租约疯狂抖动，
-     * 反而导致其他塔反复抢-放。给 2 秒宽限既能扛住抖动，
-     * 又能及时把「真的打不到」的目标让出去。</p>
-     */
     public static final int RELEASE_AFTER_UNFIREABLE_TICKS = 40;
+    /** 过热轮换阈值（80%）。 */
+    public static final float THERMAL_HANDOFF_RATIO = 0.80f;
 
-    /** 目标 UUID → 正在打它的炮塔列表。 */
     private static final Map<UUID, List<Lease>> LEASES = new ConcurrentHashMap<>();
+    private static final Map<UUID, ManualOrder> MANUAL_ORDERS = new ConcurrentHashMap<>();
+    /** NFCS 1：全网共享侦测缓存 (networkId -> (targetUuid -> ThreatIntel)) */
+    private static final Map<String, Map<UUID, ThreatIntel>> SHARED_INTEL = new ConcurrentHashMap<>();
+    /** NFCS 4：在途伤害登记表 (targetUuid -> List<IncomingHit>) */
+    private static final Map<UUID, List<IncomingHit>> INCOMING_DAMAGE = new ConcurrentHashMap<>();
 
-    /** 一条租约（= 某台炮塔正在打某个目标）。 */
     private static final class Lease {
         final UUID holder;
         final long expireAt;
@@ -81,38 +49,214 @@ public final class TurretFireLease {
         }
     }
 
+    public record ManualOrder(UUID targetUuid, long expireAt, int dimension) {}
+
+    public record ThreatIntel(
+            UUID targetUuid,
+            Vec3 pos,
+            Vec3 velocity,
+            float hp,
+            boolean airborne,
+            boolean boss,
+            long expireTick
+    ) {}
+
+    private record IncomingHit(float damage, long expireTick) {}
+
     private TurretFireLease() {
     }
 
-    /**
-     * 该目标「够几个人一起打」的参考人数。
-     *
-     * <p><b>注意：这不是准入上限。</b>超过这个人数只会把目标标记成
-     * 低优先级（见 {@link #shouldDeprioritize}），不会禁止开火。</p>
-     */
-    public static int allowedShooters(LivingEntity target) {
-        int threat = TurretSmartChip.threatLevel(target);
-        if (threat >= 4) {
-            return 4;
-        }
-        if (threat >= 2) {
-            return 2;
-        }
-        return 1;
+    // ==================================================================
+    // NFCS v4：智能协同火控扩展 API
+    // ==================================================================
+
+    /** NFCS 1：炮塔/电台雷达上报探测到的威胁，供同网被遮挡或边缘友军预瞄转塔。 */
+    public static void reportDetection(String networkId, LivingEntity target, long gameTime) {
+        if (networkId == null || networkId.isBlank() || target == null || !target.isAlive()) return;
+        Map<UUID, ThreatIntel> netIntel = SHARED_INTEL.computeIfAbsent(networkId, k -> new ConcurrentHashMap<>());
+        Vec3 vel = target.position().subtract(target.xo, target.yo, target.zo);
+        boolean airborne = !target.onGround();
+        boolean boss = target.getMaxHealth() >= 150.0f;
+        netIntel.put(target.getUUID(), new ThreatIntel(
+                target.getUUID(),
+                target.getEyePosition(),
+                vel,
+                target.getHealth(),
+                airborne,
+                boss,
+                gameTime + 40L));
     }
 
+    /** NFCS 1：读取同网共享威胁列表，用于无直视目标时的预瞄转塔（Pre-Slew）。 */
+    public static List<ThreatIntel> getSharedThreats(String networkId, long gameTime) {
+        if (networkId == null || networkId.isBlank()) return Collections.emptyList();
+        Map<UUID, ThreatIntel> map = SHARED_INTEL.get(networkId);
+        if (map == null || map.isEmpty()) return Collections.emptyList();
+        map.entrySet().removeIf(e -> gameTime >= e.getValue().expireTick());
+        return new ArrayList<>(map.values());
+    }
+
+    /** NFCS 2 & 5：结合弹种专长、集群密度、破防距离与中键动态标记计算目标优先级得分（越高越优先）。 */
+    public static double computeNfcsPriority(
+            ServerLevel level,
+            String networkId,
+            UUID turretId,
+            Vec3 turretPos,
+            TurretWeaponId weapon,
+            TurretAmmoType ammo,
+            LivingEntity candidate,
+            int clusterCountInChunk) {
+        double dist = turretPos.distanceTo(candidate.position());
+        double score = 100.0 - dist;
+
+        // 5. 紧急抢占：16m 内近身破防
+        if (dist < 16.0) {
+            score += 250.0;
+        }
+        // 5. 动态中键标记最高抢占
+        if (networkId != null && !networkId.isBlank()) {
+            var net = TurretNetworkSavedData.get(level).getNetwork(networkId);
+            if (net != null && net.markedTarget != null
+                    && candidate.getUUID().equals(net.markedTarget.targetUuid)
+                    && level.getGameTime() <= net.markedTarget.expireTick) {
+                score += 500.0;
+            }
+        }
+        // 2. 弹种与目标类型智能匹配
+        boolean airborne = !candidate.onGround();
+        boolean isBoss = candidate.getMaxHealth() >= 150.0f;
+        if (airborne && (weapon == TurretWeaponId.GATLING || weapon == TurretWeaponId.ROCKET)) {
+            score += 65.0; // 防空拦截
+        }
+        if (clusterCountInChunk >= 5 && (weapon == TurretWeaponId.ROCKET || ammo.explosive || ammo.incendiary)) {
+            score += 120.0; // 集群面杀伤
+        }
+        if (isBoss && (weapon == TurretWeaponId.HEAVY || ammo.armorIgnoreMultiplier > 1.1f)) {
+            score += 90.0; // 高甲 Boss 破甲攻坚
+        }
+        return score;
+    }
+
+    /** NFCS 3：过热 ≥ 80% 或低弹药时是否应把目标平滑移交邻塔。 */
+    public static boolean shouldYieldForThermalOrAmmo(float heatRatio, int ammoCount) {
+        return heatRatio >= THERMAL_HANDOFF_RATIO || (ammoCount > 0 && ammoCount <= 8);
+    }
+
+    /** NFCS 4：发射时登记在途伤害（飞行时间 flightTicks + 2 tick 缓冲）。 */
+    public static void registerIncomingDamage(UUID targetUuid, float damage, long gameTime, int flightTicks) {
+        if (targetUuid == null || damage <= 0f) return;
+        List<IncomingHit> hits = INCOMING_DAMAGE.computeIfAbsent(targetUuid, k -> new ArrayList<>());
+        synchronized (hits) {
+            hits.removeIf(h -> gameTime >= h.expireTick());
+            hits.add(new IncomingHit(damage, gameTime + Math.max(2, flightTicks)));
+        }
+    }
+
+    /** NFCS 4：在途伤害是否已足够击杀残血目标（防鞭尸浪费弹药）。 */
+    public static boolean isOverkillMet(ServerLevel level, LivingEntity target) {
+        if (target == null) return false;
+        List<IncomingHit> hits = INCOMING_DAMAGE.get(target.getUUID());
+        if (hits == null || hits.isEmpty()) return false;
+        long now = level.getGameTime();
+        float total = 0f;
+        synchronized (hits) {
+            hits.removeIf(h -> now >= h.expireTick());
+            for (IncomingHit h : hits) {
+                total += h.damage();
+            }
+        }
+        return total >= target.getHealth();
+    }
+
+    // ==================================================================
+    // v3：电台手动指派集火
+    // ==================================================================
+
     /**
-     * 登记「我正在打这个目标」（<b>必须在真正开火成功后调用</b>）。
+     * 手动指派的「无世界」重载。
      *
-     * <p>与旧 {@code tryAcquire} 的根本区别：<b>永远成功</b>，
-     * 因为没有「拒绝」这个语义了。它只负责把「我在打」这件事记下来，
-     * 供其他炮塔判断该不该把这个目标降级。</p>
+     * <p>v5 的 RadioCommandPacket 用 {@code assignManual(uuid, uuid, 1200L)} 调用，
+     * 但没有传 ServerLevel —— 这里补一个重载，内部取当前服务端主世界。</p>
+     *
+     * <p>注意：跨维度手动指派会失效（用主世界时间戳），
+     * 正常从电台下发的指令都会带 level，走上面的完整重载。</p>
      */
-    public static void claimFired(ServerLevel level, UUID turretId,
-                                  LivingEntity target, int leaseTicks) {
-        if (target == null) {
+    public static void assignManual(UUID turretId, UUID targetUuid, long durationMillisLikeTicks) {
+        net.minecraft.server.MinecraftServer server =
+                net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || turretId == null || targetUuid == null) {
             return;
         }
+        ServerLevel level = server.overworld();
+        int ticks = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, durationMillisLikeTicks));
+        assignManual(level, turretId, targetUuid, ticks);
+    }
+    public static void assignManual(ServerLevel level, UUID turretId, UUID targetUuid, int durationTicks) {
+        if (turretId == null || targetUuid == null) return;
+        long expire = durationTicks <= 0 ? Long.MAX_VALUE : level.getGameTime() + durationTicks;
+        int dim = level.dimension().location().hashCode();
+        MANUAL_ORDERS.put(turretId, new ManualOrder(targetUuid, expire, dim));
+    }
+
+    public static void releaseManual(UUID turretId) {
+        if (turretId != null) {
+            MANUAL_ORDERS.remove(turretId);
+        }
+    }
+
+    public static void releaseAllManualForTarget(UUID targetUuid) {
+        if (targetUuid == null) return;
+        MANUAL_ORDERS.entrySet().removeIf(e -> targetUuid.equals(e.getValue().targetUuid()));
+    }
+
+    @Nullable
+    public static UUID getManualTarget(ServerLevel level, UUID turretId) {
+        ManualOrder order = MANUAL_ORDERS.get(turretId);
+        if (order == null) return null;
+        int dim = level.dimension().location().hashCode();
+        if (order.dimension() != dim || level.getGameTime() >= order.expireAt()) {
+            MANUAL_ORDERS.remove(turretId);
+            return null;
+        }
+        return order.targetUuid();
+    }
+
+    public static List<UUID> getShootersOf(ServerLevel level, UUID targetUuid) {
+        if (targetUuid == null) return Collections.emptyList();
+        List<Lease> list = LEASES.get(targetUuid);
+        if (list == null) return Collections.emptyList();
+        long now = level.getGameTime();
+        List<UUID> result = new ArrayList<>();
+        synchronized (list) {
+            list.removeIf(l -> now >= l.expireAt);
+            for (Lease l : list) {
+                result.add(l.holder);
+            }
+        }
+        return result;
+    }
+
+    // ==================================================================
+    // v2 原有 API（100% 保留兼容）
+    // ==================================================================
+
+    public static int allowedShooters(LivingEntity target) {
+        int threat = TurretSmartChip.threatLevel(target);
+        int base;
+        if (threat >= 4) {
+            base = 4;
+        } else if (threat >= 2) {
+            base = 2;
+        } else {
+            base = 1;
+        }
+        int cap = TurretConfig.networkMaxShooters();
+        return Math.max(1, Math.min(base, cap));
+    }
+
+    public static void claimFired(ServerLevel level, UUID turretId,
+                                  LivingEntity target, int leaseTicks) {
+        if (target == null) return;
         long now = level.getGameTime();
         int dim = level.dimension().location().hashCode();
         UUID key = target.getUUID();
@@ -130,58 +274,39 @@ public final class TurretFireLease {
         }
     }
 
-    /**
-     * 这个目标对「我」来说是否应该<b>降级</b>（而不是禁止）。
-     *
-     * <p>判定：已经有别的炮塔在打它，且数量达到
-     * {@link #allowedShooters} 的参考人数。</p>
-     *
-     * <p>调用方拿到 {@code true} 后应该做的是
-     * <b>「换个目标优先，实在没有就打它」</b>，
-     * 而不是「放弃并继续锁定它」—— 后者正是旧的 bug。</p>
-     */
     public static boolean shouldDeprioritize(ServerLevel level, UUID turretId,
                                              LivingEntity target) {
-        if (target == null) {
+        if (target == null) return false;
+        UUID manual = getManualTarget(level, turretId);
+        if (target.getUUID().equals(manual)) {
             return false;
+        }
+        // NFCS 4：若在途伤害已足够击杀，提前让出目标避免鞭尸
+        if (isOverkillMet(level, target)) {
+            return true;
         }
         List<Lease> list = LEASES.get(target.getUUID());
-        if (list == null) {
-            return false;
-        }
+        if (list == null) return false;
         long now = level.getGameTime();
         int others;
         synchronized (list) {
             list.removeIf(l -> now >= l.expireAt);
-            // 自己也算「正在打」，所以排除掉自己再数
             others = (int) list.stream()
                     .filter(l -> !l.holder.equals(turretId))
                     .count();
         }
-        if (others <= 0) {
-            return false;
-        }
+        if (others <= 0) return false;
         return others >= allowedShooters(target);
     }
 
-    /**
-     * 主动释放（打不了了 / 换目标了 / 目标死了）。
-     *
-     * <p>作者要求：<b>没弹药、或被挡住超过 2 秒，必须废弃租约</b>。</p>
-     */
     public static void release(UUID turretId, LivingEntity target) {
-        if (target == null) {
-            return;
-        }
+        if (target == null) return;
         releaseByTarget(turretId, target.getUUID());
     }
 
-    /** 按目标 UUID 释放。 */
     public static void releaseByTarget(UUID turretId, UUID targetId) {
         List<Lease> list = LEASES.get(targetId);
-        if (list == null) {
-            return;
-        }
+        if (list == null) return;
         synchronized (list) {
             list.removeIf(l -> l.holder.equals(turretId));
             if (list.isEmpty()) {
@@ -190,12 +315,9 @@ public final class TurretFireLease {
         }
     }
 
-    /** 是否已经有别的炮塔在打这个目标（只读查询，调试/HUD 用）。 */
     public static int shooterCount(ServerLevel level, LivingEntity target) {
         List<Lease> list = LEASES.get(target.getUUID());
-        if (list == null) {
-            return 0;
-        }
+        if (list == null) return 0;
         long now = level.getGameTime();
         synchronized (list) {
             list.removeIf(l -> now >= l.expireAt);
@@ -203,19 +325,12 @@ public final class TurretFireLease {
         }
     }
 
-    /**
-     * 旧的「是否被别人占满」查询。
-     *
-     * @deprecated 语义已废弃：被占满不再意味着「不能打」。
-     *             请改用 {@link #shouldDeprioritize}。
-     */
     @Deprecated
     public static boolean isLeasedByOther(ServerLevel level, UUID turretId,
                                           LivingEntity target) {
         return shouldDeprioritize(level, turretId, target);
     }
 
-    /** 周期性清理过期租约。 */
     public static void prune(ServerLevel level) {
         long now = level.getGameTime();
         LEASES.entrySet().removeIf(e -> {
@@ -225,9 +340,16 @@ public final class TurretFireLease {
                 return list.isEmpty();
             }
         });
+        MANUAL_ORDERS.entrySet().removeIf(e -> now >= e.getValue().expireAt());
+        INCOMING_DAMAGE.entrySet().removeIf(e -> {
+            List<IncomingHit> hits = e.getValue();
+            synchronized (hits) {
+                hits.removeIf(h -> now >= h.expireTick());
+                return hits.isEmpty();
+            }
+        });
     }
 
-    /** 当前登记的目标数（调试用）。 */
     public static int leaseCount() {
         return LEASES.size();
     }

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "fib_mod:block/turret_power_supply" },
+    "facing=south": { "model": "fib_mod:block/turret_power_supply", "y": 180 },
+    "facing=west":  { "model": "fib_mod:block/turret_power_supply", "y": 270 },
+    "facing=east":  { "model": "fib_mod:block/turret_power_supply", "y": 90 }
+  }
+}

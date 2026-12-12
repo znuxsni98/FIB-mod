@@ -74,6 +74,21 @@ public class ModMenuTypes {
                     com.fib.fib.gui.container.menu.TurretMenu::new
             );
 
+    /**
+     * 战术电台界面（v3 新增）。
+     *
+     * <p>电台方块本身是普通 {@code Block}（没有方块实体），
+     * 所以菜单通过 {@code @Nullable BlockPos} 传位置 ——
+     * 手持打开时传 {@code null} 也能正常构造。
+     * 具体见 {@code RadioMenu}。</p>
+     */
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.RadioMenu>>
+            RADIO_MENU =
+            registerMenuType(
+                    "radio_menu",
+                    com.fib.fib.gui.container.menu.RadioMenu::new
+            );
+
     //endregion
 
     /**

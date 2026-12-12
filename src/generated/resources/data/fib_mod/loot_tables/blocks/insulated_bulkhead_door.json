@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "conditions": [
+            {
+              "block": "fib_mod:insulated_bulkhead_door",
+              "condition": "minecraft:block_state_property",
+              "properties": {
+                "half": "lower"
+              }
+            }
+          ],
+          "name": "fib_mod:insulated_bulkhead_door"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "fib_mod:blocks/insulated_bulkhead_door"
+}

@@ -22,7 +22,29 @@ public final class TurretAmmoBox {
     /** NBT：万能无限盒。TACZ 原生字段。 */
     public static final String TAG_ALL_TYPE_CREATIVE = "AllTypeCreative";
 
-    /** 煤球弹使用的 TACZ 口径 id（须与 {@code CoalBallItem.AMMO_ID} 一致）。 */
+    /**
+     * 煤球弹使用的 TACZ 口径 id。
+     *
+     * <p><b>2026-12-07 起改为读配置</b>（{@code config/fib_mod-turret.toml}
+     * 的 {@code [ammo].coal_ball}），默认 {@code fib_mod:coal_ball}。
+     * 用方法而不是静态常量，避免类初始化早于配置加载时读到空值。</p>
+     */
+    public static String coalBallAmmoId() {
+        String id;
+        try {
+            id = TurretConfig.coalBallAmmoIdString();
+        } catch (Throwable ignored) {
+            id = "fib_mod:coal_ball";
+        }
+        return (id == null || id.isBlank()) ? "fib_mod:coal_ball" : id;
+    }
+
+    /**
+     * 兼容旧常量名。
+     *
+     * @deprecated 配置可能变化，请改用 {@link #coalBallAmmoId()}。
+     */
+    @Deprecated
     public static final String COAL_BALL_AMMO_ID = "fib_mod:coal_ball";
 
     private TurretAmmoBox() {
@@ -75,14 +97,14 @@ public final class TurretAmmoBox {
      * <p>【关键修复】不再把所有 {@code AllTypeCreative}（万能无限盒）一律判成煤球盒：
      * 万能无限盒默认 {@code AmmoId = tacz:308}，旧实现返回 true 会导致放入万能无限盒后
      * 防空炮被强行锁入「煤球专用模式」，308 机炮与导弹全部失效。
-     * 只有明确装填 {@link #COAL_BALL_AMMO_ID} 的弹药盒（含对应单口径无限盒）才返回 true。</p>
+     * 只有明确装填 {@link #coalBallAmmoId()} 的弹药盒（含对应单口径无限盒）才返回 true。</p>
      */
     public static boolean isCoalBallBox(ItemStack stack) {
         if (!hasUsableAmmo(stack)) {
             return false;
         }
         String id = ammoIdOf(stack);
-        return COAL_BALL_AMMO_ID.equals(id);
+        return coalBallAmmoId().equals(id);
     }
 
     /**

@@ -1,7 +1,7 @@
 package com.fib.fib.client.render.entity;
 
 import com.fib.fib.client.model.TurretModel;
-import com.fib.fib.init.entity.custom.ModularTurretEntity;
+import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
@@ -12,7 +12,7 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
  * 默认的 {@code Ry(180 − yaw)} 正好正确（规格 §3.1 / §9.1）。
  * 瞄准转向由骨骼 {@code 旋转平台} / {@code 炮塔} 承担，见 {@link TurretModel}。</p>
  */
-public class TurretRenderer extends GeoEntityRenderer<ModularTurretEntity> {
+public class TurretRenderer extends GeoEntityRenderer<AbstractTurretEntity> {
 
     public TurretRenderer(EntityRendererProvider.Context context) {
         super(context, new TurretModel());

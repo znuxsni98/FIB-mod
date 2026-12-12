@@ -73,6 +73,20 @@ public class FIBMod {
 
         // 5. 注册配置文件
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+
+        // 炮塔系统独立配置（弹药 id / 默认黑白名单 / 网络协同参数）
+        //
+        // 【必须显式指定文件名】registerConfig 的三参数重载。
+        //
+        // Forge 在同类型下不指定名字时，所有 COMMON 配置都回落到
+        // `fib_mod-common.toml` —— 两个 SPEC 抢同一个文件，
+        // 启动时抛 `Config conflict detected!` 直接崩服。
+        //
+        // 这里显式给 "fib_mod-turret" → 生成 config/fib_mod-turret.toml，
+        // 与主配置分文件，互不干扰。
+        context.registerConfig(ModConfig.Type.COMMON,
+                com.fib.fib.miscellaneous.turret.TurretConfig.SPEC,
+                "fib_mod-turret.toml");
     }
 
     /**

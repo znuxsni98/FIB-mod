@@ -1,7 +1,7 @@
 package com.fib.fib.client.model;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.entity.custom.ModularTurretEntity;
+import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import com.fib.fib.miscellaneous.turret.TurretWeaponId;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -36,7 +36,7 @@ import software.bernie.geckolib.model.GeoModel;
  * <p>{@code BakedGeoModel} 是<b>全局缓存、所有实体共用</b>。若在 {@code tick()} 里改骨骼，
  * 所有同型号炮塔会一起抽风。{@code setCustomAnimations} 是每帧在动画之后调用的官方钩子。</p>
  */
-public class TurretModel extends GeoModel<ModularTurretEntity> {
+public class TurretModel extends GeoModel<AbstractTurretEntity> {
 
     private static final ResourceLocation MODEL =
             new ResourceLocation(FIBMod.MOD_ID, "geo/entity/turret/turret.geo.json");
@@ -52,23 +52,23 @@ public class TurretModel extends GeoModel<ModularTurretEntity> {
     private static final String BONE_SPIN = "旋转";
 
     @Override
-    public ResourceLocation getModelResource(ModularTurretEntity animatable) {
+    public ResourceLocation getModelResource(AbstractTurretEntity animatable) {
         return MODEL;
     }
 
     @Override
-    public ResourceLocation getTextureResource(ModularTurretEntity animatable) {
+    public ResourceLocation getTextureResource(AbstractTurretEntity animatable) {
         return TEXTURE;
     }
 
     @Override
-    public ResourceLocation getAnimationResource(ModularTurretEntity animatable) {
+    public ResourceLocation getAnimationResource(AbstractTurretEntity animatable) {
         return ANIMATION;
     }
 
     @Override
-    public void setCustomAnimations(ModularTurretEntity animatable, long instanceId,
-                                    AnimationState<ModularTurretEntity> state) {
+    public void setCustomAnimations(AbstractTurretEntity animatable, long instanceId,
+                                    AnimationState<AbstractTurretEntity> state) {
         super.setCustomAnimations(animatable, instanceId, state);
 
         // ---------- 1. 武器分支显隐 ----------

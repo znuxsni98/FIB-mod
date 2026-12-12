@@ -79,7 +79,9 @@ public class ModularTurretItem extends Item {
         double dz = playerPos.z - (spawnPos.getZ() + 0.5D);
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
 
-        ModularTurretEntity turret = this.hellfire
+        // 两种炮塔现在都继承自 AbstractTurretEntity（不再互相继承），
+        // 所以用基类接收，后续调用无需分支。
+        com.fib.fib.init.entity.custom.AbstractTurretEntity turret = this.hellfire
                 ? new HellfireTurretEntity(serverLevel, spawnPos, yaw)
                 : new ModularTurretEntity(serverLevel, spawnPos, yaw);
         // 记录放置者：智能芯片用它做「正在攻击我的玩家优先」判定
@@ -87,7 +89,8 @@ public class ModularTurretItem extends Item {
         // 新放下的炮塔给一点初始电，否则玩家会以为它是坏的（之后靠外部供电）
         // 用 addEnergy 直写：receiveEnergy 会被 maxReceive=2000 截断
         // （INITIAL_ENERGY 是 20000，走 receiveEnergy 只能进 2000）
-        turret.getEnergyStorage().addEnergy(ModularTurretEntity.INITIAL_ENERGY);
+        turret.getEnergyStorage().addEnergy(
+                com.fib.fib.init.entity.custom.AbstractTurretEntity.INITIAL_ENERGY);
         serverLevel.addFreshEntity(turret);
 
         serverLevel.playSound(null, spawnPos, SoundEvents.ANVIL_PLACE,

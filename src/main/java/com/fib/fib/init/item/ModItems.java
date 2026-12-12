@@ -52,7 +52,7 @@ public class ModItems {
      */
     public static final RegistryObject<Item> COAL_BALL =
             ITEMS.register("coal_ball", () -> new com.fib.fib.init.item.custom.CoalBallItem(
-                    new Item.Properties().stacksTo(16)));
+                    new Item.Properties().stacksTo(64)));
 
     public static final RegistryObject<Item> GRAPPLING_HOOK_GUN =
             ITEMS.register("grappling_hook_gun", () -> new com.fib.fib.init.item.custom.GrapplingHookGunItem(new Item.Properties().stacksTo(1)));

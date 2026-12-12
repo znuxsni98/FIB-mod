@@ -1,9 +1,10 @@
 package com.fib.fib.init;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.blockentity.*;
-import com.fib.fib.blockentity.corpse.*;
 import com.fib.fib.init.block.ModBlocks;
+import com.fib.fib.init.blockentity.*;
+import com.fib.fib.init.blockentity.corpse.Corpse1BlockEntity;
+import com.fib.fib.init.blockentity.corpse.Corpse2BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -135,6 +136,40 @@ public class ModBlockEntities {
                             ModBlocks.CORPSE_4.get(),
                             ModBlocks.CORPSE_5.get(),
                             ModBlocks.CORPSE_6.get()
+                    ).build(null)
+            );
+
+
+    /**
+     * 战术电台方块实体（v3）。
+     *
+     * <p>负责每 10 tick 扫描周围 256 格的实体与炮塔，打包成
+     * {@code RadioRadarDataPacket} 发给正在看电台的玩家。</p>
+     *
+     * <p>之前电台是无方块实体的普通 {@code Block}，导致雷达永远扫不到东西 ——
+     * 普通方块没有 tick，无处挂扫描逻辑。</p>
+     */
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.RadioBlockEntity>>
+            RADIO_BE =
+            BLOCK_ENTITIES.register("radio_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.RadioBlockEntity::new,
+                            ModBlocks.RADIO_STATION.get()
+                    ).build(null)
+            );
+
+
+    /**
+     * 炮塔供电器方块实体（v4）。
+     *
+     * <p>主动向半径内炮塔推送 FE，替代旧的「炮塔扫描抽电」。</p>
+     */
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.TurretPowerSupplyBlockEntity>>
+            TURRET_POWER_SUPPLY_BE =
+            BLOCK_ENTITIES.register("turret_power_supply_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.TurretPowerSupplyBlockEntity::new,
+                            ModBlocks.TURRET_POWER_SUPPLY.get()
                     ).build(null)
             );
 

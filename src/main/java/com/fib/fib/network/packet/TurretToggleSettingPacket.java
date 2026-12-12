@@ -1,6 +1,6 @@
 package com.fib.fib.network.packet;
 
-import com.fib.fib.init.entity.custom.ModularTurretEntity;
+import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -46,7 +46,7 @@ public class TurretToggleSettingPacket {
                 return;
             }
             if (!(player.level().getEntity(this.entityId)
-                    instanceof ModularTurretEntity turret)) {
+                    instanceof AbstractTurretEntity turret)) {
                 return;
             }
             // 【权限校验】只有放置者或创造模式玩家能改设置。

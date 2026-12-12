@@ -1,7 +1,7 @@
 package com.fib.fib.gui.container.screen;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.blockentity.IceMakerBlockEntity;
+import com.fib.fib.init.blockentity.IceMakerBlockEntity;
 import com.fib.fib.gui.container.menu.IceMakerMenu;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;

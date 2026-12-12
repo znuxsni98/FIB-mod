@@ -136,6 +136,11 @@ public class ClientSetup {
      * 注册 HUD 叠加层。
      */
     @SubscribeEvent
+    public static void onRegisterKeyMappings(net.minecraftforge.client.event.RegisterKeyMappingsEvent event) {
+        com.fib.fib.client.render.custom.turret.TurretKeyMappings.onRegisterKeyMappings(event);
+    }
+
+    @SubscribeEvent
     public static void onRegisterOverlays(net.minecraftforge.client.event.RegisterGuiOverlaysEvent event) {
         event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
                 "grappling_hook_hud", GrapplingHookOverlay.HUD);
@@ -206,6 +211,12 @@ public class ClientSetup {
         MenuScreens.register(
                 ModMenuTypes.TURRET_MENU.get(),
                 com.fib.fib.gui.container.screen.TurretScreen::new
+        );
+
+        // 战术电台（v3 新增）
+        MenuScreens.register(
+                ModMenuTypes.RADIO_MENU.get(),
+                com.fib.fib.gui.container.screen.RadioScreen::new
         );
     }
 }

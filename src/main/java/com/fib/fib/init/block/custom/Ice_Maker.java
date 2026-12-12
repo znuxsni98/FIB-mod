@@ -1,6 +1,6 @@
 package com.fib.fib.init.block.custom;
 
-import com.fib.fib.blockentity.IceMakerBlockEntity;
+import com.fib.fib.init.blockentity.IceMakerBlockEntity;
 import com.fib.fib.init.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

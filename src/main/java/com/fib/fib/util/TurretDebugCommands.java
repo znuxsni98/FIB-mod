@@ -1,7 +1,7 @@
 package com.fib.fib.util;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.entity.custom.ModularTurretEntity;
+import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import com.fib.fib.miscellaneous.turret.TurretItems;
 import com.fib.fib.miscellaneous.turret.TurretState;
 import com.fib.fib.miscellaneous.turret.TurretWeaponId;
@@ -94,14 +94,14 @@ public final class TurretDebugCommands {
     // ==================================================================
 
     /** 找离命令执行者最近的炮塔。 */
-    private static ModularTurretEntity nearest(CommandSourceStack src) {
+    private static AbstractTurretEntity nearest(CommandSourceStack src) {
         ServerLevel level = src.getLevel();
         var pos = src.getPosition();
-        List<ModularTurretEntity> list = level.getEntitiesOfClass(ModularTurretEntity.class,
+        List<AbstractTurretEntity> list = level.getEntitiesOfClass(AbstractTurretEntity.class,
                 new AABB(pos, pos).inflate(64.0D));
-        ModularTurretEntity best = null;
+        AbstractTurretEntity best = null;
         double bestD = Double.MAX_VALUE;
-        for (ModularTurretEntity t : list) {
+        for (AbstractTurretEntity t : list) {
             double d = t.position().distanceToSqr(pos);
             if (d < bestD) {
                 bestD = d;
@@ -124,7 +124,7 @@ public final class TurretDebugCommands {
     // ==================================================================
 
     private static int info(CommandSourceStack src) {
-        ModularTurretEntity t = nearest(src);
+        AbstractTurretEntity t = nearest(src);
         if (t == null) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
@@ -142,12 +142,12 @@ public final class TurretDebugCommands {
                 t.getHeat() / Math.max(1.0F, t.maxHeat()) * 100.0F,
                 t.isOverheatedLocked(), t.getSpinAngle());
         // 电量上限必须读实体自己的容量：地狱火是 1,000,000，
-        // 旧实现写死 ModularTurretEntity.ENERGY_CAPACITY（200,000）。
+        // 旧实现写死 AbstractTurretEntity.ENERGY_CAPACITY（200,000）。
         reply(src, "  电量=%d / %d", t.getEnergyStorage().getEnergyStored(),
                 t.getEnergyStorage().getMaxEnergyStored());
         reply(src, "  血量=%.1f / %.1f", t.getHealth(), t.maxHealth());
         reply(src, "  弹药槽=%d 格  可用弹药=%d 发",
-                Math.max(0, t.getInventory().getSlots() - ModularTurretEntity.SLOT_AMMO_START),
+                Math.max(0, t.getInventory().getSlots() - AbstractTurretEntity.SLOT_AMMO_START),
                 t.ammoCount());
         reply(src, "  视锥: 半径 %.0f 半角 %.0f°  射程 %.0f..%.0f",
                 w.sectorRadius, w.sectorHalfAngleDeg, w.minRange, w.damageRange);
@@ -155,20 +155,20 @@ public final class TurretDebugCommands {
     }
 
     private static int give(CommandSourceStack src, String weaponName) {
-        ModularTurretEntity t = nearest(src);
+        AbstractTurretEntity t = nearest(src);
         if (t == null) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
         }
         TurretWeaponId w = TurretWeaponId.byId(weaponName);
         ItemStack stack = new ItemStack(TurretItems.weaponItem(w).get());
-        t.getInventory().setStackInSlot(ModularTurretEntity.SLOT_WEAPON, stack);
+        t.getInventory().setStackInSlot(AbstractTurretEntity.SLOT_WEAPON, stack);
         reply(src, "已装备 %s", w);
         return 1;
     }
 
     private static int power(CommandSourceStack src) {
-        ModularTurretEntity t = nearest(src);
+        AbstractTurretEntity t = nearest(src);
         if (t == null) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
@@ -220,7 +220,7 @@ public final class TurretDebugCommands {
     }
 
     private static int ammo(CommandSourceStack src, int count) {
-        ModularTurretEntity t = nearest(src);
+        AbstractTurretEntity t = nearest(src);
         if (t == null) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
@@ -238,17 +238,17 @@ public final class TurretDebugCommands {
         template.setCount(Math.min(count, template.getMaxStackSize()));
         // 用 handler 实际槽数，不用常量：旧 18 槽存档会 Slot 18 not in valid range 崩服
         int slots = t.getInventory().getSlots();
-        for (int i = ModularTurretEntity.SLOT_AMMO_START; i < slots; i++) {
+        for (int i = AbstractTurretEntity.SLOT_AMMO_START; i < slots; i++) {
             t.getInventory().setStackInSlot(i, template.copy());
         }
         reply(src, "已填充弹药槽 %d~%d：%s x%d",
-                ModularTurretEntity.SLOT_AMMO_START, slots - 1,
+                AbstractTurretEntity.SLOT_AMMO_START, slots - 1,
                 template.getHoverName().getString(), template.getCount());
         return 1;
     }
 
     private static int cool(CommandSourceStack src) {
-        ModularTurretEntity t = nearest(src);
+        AbstractTurretEntity t = nearest(src);
         if (t == null) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
@@ -264,7 +264,7 @@ public final class TurretDebugCommands {
      * <p>注意这只是给渲染/调试看分支用的，下一 tick 会被状态机覆盖。</p>
      */
     private static int forceState(CommandSourceStack src, String name) {
-        ModularTurretEntity t = nearest(src);
+        AbstractTurretEntity t = nearest(src);
         if (t == null) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
@@ -283,13 +283,13 @@ public final class TurretDebugCommands {
     private static int scan(CommandSourceStack src) {
         ServerLevel level = src.getLevel();
         var pos = src.getPosition();
-        List<ModularTurretEntity> turrets = level.getEntitiesOfClass(ModularTurretEntity.class,
+        List<AbstractTurretEntity> turrets = level.getEntitiesOfClass(AbstractTurretEntity.class,
                 new AABB(pos, pos).inflate(64.0D));
         if (turrets.isEmpty()) {
             err(src, "附近 64 格内没有炮塔");
             return 0;
         }
-        for (ModularTurretEntity t : turrets) {
+        for (AbstractTurretEntity t : turrets) {
             TurretWeaponId w = t.getWeaponId();
             int hostiles = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                     new AABB(t.position(), t.position()).inflate(w.sectorRadius),

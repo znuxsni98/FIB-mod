@@ -1,6 +1,6 @@
 package com.fib.fib.compat.jei;
 
-import com.fib.fib.blockentity.IceMakerBlockEntity;
+import com.fib.fib.init.blockentity.IceMakerBlockEntity;
 import com.fib.fib.init.block.ModBlocks;
 import com.fib.fib.init.recipe.custom.IceMakerRecipe;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;

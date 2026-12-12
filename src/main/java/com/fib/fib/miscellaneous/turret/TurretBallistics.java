@@ -325,4 +325,135 @@ public final class TurretBallistics {
             cursor = hit.getLocation().add(dir.scale(0.05D));
         }
     }
+
+    // ==================================================================
+    // v4：动态弹道提前量切换 & 手动接管朝向开火
+    // ==================================================================
+
+    public enum LeadModel {
+        /** 高速平直弹（308 / 50BMG / 5.56）：4 轮低延迟线性提前量 */
+        HIGH_SPEED_LINEAR,
+        /** 低速抛物线弹（煤球弹 / 无制导火箭）：重力补偿 + 急转衰减 */
+        PARABOLIC_GRAVITY,
+        /** 制导导弹（F 锁定火箭）：比例导引实时修正 */
+        PROPORTIONAL_GUIDANCE
+    }
+
+    /** 根据武器、弹种初速与是否已锁定自动选择提前量模型。 */
+    public static LeadModel selectLeadModel(TurretWeaponId weapon, double projectileSpeedPerTick, boolean guidedLock) {
+        if (weapon == TurretWeaponId.ROCKET && guidedLock) {
+            return LeadModel.PROPORTIONAL_GUIDANCE;
+        }
+        if (projectileSpeedPerTick < 1.8D || weapon == TurretWeaponId.ROCKET) {
+            return LeadModel.PARABOLIC_GRAVITY;
+        }
+        return LeadModel.HIGH_SPEED_LINEAR;
+    }
+
+    /**
+     * 动态计算炮塔瞄准点：
+     * <ul>
+     *   <li>高速弹：基于上一帧真实位移 pos - prevPos 进行 4 轮迭代线性提前；</li>
+     *   <li>低速抛物弹：反解重力下坠补偿并在目标急转时自动收敛提前权重防止甩飞；</li>
+     *   <li>制导导弹：直接指向目标当前中心，发射后由比例导引在空中修偏。</li>
+     * </ul>
+     */
+    public static Vec3 computeDynamicLead(
+            Vec3 muzzlePos,
+            LivingEntity target,
+            double projectileSpeedPerTick,
+            double gravityPerTick2,
+            TurretWeaponId weapon,
+            boolean guidedLock) {
+        LeadModel model = selectLeadModel(weapon, projectileSpeedPerTick, guidedLock);
+        Vec3 targetCenter = target.getBoundingBox().getCenter();
+        if (model == LeadModel.PROPORTIONAL_GUIDANCE) {
+            return targetCenter;
+        }
+        Vec3 frameVel = target.position().subtract(target.xo, target.yo, target.zo);
+        double speed = Math.max(0.25D, projectileSpeedPerTick);
+
+        if (model == LeadModel.HIGH_SPEED_LINEAR) {
+            double t = muzzlePos.distanceTo(targetCenter) / speed;
+            for (int i = 0; i < 4; i++) {
+                Vec3 pred = targetCenter.add(frameVel.scale(t));
+                t = muzzlePos.distanceTo(pred) / speed;
+            }
+            return targetCenter.add(frameVel.scale(t));
+        }
+
+        // 低速抛物线弹：重力补偿 + 急转衰减
+        double dist = muzzlePos.distanceTo(targetCenter);
+        double t = dist / speed;
+        // 若目标横向/纵向加速度大，收敛提前权重至 0.65 防止大幅甩飞
+        double turnDamp = frameVel.lengthSqr() > 0.25D ? 0.65D : 0.90D;
+        Vec3 pred = targetCenter.add(frameVel.scale(t * turnDamp));
+        double drop = 0.5D * gravityPerTick2 * t * t;
+        return pred.add(0.0D, drop, 0.0D);
+    }
+
+    /** 制导火箭弹飞行中比例导引修偏（返回更新后的速度矢量）。 */
+    public static Vec3 steerGuidedProjectile(Vec3 currentPos, Vec3 currentVel, LivingEntity lockedTarget, double maxTurnRad) {
+        if (lockedTarget == null || !lockedTarget.isAlive()) return currentVel;
+        double speed = Math.max(0.5D, currentVel.length());
+        Vec3 desiredDir = lockedTarget.getBoundingBox().getCenter().subtract(currentPos).normalize();
+        Vec3 curDir = currentVel.normalize();
+        double dot = Math.max(-1.0D, Math.min(1.0D, curDir.dot(desiredDir)));
+        double angle = Math.acos(dot);
+        if (angle <= maxTurnRad) {
+            return desiredDir.scale(speed);
+        }
+        double alpha = maxTurnRad / Math.max(1e-5D, angle);
+        return curDir.lerp(desiredDir, alpha).normalize().scale(speed);
+    }
+
+    /** 手动炮手模式沿准星方向直接开火（命中首个实体或方块）。 */
+    public static void fireManualRay(ServerLevel level, Entity shooter, TurretWeaponId weapon,
+                                     TurretAmmoType ammo, Vec3 from, Vec3 dir, double maxRange) {
+        fireManualRay(level, shooter, weapon, ammo, from, dir, maxRange, null);
+    }
+
+    public static void fireManualRay(ServerLevel level, Entity shooter, TurretWeaponId weapon,
+                                     TurretAmmoType ammo, Vec3 from, Vec3 dir, double maxRange,
+                                     @javax.annotation.Nullable net.minecraft.server.level.ServerPlayer operator) {
+        Vec3 norm = dir.normalize();
+        Vec3 end = from.add(norm.scale(maxRange));
+        shatterGlassAlongPath(level, from, end);
+
+        AABB search = new AABB(from, end).inflate(1.5D);
+        LivingEntity bestHit = null;
+        double bestDist = maxRange + 1.0D;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, search,
+                ent -> ent.isAlive() && ent != shooter)) {
+            var opt = e.getBoundingBox().inflate(0.35D).clip(from, end);
+            if (opt.isPresent()) {
+                double d = from.distanceTo(opt.get());
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestHit = e;
+                }
+            }
+        }
+        if (bestHit != null) {
+            var hitOpt = bestHit.getBoundingBox().inflate(0.35D).clip(from, end);
+            boolean headshot = hitOpt.isPresent() && hitOpt.get().y >= bestHit.getEyeY() - 0.18D;
+            fire(level, shooter, weapon, bestHit, ammo);
+            if (headshot && bestHit.isAlive()) {
+                bestHit.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET), baseDamage(weapon) * 0.5F);
+            }
+            if (operator != null) {
+                com.fib.fib.network.ModMessages.sendToPlayer(
+                        new com.fib.fib.network.packet.TurretHitFeedbackPacket(headshot), operator);
+            }
+        } else if (weapon == TurretWeaponId.ROCKET || ammo.explosive) {
+            var clip = level.clip(new net.minecraft.world.level.ClipContext(
+                    from, end,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    shooter));
+            if (clip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                explode(level, clip.getLocation(), shooter, 3.0F, baseDamage(weapon) * 0.6F, true);
+            }
+        }
+    }
 }

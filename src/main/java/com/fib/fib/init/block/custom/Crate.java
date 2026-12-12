@@ -1,7 +1,7 @@
 package com.fib.fib.init.block.custom;
 
 
-import com.fib.fib.blockentity.CrateBlockEntity;
+import com.fib.fib.init.blockentity.CrateBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;

@@ -15,9 +15,6 @@ import net.minecraftforge.fml.DistExecutor;
  */
 public final class FalloutClientEffectsAccess {
 
-    /** 服务端拿不到客户端状态时的返回值。 */
-    private static final boolean DEFAULT = true;
-
     private FalloutClientEffectsAccess() {
     }
 

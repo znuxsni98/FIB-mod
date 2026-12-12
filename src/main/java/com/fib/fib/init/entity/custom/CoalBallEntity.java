@@ -41,7 +41,7 @@ public class CoalBallEntity extends ThrowableItemProjectile {
     /** 范围伤害（作者指定 6 × 1.5 = 9）。 */
     public static final float SPLASH_DAMAGE = 9.0F;
     /** 范围半径（格）。作者指定 3。 */
-    public static final float SPLASH_RADIUS = 3.0F;
+    public static final float SPLASH_RADIUS = 4.5F;
 
     /** 手掷飞行速度（格/tick）。 */
     public static final double SHOOT_SPEED = 1.2D;

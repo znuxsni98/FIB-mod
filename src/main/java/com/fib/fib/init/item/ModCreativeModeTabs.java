@@ -59,6 +59,11 @@ public class ModCreativeModeTabs {
                         }
                         pOutput.accept(ModBlocks.ICE_MAKER.get());
                         pOutput.accept(ModBlocks.RADIO_STATION.get());
+
+                        // 【炮塔供电器】v4 新增，必须在这里手动 accept，
+                        // 否则创造模式找不到（本项目是逐个手写，不是自动收录）。
+                        pOutput.accept(ModBlocks.TURRET_POWER_SUPPLY.get());
+
                         pOutput.accept(ModBlocks.BOWL_BLOCK.get());
                         pOutput.accept(ModBlocks.ENGINEER_WORKBENCH.get());
                         pOutput.accept(ModBlocks.SCIENTISTS_EXPERIMENTAL_PLATFORM.get());

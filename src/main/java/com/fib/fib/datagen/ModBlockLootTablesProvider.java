@@ -35,6 +35,8 @@ public class ModBlockLootTablesProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.RU_MENG_DOLL.get());
         dropSelf(ModBlocks.ROTATING_WARNING_LIGHT.get());
         dropSelf(ModBlocks.RTG.get());
+        // 炮塔供电方块：炮塔 v5 重构新增，此前漏登记导致 runData 的 knownBlocks 校验直接失败
+        dropSelf(ModBlocks.TURRET_POWER_SUPPLY.get());
 
         // 核爆产物方块（手写战利品表在 data/fib_mod/loot_tables/blocks 下已有同名文件，
         // 这里仍然登记，保证 datagen 的 knownBlocks 校验不会报「缺表」）

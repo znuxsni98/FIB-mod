@@ -1,5 +1,6 @@
 package com.fib.fib.init.block.custom.nuke;
 
+import com.fib.fib.init.blockentity.CharredWoodPileBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -311,7 +312,7 @@ public class CharredWoodPileBlock extends Block implements net.minecraft.world.l
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(
             BlockPos pos, BlockState state) {
-        return new com.fib.fib.blockentity.CharredWoodPileBlockEntity(pos, state);
+        return new CharredWoodPileBlockEntity(pos, state);
     }
 
     @Override

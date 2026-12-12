@@ -89,6 +89,20 @@ public class ModBlocks {
 
       public static final RegistryObject<Block> RADIO_STATION =
             registryBlock("radio_station", () ->new Radio_Station(BlockBehaviour.Properties.of().noOcclusion()));
+
+      /**
+       * 炮塔供电器（v4）。
+       *
+       * <p>主动向 {@code TurretPowerSupplyBlockEntity.RADIUS} 格内的炮塔推送 FE，
+       * 替代旧的「炮塔扫描周围方块抽电」方案。</p>
+       */
+      public static final RegistryObject<Block> TURRET_POWER_SUPPLY =
+            registryBlock("turret_power_supply",
+                    () -> new com.fib.fib.init.block.custom.TurretPowerSupplyBlock(
+                            BlockBehaviour.Properties.of()
+                                    .noOcclusion()
+                                    .strength(3.5F, 6.0F)));
+
       
       public static final RegistryObject<Block> BOWL_BLOCK =
             registryBlock("bowl_block", () ->new Bowl_Block(BlockBehaviour.Properties.of().noOcclusion()));

@@ -41,7 +41,16 @@ public class ModEntities {
     public static final RegistryObject<EntityType<CoalBallEntity>> COAL_BALL =
             ENTITIES.register("coal_ball", () ->
                     EntityType.Builder.<CoalBallEntity>of(CoalBallEntity::new, MobCategory.MISC)
-                            .sized(0.2F, 0.2F)
+                            // 【碰撞箱】作者指定 <b>1.2 格</b>。
+                            //
+                            // 演变过程：0.2（太细，高速飞行常从敌人身侧穿过）
+                            //   → 0.6（改善，但远距离仍不够）
+                            //   → <b>1.2</b>（当前，接近一整个方块，命中判定足够宽松）。
+                            //
+                            // 注意：碰撞箱变大会让它在视觉上"提前"炸开 ——
+                            // 因为碰撞从边缘就开始算。1.2 格的实际效果相当于
+                            // 目标身上任何一点进入煤球中心 0.6 格范围即触发。
+                            .sized(1.2F, 1.2F)
                             .clientTrackingRange(64)
                             .updateInterval(2)
                             .build("coal_ball")
@@ -78,7 +87,7 @@ public class ModEntities {
     /**
      * 模块化炮塔。
      *
-     * <p>碰撞箱按作者要求取 <b>1.0 × 1.25</b>。</p>
+     * <p>碰撞箱 <b>1.0 × 1.25</b>。</p>
      *
      * <p><b>注意</b>：模型实测包围盒 X 约 1.80 格、Z 约 2.30 格（枪管伸出）、Y 高 1.56 格，
      * 都<b>大于</b>碰撞箱。也就是说枪管与小臂会露在碰撞箱外——

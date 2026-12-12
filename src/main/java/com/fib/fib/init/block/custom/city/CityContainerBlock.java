@@ -1,6 +1,6 @@
 package com.fib.fib.init.block.custom.city;
 
-import com.fib.fib.blockentity.CityContainerBlockEntity;
+import com.fib.fib.init.blockentity.CityContainerBlockEntity;
 import com.fib.fib.init.block.base.HorizontalModelBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Containers;

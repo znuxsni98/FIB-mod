@@ -70,9 +70,36 @@ public class CoalBallItem extends Item
      * </ul>
      * <p>这样弹药盒会按 index 里的 {@code name} 键显示「煤球弹」，
      * 既不是 308 也不是 12。</p>
+     *
+     * <h3>2026-12-07：改为从配置文件读取</h3>
+     * <p>作者要求「各种炮对应的子弹 id 放在配置文件中」。
+     * 现在默认值仍是 {@code fib_mod:coal_ball}，但可在
+     * {@code config/fib_mod-turret.toml} 的 {@code [ammo].coal_ball} 改。</p>
+     *
+     * <p>注意这里从 {@code static final} 改成<b>方法</b> ——
+     * 因为配置在类初始化之后才加载，静态常量会读到未初始化值。</p>
      */
-    public static final ResourceLocation AMMO_ID =
-            new ResourceLocation("fib_mod", "coal_ball");
+    public static ResourceLocation ammoId() {
+        String id;
+        try {
+            id = com.fib.fib.miscellaneous.turret.TurretConfig.coalBallAmmoIdString();
+        } catch (Throwable ignored) {
+            id = "fib_mod:coal_ball";
+        }
+        if (id == null || id.isBlank()) {
+            id = "fib_mod:coal_ball";
+        }
+        return new ResourceLocation(id);
+    }
+
+    /**
+     * 兼容旧调用的常量名。
+     *
+     * @deprecated 配置可能变化，请改用 {@link #ammoId()}。
+     *             保留它只为不破坏已有引用点的编译。
+     */
+    @Deprecated
+    public static final ResourceLocation AMMO_ID = new ResourceLocation("fib_mod", "coal_ball");
 
     /** NBT 键：记录单发弹药的口径（与 TACZ 的 AmmoId 字段对齐）。 */
     private static final String TAG_AMMO_ID = "AmmoId";

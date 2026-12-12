@@ -1,7 +1,7 @@
 package com.fib.fib.client.model;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.blockentity.CharredWoodPileBlockEntity;
+import com.fib.fib.init.blockentity.CharredWoodPileBlockEntity;
 import com.fib.fib.init.block.custom.nuke.CharredWoodPileBlock;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;

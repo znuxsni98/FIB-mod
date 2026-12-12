@@ -1,6 +1,6 @@
 package com.fib.fib.gui.container.menu;
 
-import com.fib.fib.init.entity.custom.ModularTurretEntity;
+import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -14,16 +14,16 @@ import net.minecraftforge.items.ItemStackHandler;
  */
 public class TurretContainerAdapter implements Container {
 
-    private final ModularTurretEntity turret;
+    private final AbstractTurretEntity turret;
     private final ItemStackHandler handler;
 
-    public TurretContainerAdapter(ModularTurretEntity turret) {
+    public TurretContainerAdapter(AbstractTurretEntity turret) {
         this.turret = turret;
         this.handler = turret.getInventory();
     }
 
     /** 关联的炮塔实体（GUI 设置面板需要读它）。 */
-    public ModularTurretEntity getTurret() {
+    public AbstractTurretEntity getTurret() {
         return this.turret;
     }
 
@@ -51,12 +51,12 @@ public class TurretContainerAdapter implements Container {
      * 容器的单格上限。
      *
      * <p>{@link Container} 默认返回 64。弹药格的上限由
-     * {@code ModularTurretEntity.AMMO_STACK_LIMIT}（128）决定，
+     * {@code AbstractTurretEntity.AMMO_STACK_LIMIT}（128）决定，
      * 这里必须同步，否则 {@code Slot} 在合并物品时仍按 64 截断。</p>
      */
     @Override
     public int getMaxStackSize() {
-        return Math.max(64, ModularTurretEntity.AMMO_STACK_LIMIT);
+        return Math.max(64, AbstractTurretEntity.AMMO_STACK_LIMIT);
     }
 
     @Override

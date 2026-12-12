@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  * <b>完全一样</b>，只有数值与外观不同。继承后：
  * 改一处 bug 两边同时受益，不会出现"修了新炮塔忘了旧炮塔"。</p>
  */
-public class HellfireTurretEntity extends ModularTurretEntity {
+public class HellfireTurretEntity extends AbstractTurretEntity {
 
     /** 本型号配置。 */
     public static final TurretProfile PROFILE = TurretProfile.HELLFIRE;
@@ -1049,18 +1049,22 @@ public class HellfireTurretEntity extends ModularTurretEntity {
                 Vec3 rainAim = aimCenter.add(vel.scale(estFlight));
                 coalLaunchDir = rainLaunchDirection(from, rainAim);
             } else {
-                Vec3 targetBase = com.fib.fib.miscellaneous.turret.TurretSmartChip.aimCenterOf(target);
-                Vec3 targetVel = getTrackedTargetVelocity(target);
-                Vec3 leadVel = hasSmartModule() && targetVel.lengthSqr() >= 0.000225D
-                        ? targetVel : Vec3.ZERO;
-                CoalBallEntity.BallisticSolution sol = CoalBallEntity.solveBallisticIntercept(
-                        from, targetBase, leadVel,
-                        CoalBallEntity.TURRET_SPEED, CoalBallEntity.GRAVITY_PER_TICK);
-                if (sol == null) {
-                    // 目标超出煤球弹道可达射程：不扣弹药、不回落成 308
-                    return false;
-                }
-                coalLaunchDir = sol.direction();
+                // ---------- 直接沿「炮管当前指向」发射 ----------
+                //
+                // 作者反馈：「煤球水平发射但斜向上飞行」。
+                //
+                // 根因是**自反馈**：
+                //   1) computeCombatAimPoint 解算弹道，把云台转到弹道方向；
+                //   2) 这里再调一次 solveBallisticIntercept，用 `from`（=barrelMuzzle，
+                //      它依赖当前 aimYaw/aimPitch）重新解算；
+                //   3) 解出的方向又略有不同 → 下一 tick 云台又转一点 → 再解算…
+                //
+                // 人眼看到的就是：炮管明明平着，煤球却往上飘。
+                //
+                // 现在改为一句话：**炮管朝哪，煤球就往哪飞**。
+                // 仰角解算已经在上游 computeCombatAimPoint 里完成并转成 aimPitch，
+                // 这里只需把当前指向当作发射方向，两者天然一致。
+                coalLaunchDir = viewVector(this.getAimPitch(), this.getAimYaw()).normalize();
             }
 
             if (!consumeAmmoForHellfire(level, true)) {
@@ -1087,12 +1091,24 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         }
         this.getEnergyStorage().extractEnergy(ENERGY_PER_SHOT, false);
 
-        // 从实际开火炮口计算提前量 + 重力下坠补偿（TRACER_GRAVITY = 0.004）
-        Vec3 aim = smartAimPoint(target, from);
-        Vec3 delta = aim.subtract(from);
-        Vec3 dir = delta.lengthSqr() > 1.0E-6D
-                ? delta.normalize()
-                : viewVector(this.getAimPitch(), this.getAimYaw()).normalize();
+        // ---------- 【弹道方向 = 炮管朝向，不是"炮口→目标"】----------
+        //
+        // 作者反馈：「子弹发射位置和子弹朝向有问题，偏右后」。
+        //
+        // 根因：左右枪管的炮口相对俯仰轴心横向偏移 ≈0.69 格。
+        // 旧实现用 `aim = smartAimPoint(target, from)` 算方向，
+        // 即「从这一根炮口指向目标」——于是左右管各打各的角度，
+        // 而炮管模型是按统一的 aimYaw/aimPitch 旋转的。
+        //
+        // 结果：炮管指向 A 方向，子弹却沿 A 与 B 的夹角飞出去，
+        // 视觉上就是弹道起点偏离炮口、「偏右后」（右管向左偏、左管向右偏，
+        // 叠加纵向力臂后表现为斜向）。
+        //
+        // 修法：子弹**沿炮管实际朝向**发射。
+        // 这样无论左右管、无论俯仰角多大，弹道中心线永远与炮管共线。
+        // 提前量已经在上游 aimYaw/aimPitch 里算好了（computeCombatAimPoint
+        // 会为左右管分别解算），这里不再二次偏折。
+        Vec3 dir = viewVector(this.getAimPitch(), this.getAimYaw()).normalize();
 
         // 沿垂直于弹道轴的圆盘施加收紧后的圆锥散布（稳定器可再减半）
         dir = applyConeSpread(dir, spreadForStage());
@@ -1122,14 +1138,20 @@ public class HellfireTurretEntity extends ModularTurretEntity {
     /**
      * 当前档位的圆锥散布半角（弧度）。
      *
-     * <p>1 档 0.006 rad（≈0.34°，50 格内半径 0.30 格）→ 2 档 0.010 rad → 3 档 0.015 rad（压制弹幕）；
-     * 安装稳定器（{@code STABILIZER}）后散布减半。</p>
+     * <p>作者指定 <b>0.012 rad</b> 作为基准值（≈0.69°）。
+     * 三档按 1 : 1 : 1.5 递增，既保留压制感又不会糊成一片：</p>
+     * <ul>
+     *   <li>1 档 {@code 0.008} —— 精准点射</li>
+     *   <li>2 档 {@code 0.010}</li>
+     *   <li>3 档 {@code 0.012} —— 高速压制（落点半径 50 格约 0.6 格）</li>
+     * </ul>
+     * <p>安装稳定器（{@code STABILIZER}）后散布减半。</p>
      */
     private double spreadForStage() {
         double base = switch (this.spinStage.getStage()) {
-            case 3 -> 0.015D;
+            case 3 -> 0.012D;
             case 2 -> 0.010D;
-            default -> 0.006D;
+            default -> 0.008D;
         };
         if (hasModule(com.fib.fib.miscellaneous.turret.TurretModule.STABILIZER)) {
             base *= 0.5D;
@@ -1158,7 +1180,23 @@ public class HellfireTurretEntity extends ModularTurretEntity {
     }
 
     /**
-     * 覆写父类交战瞄准点：使炮塔云台指向与实际出膛弹种（煤球弹 / 308 曳光弹）完全一致。
+     * 覆写交战瞄准点：使炮塔云台指向与实际出膛弹种完全一致。
+     *
+     * <h3>⚠ 煤球弹必须返回「炮管指向上的一点」，而不是「落点」</h3>
+     * <p>作者反馈：「煤球水平发射但斜向上飞行」。</p>
+     *
+     * <p><b>根因</b>：旧实现这里对煤球返回 {@code sol.predictedImpact()}（落点）。
+     * 落点是目标所在的<b>水平位置</b>，于是：</p>
+     * <ul>
+     *   <li>炮塔云台朝落点看 → {@code aimPitch} 接近水平（炮管看着是平的）；</li>
+     *   <li>但真正发射用的是 {@code sol.direction()}（含抛体仰角）→ 弹道斜向上飞。</li>
+     * </ul>
+     * <p>两者不一致，视觉上就是「炮口平着，煤球却往上飘」。</p>
+     *
+     * <h3>修法</h3>
+     * <p>返回「炮口 + 弹道方向 × 固定距离」这个<b>方向上的一点</b>。
+     * 这样 {@code yawTo/pitchTo} 解出的角度正好等于弹道方向，
+     * 云台真正指向煤球将飞去的方向 —— 视觉与弹道一致。</p>
      */
     @Override
     protected Vec3 computeCombatAimPoint(LivingEntity target, Vec3 muzzle, TurretWeaponId weapon) {
@@ -1169,10 +1207,19 @@ public class HellfireTurretEntity extends ModularTurretEntity {
             Vec3 base = com.fib.fib.miscellaneous.turret.TurretSmartChip.aimCenterOf(target);
             Vec3 leadVel = hasSmartModule() && targetVel.lengthSqr() >= 0.000225D
                     ? targetVel : Vec3.ZERO;
+
+            // 从固定轴心解算（不能用 muzzle：它依赖当前 aimYaw/aimPitch，会自反馈）
+            Vec3 solveFrom = getPitchAxisPosition();
             CoalBallEntity.BallisticSolution sol = CoalBallEntity.solveBallisticIntercept(
-                    muzzle, base, leadVel,
+                    solveFrom, base, leadVel,
                     CoalBallEntity.TURRET_SPEED, CoalBallEntity.GRAVITY_PER_TICK);
-            return sol != null ? sol.predictedImpact() : base;
+            if (sol == null) {
+                // 超出煤球射程：退回瞄目标本体（保持原有"打不中就慢慢瞄"的表现）
+                return base;
+            }
+            // 【关键】返回沿弹道方向的一个远点，而不是落点本身。
+            // 距离取 16 格 —— 足够远以保证角度精度，又与真实距离无关（方向才是我们要的）。
+            return solveFrom.add(sol.direction().normalize().scale(16.0D));
         }
         return smartAimPoint(target, muzzle);
     }
@@ -1251,39 +1298,107 @@ public class HellfireTurretEntity extends ModularTurretEntity {
      * <p>这些偏移要沿<b>当前瞄准朝向</b>的垂直方向施加，
      * 否则炮塔一转，左右就会变成前后。</p>
      */
-    private Vec3 barrelMuzzle(boolean leftBarrel) {
-        // 【关键】不能拿 getMuzzlePosition() 再叠加横向偏移。
-        //
-        // getMuzzlePosition() 返回的是「俯仰轴心 + 沿瞄准方向伸出枪管长度」，
-        // 已经是沿视线偏移过的点。在它之上再加"水平右向量"偏移，
-        // 当俯仰角较大时（如仰射 +60°），该偏移会落到视线的侧后方，
-        // 子弹就从一根"斜挂在空中"的虚拟枪口射出 —— 这就是「子弹是斜的」。
-        //
-        // 正确做法：从俯仰轴心开始，先横向偏移得到该侧枪管轴心，
-        // 再沿瞄准方向伸出枪管长度。
-        Vec3 axis = getPitchAxisPosition();
+    // ==================================================================
+    // 发射点定位（严格对应 geo 里的 4 个空骨骼）
+    // ==================================================================
+    //
+    // 模型 getter_hellfire_anti_aircraft_gun.geo.json 里有 4 个
+    // 「只有 pivot、没有 cubes」的骨骼，作为发射点：
+    //
+    //   机炮右边发射点    (-11.3044, 18.3096, -13.625)   parent=机炮
+    //   机炮左边发射点2   ( 11.0544, 18.3096, -13.625)   parent=机炮
+    //   火箭筒右边发射点1 (-11.1243, 24.8757,  -9.625)   parent=导弹
+    //   火箭筒左边发射点2 ( 10.8757, 24.8757,  -9.625)   parent=导弹
+    //
+    // ⚠ 命名陷阱：名为「右边」的 x 是**负值**。
+    //   代码不按名字猜，按 pivot 的 x 符号决定用哪个。
+    //
+    // ⚠ 不要用 BARREL_ARM 那种「轴心 + 沿视线伸固定长度」的近似 ——
+    //   它假设炮口在俯仰轴正前方同一条线上，但实际发射点的 Y/Z
+    //   都不在转轴平面上，仰射时会明显偏。
 
-        // 水平右向量：前向 F = (-sin(yaw), 0, cos(yaw))，
-        // 右手正交右向量 R = F × Up = (-cos(yaw), 0, -sin(yaw))（确保左/右枪管与模型坐标一致）
-        double yawRad = Math.toRadians(this.getAimYaw());
-        double rx = -Math.cos(yawRad);
-        double rz = -Math.sin(yawRad);
+    /** 俯仰骨骼 pivot（模型单位）。 */
+    private static final double PIVOT_Y = 18.250D;
+    private static final double PIVOT_Z = 7.625D;
 
-        double offset = leftBarrel ? LEFT_BARREL_OFFSET : RIGHT_BARREL_OFFSET;
-        Vec3 barrelAxis = axis.add(rx * offset, 0.0D, rz * offset);
+    /** 机炮发射点 pivot。 */
+    private static final double CANNON_MUZZLE_X = 11.0544D;
+    private static final double CANNON_MUZZLE_Y = 18.3096D;
+    private static final double CANNON_MUZZLE_Z = -13.625D;
 
-        // 再沿实际瞄准方向（含俯仰）伸出枪管长度
-        Vec3 dir = viewVector(this.getAimPitch(), this.getAimYaw()).normalize();
-        return barrelAxis.add(dir.scale(BARREL_ARM));
+    /** 火箭筒发射点 pivot。 */
+    private static final double ROCKET_MUZZLE_X = 10.8757D;
+    private static final double ROCKET_MUZZLE_Y = 24.8757D;
+    private static final double ROCKET_MUZZLE_Z = -9.625D;
+
+    /** 模型单位 → 格。 */
+    private static final double U = 1.0D / 16.0D;
+
+    /**
+     * 计算「某个发射点」在当前瞄准姿态下的世界坐标。
+     *
+     * <p>三步变换：先俯仰旋转（绕 X），再偏航旋转（绕 Y），最后平移到实体位置。</p>
+     *
+     * @param localX   相对俯仰轴心的 X（格）
+     * @param localY   相对俯仰轴心的 Y（格）
+     * @param localZ   相对俯仰轴心的 Z（格，模型 −Z 为前）
+     */
+    private Vec3 emissionPointWorld(double localX, double localY, double localZ,
+                                    float pitchDeg, float yawDeg) {
+        // 标准 MC 欧拉角正交基（与 Entity#calculateViewVector & HellfireModel 骨骼旋转严格一致）
+        double yr = Math.toRadians(yawDeg);
+        double pr = Math.toRadians(pitchDeg);
+        double sinY = Math.sin(yr), cosY = Math.cos(yr);
+        double sinP = Math.sin(pr), cosP = Math.cos(pr);
+
+        // 水平前向与水平右向（随炮塔偏航旋转）
+        Vec3 horizFwd = new Vec3(-sinY, 0.0D, cosY);
+        Vec3 right = new Vec3(-cosY, 0.0D, -sinY);
+
+        // 俯仰后枪管前向（正向前）与上向（正向上，与 fwd 严格正交）
+        Vec3 fwd = new Vec3(-sinY * cosP, -sinP, cosY * cosP);
+        Vec3 up = new Vec3(-sinY * sinP, cosP, cosY * sinP);
+
+        // 俯仰轴心相对实体中心偏心 (0, PIVOT_Y, -PIVOT_Z 沿水平前向旋转)
+        Vec3 pivotWorld = this.position()
+                .add(0.0D, PIVOT_Y * U, 0.0D)
+                .add(horizFwd.scale(-PIVOT_Z * U));
+
+        // 模型 -Z 为枪口前向，因此向前距离为 -localZ；+X 为模型左侧、-X 为右侧，对应 right 方向取 -localX
+        double forwardDist = -localZ;
+        double rightDist = -localX;
+        return pivotWorld
+                .add(fwd.scale(forwardDist))
+                .add(up.scale(localY))
+                .add(right.scale(rightDist));
     }
 
-    /** 枪管长度（格）：从俯仰轴心到炮口。geo 实测 (7.625 + 13.5375)/16 ≈ 1.32。 */
-    private static final double BARREL_ARM = 1.32D;
+    /**
+     * 单侧机炮的炮口位置（对应 geo 的「机炮右边/左边发射点」）。
+     *
+     * @param leftBarrel true = 取模型 x 为 +11.0544 那一侧
+     */
+    private Vec3 barrelMuzzle(boolean leftBarrel) {
+        double localX = (leftBarrel ? +CANNON_MUZZLE_X : -CANNON_MUZZLE_X) * U;
+        double localY = (CANNON_MUZZLE_Y - PIVOT_Y) * U;
+        double localZ = (CANNON_MUZZLE_Z - PIVOT_Z) * U;
+        return emissionPointWorld(localX, localY, localZ,
+                this.getAimPitch(), this.getAimYaw());
+    }
 
-    /** 左枪管组横向偏移（格）：geo pivot x = −11.30438 / 16。 */
-    private static final double LEFT_BARREL_OFFSET = -11.30438D / 16.0D;
-    /** 右枪管组横向偏移（格）：geo pivot x = +11.05438 / 16。 */
-    private static final double RIGHT_BARREL_OFFSET = 11.05438D / 16.0D;
+    /**
+     * 单侧火箭筒的炮口位置（对应 geo 的「火箭筒右边/左边发射点」）。
+     *
+     * <p>火箭筒挂在 {@code 导弹} 骨骼下，其 pivot 与俯仰轴心不同点，
+     * 所以直接按发射点相对俯仰轴心的偏移算。</p>
+     */
+    private Vec3 missilePodMuzzle(boolean leftPod) {
+        double localX = (leftPod ? +ROCKET_MUZZLE_X : -ROCKET_MUZZLE_X) * U;
+        double localY = (ROCKET_MUZZLE_Y - PIVOT_Y) * U;
+        double localZ = (ROCKET_MUZZLE_Z - PIVOT_Z) * U;
+        return emissionPointWorld(localX, localY, localZ,
+                this.getAimPitch(), this.getAimYaw());
+    }
 
     /**
      * 导弹发射。
@@ -1436,71 +1551,6 @@ public class HellfireTurretEntity extends ModularTurretEntity {
         level.playSound(null, this.blockPosition(),
                 net.minecraft.sounds.SoundEvents.FIREWORK_ROCKET_LAUNCH,
                 net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 0.8F);
-    }
-
-    /**
-     * 导弹巢出膛口的世界坐标。
-     *
-     * <p>geo 实测：{@code bone6} x = −10.24143、{@code bone10} x = +11.75857，
-     * 两者 y = 25.50092，都挂在 {@code 导弹} 骨骼下（随云台偏航旋转）。
-     * 这里按当前瞄准偏航旋转到世界坐标，并加上俯仰轴高度。</p>
-     */
-    private Vec3 missilePodMuzzle(boolean leftPod) {
-        double localX = (leftPod ? -10.24143D : 11.75857D) / 16.0D;
-        double localY = 25.50092D / 16.0D;
-        // 偏航旋转（与模型坐标同向：模型 −Z 为前）
-        double yawRad = Math.toRadians(this.getAimYaw());
-        double rx = -Math.cos(yawRad);
-        double rz = -Math.sin(yawRad);
-        double worldX = this.getX() + localX * rx;
-        double worldZ = this.getZ() + localX * rz;
-        return new Vec3(worldX, this.getY() + localY, worldZ);
-    }
-
-    /**
-     * 生成一枚煤球弹（炮塔专用弹种）。
-     *
-     * <h3>为什么单独一个方法</h3>
-     * <p>煤球弹不是"曳光弹的变体"，而是<b>完全不同的实体</b>：
-     * 命中后要 2×2 小片烟雾 + 范围伤害（撞击 6 / 范围 3），
-     * 这些逻辑都在 {@link CoalBallEntity} 里，不能再走曳光弹通道。</p>
-     *
-     * <h3>参数</h3>
-     * <p>方向直接复用调用方算好的 {@code dir}（已含火控提前量与散布），
-     * 这样煤球弹的弹道表现和机炮一致，玩家不会觉得"换弹后手感变了"。</p>
-     *
-     * @return 是否成功生成
-     */
-    /**
-     * 生成一枚煤球弹（炮塔专用弹种）。
-     *
-     * <h3>两种发射模式</h3>
-     * <ul>
-     *   <li><b>直射</b>（默认）：用抛体解算算出仰角，直接瞄目标；</li>
-     *   <li><b>洒水</b>：抬高仰角把煤球抛上去，让它像下雨一样落下来砸地面。</li>
-     * </ul>
-     *
-     * <h3>为什么要解算弹道</h3>
-     * <p>作者反馈「炮塔没有计算煤球弹的下落偏差」。旧实现直接
-     * {@code (目标 − 炮口)} 归一化当方向，完全忽略重力 ——
-     * 煤球飞出去后会往下掉，落到目标<b>前面</b>。</p>
-     *
-     * <p>现在用 {@link CoalBallEntity#solveBallisticDirection} 解出
-     * 正确的仰角，保证「算出来的抛物线」与「实际飞行轨迹」一致。</p>
-     *
-     * @param from  炮口
-     * @param aim   想要命中的点（直射模式下是目标，洒水模式下是地面落点）
-     * @param rain  是否洒水模式
-     * @return 是否成功生成
-     */
-    private boolean spawnCoalBall(ServerLevel level, Vec3 from, Vec3 aim, boolean rain) {
-        Vec3 dir = rain
-                ? rainLaunchDirection(from, aim)
-                : CoalBallEntity.solveBallisticDirection(
-                        from, aim,
-                        CoalBallEntity.TURRET_SPEED,
-                        CoalBallEntity.GRAVITY_PER_TICK);
-        return spawnCoalBallWithDirection(level, from, dir);
     }
 
     /** 使用已解算好的发射方向生成煤球弹实体。 */

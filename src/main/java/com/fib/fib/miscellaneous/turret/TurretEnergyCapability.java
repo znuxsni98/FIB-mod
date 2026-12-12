@@ -1,7 +1,7 @@
 package com.fib.fib.miscellaneous.turret;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.entity.custom.ModularTurretEntity;
+import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * {@code ForgeCapabilities.ENERGY} 找它，找不到就会认为「这实体不收电」。</p>
  *
  * <p>注册在 {@code AttachCapabilitiesEvent<Entity>} 上，只对
- * {@link ModularTurretEntity} 生效。</p>
+ * {@link AbstractTurretEntity} 生效。</p>
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class TurretEnergyCapability {
@@ -35,7 +35,7 @@ public final class TurretEnergyCapability {
 
     @SubscribeEvent
     public static void onAttachCapabilities(AttachCapabilitiesEvent<net.minecraft.world.entity.Entity> event) {
-        if (!(event.getObject() instanceof ModularTurretEntity turret)) {
+        if (!(event.getObject() instanceof AbstractTurretEntity turret)) {
             return;
         }
         event.addCapability(KEY, new Provider(turret));
@@ -48,7 +48,7 @@ public final class TurretEnergyCapability {
      * <p>Forge 在 {@code Entity} 的<b>构造函数内部</b>就调用了
      * {@code gatherCapabilities()}（反编译确认：{@code Entity.<init>} 末尾）。</p>
      * <pre>
-     *   ModularTurretEntity(...) {
+     *   AbstractTurretEntity(...) {
      *       super(type, level);      ← 这里就 gatherCapabilities()
      *       this.energy = new ...;   ← 我们的电池在这之后才赋值
      *   }
@@ -63,10 +63,10 @@ public final class TurretEnergyCapability {
      */
     public static final class Provider implements ICapabilityProvider {
 
-        private final ModularTurretEntity turret;
+        private final AbstractTurretEntity turret;
         private final LazyOptional<IEnergyStorage> energy;
 
-        Provider(ModularTurretEntity turret) {
+        Provider(AbstractTurretEntity turret) {
             this.turret = turret;
             this.energy = LazyOptional.of(() -> new TurretEnergyStorageView(turret));
         }
@@ -90,14 +90,14 @@ public final class TurretEnergyCapability {
      */
     private static final class TurretEnergyStorageView implements IEnergyStorage {
 
-        private final ModularTurretEntity turret;
+        private final AbstractTurretEntity turret;
 
-        TurretEnergyStorageView(ModularTurretEntity turret) {
+        TurretEnergyStorageView(AbstractTurretEntity turret) {
             this.turret = turret;
         }
 
         /** 取当前电池；实体已失效时返回 null。 */
-        private ModularTurretEntity.TurretEnergyStorage storage() {
+        private AbstractTurretEntity.TurretEnergyStorage storage() {
             if (this.turret.isRemoved()) {
                 return null;
             }

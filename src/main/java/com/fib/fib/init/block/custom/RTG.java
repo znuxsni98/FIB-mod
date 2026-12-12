@@ -1,6 +1,6 @@
 package com.fib.fib.init.block.custom;
 
-import com.fib.fib.blockentity.RTGBlockEntity;
+import com.fib.fib.init.blockentity.RTGBlockEntity;
 import com.fib.fib.init.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,15 +28,34 @@ import org.jetbrains.annotations.Nullable;
 /**
  * RTG 同位素热发电机方块。
  * <p>
- * 具备水平朝向 ({@code facing}) 与工作发光状态 ({@code lit})，
- * 绑定 {@link RTGBlockEntity} 根据环境温度持续发电并向左侧输出能量。
+ * 具备六向朝向 ({@code facing}) 与工作发光状态 ({@code lit})，
+ * 绑定 {@link RTGBlockEntity} 根据环境温度持续发电，并向<b>模型底部</b>输出能量。
  */
 public class RTG extends BaseEntityBlock {
 
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** 六向朝向：up / down / north / south / east / west。 */
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
-    private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 15.5, 15);
+    /**
+     * 各朝向的碰撞/选中箱。
+     * <p>
+     * 模型是竖直建模的（底座在 y=0~2.5，顶盖在 y=14~15.5），{@code FACING} 指向顶盖方向，
+     * 也就是模型的 +Y；底座贴在 FACING 的反面，机体沿 FACING 方向伸出 15.5 格。
+     * <p>
+     * 所以每个朝向的箱子都按「贴在反面、伸出 15.5 格」推导，不能共用一个竖直箱：
+     * 贴墙/吊顶放置时模型会被 x:90 / x:180 倾倒，若选中框仍竖直就会和模型错位。
+     */
+    private static final VoxelShape[] SHAPES = new VoxelShape[6];
+
+    static {
+        SHAPES[Direction.DOWN.ordinal()] = Block.box(1, 0.5, 1, 15, 16, 15);
+        SHAPES[Direction.UP.ordinal()] = Block.box(1, 0, 1, 15, 15.5, 15);
+        SHAPES[Direction.NORTH.ordinal()] = Block.box(1, 1, 0.5, 15, 15, 16);
+        SHAPES[Direction.SOUTH.ordinal()] = Block.box(1, 1, 0, 15, 15, 15.5);
+        SHAPES[Direction.WEST.ordinal()] = Block.box(0.5, 1, 1, 16, 15, 15);
+        SHAPES[Direction.EAST.ordinal()] = Block.box(0, 1, 1, 15.5, 15, 15);
+    }
 
     public RTG(Properties pProperties) {
         super(pProperties);
@@ -48,7 +67,7 @@ public class RTG extends BaseEntityBlock {
     @Override
     public @NotNull VoxelShape getShape(@NotNull BlockState pState, @NotNull BlockGetter pLevel,
                                         @NotNull BlockPos pPos, @NotNull CollisionContext pContext) {
-        return SHAPE;
+        return SHAPES[pState.getValue(FACING).ordinal()];
     }
 
     @Override
@@ -63,7 +82,8 @@ public class RTG extends BaseEntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext pContext) {
-        return this.defaultBlockState().setValue(FACING, pContext.getHorizontalDirection().getOpposite());
+        // 6 向：取玩家放置时点击的面作为朝向
+        return this.defaultBlockState().setValue(FACING, pContext.getClickedFace());
     }
 
     @Override

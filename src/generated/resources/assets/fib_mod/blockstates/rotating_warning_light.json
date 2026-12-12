@@ -1,28 +1,108 @@
 {
   "variants": {
-    "facing=down": {
+    "face=ceiling,facing=east,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=east,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=north,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=north,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=south,lit=false": {
       "model": "fib_mod:block/rotating_warning_light",
       "x": 180
     },
-    "facing=east": {
+    "face=ceiling,facing=south,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 180
+    },
+    "face=ceiling,facing=west,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light",
+      "x": 180,
+      "y": 90
+    },
+    "face=ceiling,facing=west,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 180,
+      "y": 90
+    },
+    "face=floor,facing=east,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light",
+      "y": 90
+    },
+    "face=floor,facing=east,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "y": 90
+    },
+    "face=floor,facing=north,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light"
+    },
+    "face=floor,facing=north,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit"
+    },
+    "face=floor,facing=south,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light",
+      "y": 180
+    },
+    "face=floor,facing=south,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "y": 180
+    },
+    "face=floor,facing=west,lit=false": {
+      "model": "fib_mod:block/rotating_warning_light",
+      "y": 270
+    },
+    "face=floor,facing=west,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "y": 270
+    },
+    "face=wall,facing=east,lit=false": {
       "model": "fib_mod:block/rotating_warning_light",
       "x": 90,
       "y": 90
     },
-    "facing=north": {
+    "face=wall,facing=east,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=north,lit=false": {
       "model": "fib_mod:block/rotating_warning_light",
       "x": 90
     },
-    "facing=south": {
+    "face=wall,facing=north,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 90
+    },
+    "face=wall,facing=south,lit=false": {
       "model": "fib_mod:block/rotating_warning_light",
       "x": 90,
       "y": 180
     },
-    "facing=up": {
-      "model": "fib_mod:block/rotating_warning_light"
+    "face=wall,facing=south,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
+      "x": 90,
+      "y": 180
     },
-    "facing=west": {
+    "face=wall,facing=west,lit=false": {
       "model": "fib_mod:block/rotating_warning_light",
+      "x": 90,
+      "y": 270
+    },
+    "face=wall,facing=west,lit=true": {
+      "model": "fib_mod:block/rotating_warning_light_lit",
       "x": 90,
       "y": 270
     }

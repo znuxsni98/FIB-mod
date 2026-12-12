@@ -120,15 +120,37 @@ public enum TurretWeaponId {
     /**
      * 本武器吃的 TACZ 弹药 id。
      *
+     * <h3>优先级：配置文件 &gt; 枚举默认值</h3>
+     * <p>作者要求「各种炮对应的子弹 id 放在配置文件中」—— 换枪包时
+     * 只需改 {@code config/fib_mod-turret.toml} 的 {@code [ammo]} 段，
+     * 不用重新编译模组。</p>
+     *
+     * <p>枚举里的 {@link #taczAmmoId} 现在是<b>兜底默认值</b>：
+     * 配置读取失败（未加载 / 出错）时回落到它，保证永远有一个可用值。</p>
+     *
+     * <p><b>注意</b>：改配置后需要重启游戏 —— 运行期热改会让
+     * 已经装填在炮塔里的弹药突然「口径不匹配」。</p>
+     *
      * @return {@code null} 表示不吃 TACZ 弹药（纯手写数值）
      */
     public net.minecraft.resources.ResourceLocation getTaczAmmoId() {
-        return taczAmmoId == null ? null : new net.minecraft.resources.ResourceLocation(taczAmmoId);
+        // 配置优先；拿不到时用枚举里的默认字符串
+        String id;
+        try {
+            id = TurretConfig.ammoIdString(this);
+        } catch (Throwable ignored) {
+            id = this.taczAmmoId;
+        }
+        if (id == null || id.isBlank()) {
+            id = this.taczAmmoId;
+        }
+        return id == null ? null : new net.minecraft.resources.ResourceLocation(id);
     }
 
-    /** 弹药显示名（给 tooltip / 调试指令用）。 */
+    /** 弹药显示名（给 tooltip / 调试指令用），跟随配置。 */
     public String getAmmoHint() {
-        return taczAmmoId == null ? "—" : taczAmmoId;
+        net.minecraft.resources.ResourceLocation id = getTaczAmmoId();
+        return id == null ? "—" : id.toString();
     }
 
     /** 把任意 pitch 夹到本武器的机械限位内。 */

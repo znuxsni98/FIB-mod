@@ -1,18 +1,55 @@
 {
   "variants": {
-    "facing=east": {
+    "facing=down,lit=false": {
       "model": "fib_mod:block/rtg",
+      "x": 180
+    },
+    "facing=down,lit=true": {
+      "model": "fib_mod:block/rtg_lit",
+      "x": 180
+    },
+    "facing=east,lit=false": {
+      "model": "fib_mod:block/rtg",
+      "x": 90,
       "y": 90
     },
-    "facing=north": {
-      "model": "fib_mod:block/rtg"
+    "facing=east,lit=true": {
+      "model": "fib_mod:block/rtg_lit",
+      "x": 90,
+      "y": 90
     },
-    "facing=south": {
+    "facing=north,lit=false": {
       "model": "fib_mod:block/rtg",
+      "x": 90
+    },
+    "facing=north,lit=true": {
+      "model": "fib_mod:block/rtg_lit",
+      "x": 90
+    },
+    "facing=south,lit=false": {
+      "model": "fib_mod:block/rtg",
+      "x": 90,
       "y": 180
     },
-    "facing=west": {
+    "facing=south,lit=true": {
+      "model": "fib_mod:block/rtg_lit",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up,lit=false": {
+      "model": "fib_mod:block/rtg"
+    },
+    "facing=up,lit=true": {
+      "model": "fib_mod:block/rtg_lit"
+    },
+    "facing=west,lit=false": {
       "model": "fib_mod:block/rtg",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "fib_mod:block/rtg_lit",
+      "x": 90,
       "y": 270
     }
   }

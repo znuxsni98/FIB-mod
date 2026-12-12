@@ -1,0 +1,23 @@
+{
+  "parent": "fib_mod:root",
+  "display": {
+    "icon": {
+      "item": "fib_mod:turret_rocket"
+    },
+    "title": {
+      "translate": "advancements.fib_mod.turret.hellfire_starfield.title"
+    },
+    "description": {
+      "translate": "advancements.fib_mod.turret.hellfire_starfield.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "requirement": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 package com.fib.fib.client.render.block;
 
-import com.fib.fib.blockentity.CharredWoodPileBlockEntity;
+import com.fib.fib.init.blockentity.CharredWoodPileBlockEntity;
 import com.fib.fib.client.model.CharredWoodPileModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;

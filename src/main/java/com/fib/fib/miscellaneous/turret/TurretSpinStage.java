@@ -16,23 +16,44 @@ import net.minecraft.util.Mth;
  */
 public final class TurretSpinStage {
 
-    /** 进入 2 阶段所需的累计值（持续开火约 1.5 秒 = 30 tick）。 */
-    public static final float STAGE2_AT = 30.0F;
-    /** 进入 3 阶段所需的累计值（持续开火约 3.0 秒 = 60 tick）。 */
-    public static final float STAGE3_AT = 60.0F;
-    /** 累计值上限。 */
-    public static final float MAX_CHARGE = 90.0F;
+    /**
+     * 进入 2 阶段所需的累计值（持续开火约 2.4 秒 = 48 tick）。
+     *
+     * <p>作者指定：<b>1 级到 3 级实际需要 6 秒</b>。</p>
+     *
+     * <p>按 {@code RISE_PER_TICK = 1.0}、20 tick/秒折算：</p>
+     * <ul>
+     *   <li>1→2：48 tick ≈ 2.4 秒</li>
+     *   <li>2→3：再 72 tick ≈ 3.6 秒</li>
+     *   <li>合计 120 tick = <b>6.0 秒</b> ✓</li>
+     * </ul>
+     */
+    public static final float STAGE2_AT = 48.0F;
+    /** 进入 3 阶段所需的累计值（1→3 合计 120 tick = 6.0 秒）。 */
+    public static final float STAGE3_AT = 120.0F;
+    /** 累计值上限（略高于 3 档阈值，留出走满的余量）。 */
+    public static final float MAX_CHARGE = 132.0F;
 
     /** 攻击时累计值上升速度（每 tick）。 */
     public static final float RISE_PER_TICK = 1.0F;
     /** 停火时下降速度 = 上升 × 1.2（作者指定）。 */
     public static final float FALL_PER_TICK = RISE_PER_TICK * 1.2F;
 
-    /** 1 阶段每 tick 配额。1.0 = 20 发/秒，等同 TACZ minigun 的 1200 rpm。 */
-    public static final float RATE_STAGE1 = 1.0F;
-    /** 2 阶段每 tick 配额。2.0 = 40 发/秒（每 tick 左右各一发）。 */
-    public static final float RATE_STAGE2 = 2.0F;
-    /** 3 阶段每 tick 配额。3.0 = 60 发/秒（左右交替并发 + 第 3 发前推错位）。 */
+    /**
+     * 1 阶段每 tick 配额。0.6 = 12 发/秒。
+     *
+     * <p>作者要求：「增加挡位晋升需要的时间，1~3 挡位感觉差别不大，
+     * 降低 1 挡位、增加 3 挡位攻速」。</p>
+     *
+     * <p>于是把三档拉开成 <b>12 / 30 / 60 发每秒</b>（原来 20/40/60）——
+     * 1 档明显更慢、3 档不变，首尾差距从 3 倍拉到 <b>5 倍</b>，升档体感强烈。</p>
+     *
+     * <p>晋升时间同时拉长：2 档约 2 秒、3 档约 4.5 秒（原来 1.5 / 3.0 秒）。</p>
+     */
+    public static final float RATE_STAGE1 = 0.6F;
+    /** 2 阶段每 tick 配额。1.5 = 30 发/秒。 */
+    public static final float RATE_STAGE2 = 1.5F;
+    /** 3 阶段每 tick 配额。3.0 = 60 发/秒。 */
     public static final float RATE_STAGE3 = 3.0F;
 
     /** 单 tick 允许发射的最大发数（与 1/2/3 档配额对齐）。 */

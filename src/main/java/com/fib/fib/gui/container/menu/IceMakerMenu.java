@@ -1,6 +1,6 @@
 package com.fib.fib.gui.container.menu;
 
-import com.fib.fib.blockentity.IceMakerBlockEntity;
+import com.fib.fib.init.blockentity.IceMakerBlockEntity;
 import com.fib.fib.init.ModMenuTypes;
 import com.fib.fib.init.block.ModBlocks;
 import net.minecraft.network.FriendlyByteBuf;
