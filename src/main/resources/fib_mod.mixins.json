@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.fib.fib.mixin",
+  "plugin": "com.fib.fib.mixin.FibMixinPlugin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "fib_mod.refmap.json",
   "mixins": [
@@ -11,7 +12,9 @@
     "ChunkGeneratorMixin",
     "fungified.FungifiedCanAttackMixin",
     "fungified.FungifiedTargetingConditionsMixin",
-    "fungified.FungifiedMobSetTargetMixin"
+    "fungified.FungifiedMobSetTargetMixin",
+    "spore.SporeInfectedColdMixin",
+    "spore.SporeUtilityColdMixin"
   ],
   "client": [
     "CameraMixin",

@@ -489,5 +489,7 @@ public final class TurretRocketManager {
 
         // 1.5 倍爆炸半径内复刻 Spore CDU 效果
         TurretSporeCompat.applyCduEffect(sl, impact, explosionRadius * 1.5D);
+        // 在爆心登记临时局部低温场，联动 Spore 低温削弱系统
+        com.fib.fib.compat.sporecold.SporeColdManager.registerCryoRocketZone(sl, impact, explosionRadius);
     }
 }

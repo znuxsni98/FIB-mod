@@ -128,6 +128,7 @@ public final class TurretSporeCompat {
             if (key != null && "spore".equals(key.getNamespace())) {
                 e.hurt(TurretDamageTypes.freeze(level), 18.0F);
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), 200));
+                com.fib.fib.compat.sporecold.SporeColdManager.applyCryoRocketFrostbite(e);
             }
         }
     }
