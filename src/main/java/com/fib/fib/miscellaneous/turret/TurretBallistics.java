@@ -417,43 +417,237 @@ public final class TurretBallistics {
                                      TurretAmmoType ammo, Vec3 from, Vec3 dir, double maxRange,
                                      @javax.annotation.Nullable net.minecraft.server.level.ServerPlayer operator) {
         Vec3 norm = dir.normalize();
-        Vec3 end = from.add(norm.scale(maxRange));
-        shatterGlassAlongPath(level, from, end);
+        Vec3 maxEnd = from.add(norm.scale(maxRange));
+        shatterGlassAlongPath(level, from, maxEnd);
+
+        // 先做方块射线裁剪，防止隔墙命中也避免后续再做错误的 eye-to-eye 视线二次拦截
+        var blockClip = level.clip(new net.minecraft.world.level.ClipContext(
+                from, maxEnd,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                shooter));
+        Vec3 end = blockClip.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                ? blockClip.getLocation()
+                : maxEnd;
+        double segmentLen = from.distanceTo(end);
 
         AABB search = new AABB(from, end).inflate(1.5D);
         LivingEntity bestHit = null;
-        double bestDist = maxRange + 1.0D;
+        Vec3 bestHitPos = null;
+        double bestDist = segmentLen + 0.5D;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, search,
-                ent -> ent.isAlive() && ent != shooter)) {
-            var opt = e.getBoundingBox().inflate(0.35D).clip(from, end);
+                ent -> ent.isAlive() && ent != shooter && ent != operator)) {
+            var opt = e.getBoundingBox().inflate(0.45D).clip(from, end);
             if (opt.isPresent()) {
                 double d = from.distanceTo(opt.get());
                 if (d < bestDist) {
                     bestDist = d;
                     bestHit = e;
+                    bestHitPos = opt.get();
                 }
             }
         }
+
+        Vec3 impactPoint = bestHitPos != null ? bestHitPos : end;
+        double travelDist = Math.max(2.0D, from.distanceTo(impactPoint));
+
+        // 生成可见高速曳光弹体（纯视觉，伤害由下方精准结算，彻底解决手动开火看不见子弹的问题）
+        var tracer = com.fib.fib.init.entity.custom.TurretTracerEntity.create(level, shooter, from, norm, false);
+        tracer.setAccent(true);
+        tracer.markVisualOnly(from, travelDist);
+        level.addFreshEntity(tracer);
+
         if (bestHit != null) {
-            var hitOpt = bestHit.getBoundingBox().inflate(0.35D).clip(from, end);
-            boolean headshot = hitOpt.isPresent() && hitOpt.get().y >= bestHit.getEyeY() - 0.18D;
-            fire(level, shooter, weapon, bestHit, ammo);
-            if (headshot && bestHit.isAlive()) {
-                bestHit.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET), baseDamage(weapon) * 0.5F);
+            boolean headshot = bestHitPos != null && bestHitPos.y >= bestHit.getEyeY() - 0.18D;
+            double falloff = Math.max(0.4D, 1.0D - travelDist / (weapon.damageRange * 1.5D));
+            float finalDamage = (float) (baseDamage(weapon) * falloff * ammo.damageMultiplier * ammo.armorIgnoreMultiplier);
+            if (ammo.pierceModifier > 0) {
+                finalDamage *= 1.25F;
             }
+            if (headshot) {
+                finalDamage *= 1.5F;
+            }
+            applyPathDamage(level, shooter, from, impactPoint, finalDamage, ammo, bestHit);
+            bestHit.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET), finalDamage);
+            if (ammo.incendiary || weapon == TurretWeaponId.FLAME) {
+                bestHit.setSecondsOnFire(4);
+            }
+            if (ammo.explosive || weapon == TurretWeaponId.ROCKET) {
+                explode(level, impactPoint, shooter, 3.0F, finalDamage * 0.6F, true);
+            }
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                    impactPoint.x, impactPoint.y, impactPoint.z, 6, 0.15, 0.15, 0.15, 0.08);
             if (operator != null) {
                 com.fib.fib.network.ModMessages.sendToPlayer(
                         new com.fib.fib.network.packet.TurretHitFeedbackPacket(headshot), operator);
             }
-        } else if (weapon == TurretWeaponId.ROCKET || ammo.explosive) {
-            var clip = level.clip(new net.minecraft.world.level.ClipContext(
-                    from, end,
-                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                    net.minecraft.world.level.ClipContext.Fluid.NONE,
-                    shooter));
-            if (clip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
-                explode(level, clip.getLocation(), shooter, 3.0F, baseDamage(weapon) * 0.6F, true);
+        } else if (blockClip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                    impactPoint.x, impactPoint.y, impactPoint.z, 4, 0.08, 0.08, 0.08, 0.02);
+            if (weapon == TurretWeaponId.ROCKET || ammo.explosive) {
+                explode(level, impactPoint, shooter, 3.0F, baseDamage(weapon) * 0.6F, true);
             }
         }
     }
+
+    /**
+     * 简单炮塔 - 喷火器专属弹道：
+     * <ul>
+     *   <li>短程（14 格）实体方块遮挡裁切的锥形火焰喷流；</li>
+     *   <li>多层高密度粒子（FLAME + SMALL_FLAME + LAVA + LARGE_SMOKE）营造连续喷射火焰感；</li>
+     *   <li>锥内范围持续灼烧（缩减无敌帧以实现连贯烤炙、对真菌生物 1.5× 额外灼烧伤害、点燃 6~8 秒）；</li>
+     *   <li>低频在落点/地面生成表面火焰，并播放烈焰人喷火与火焰燃烧音效。</li>
+     * </ul>
+     */
+    public static void fireFlamethrower(ServerLevel level, Entity shooter,
+                                        Vec3 from, Vec3 dir, TurretAmmoType ammo,
+                                        @javax.annotation.Nullable net.minecraft.server.level.ServerPlayer operator) {
+        if (dir == null || dir.lengthSqr() < 1.0E-6D) return;
+        Vec3 forward = dir.normalize();
+        double maxRange = 14.0D;
+        Vec3 rawEnd = from.add(forward.scale(maxRange));
+
+        var blockClip = level.clip(new net.minecraft.world.level.ClipContext(
+                from, rawEnd,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                shooter));
+        Vec3 end = blockClip.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                ? blockClip.getLocation()
+                : rawEnd;
+        double jetLen = Math.max(1.0D, from.distanceTo(end));
+
+        // 1. 构建垂直于喷射方向的正交基，用于锥形粒子散布
+        Vec3 refUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+        Vec3 right = forward.cross(refUp).normalize();
+        Vec3 up = right.cross(forward).normalize();
+        var rand = level.getRandom();
+
+        // 2. 沿喷流轴线分层喷射火焰/火星/黑烟粒子
+        int steps = Math.max(4, Math.min(14, (int) Math.ceil(jetLen * 1.05D)));
+        for (int i = 1; i <= steps; i++) {
+            double frac = (double) i / steps;
+            double dist = frac * jetLen;
+            double spread = 0.14D + frac * 1.15D;
+            double ox = (rand.nextDouble() - 0.5D) * 2.0D * spread;
+            double oy = (rand.nextDouble() - 0.5D) * 2.0D * spread;
+            Vec3 pt = from.add(forward.scale(dist))
+                    .add(right.scale(ox))
+                    .add(up.scale(oy));
+
+            // 主体火焰喷流
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                    pt.x, pt.y, pt.z, 2, spread * 0.28D, spread * 0.28D, spread * 0.28D, 0.06D);
+            if (i <= steps / 2) {
+                // 近端核心高亮小火焰
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME,
+                        pt.x, pt.y, pt.z, 1, 0.08D, 0.08D, 0.08D, 0.04D);
+            }
+            if (i >= steps - 3 && rand.nextFloat() < 0.65F) {
+                // 末端滚滚浓烟
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
+                        pt.x, pt.y + 0.15D, pt.z, 1, spread * 0.35D, 0.15D, spread * 0.35D, 0.02D);
+            }
+            if (rand.nextFloat() < 0.22F) {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA,
+                        pt.x, pt.y, pt.z, 1, 0.1D, 0.1D, 0.1D, 0.03D);
+            }
+        }
+
+        // 3. 锥形范围伤害（命中锥内所有合法生物）
+        AABB coneBox = new AABB(from, end).inflate(2.8D);
+        var candidates = level.getEntitiesOfClass(LivingEntity.class, coneBox,
+                e -> e.isAlive() && e != shooter && e != operator);
+
+        float baseDmg = 4.8F * (ammo != null ? ammo.damageMultiplier : 1.0F);
+        int burnSeconds = (ammo != null && ammo.incendiary) ? 8 : 6;
+        double cosHalfCone = Math.cos(Math.toRadians(19.0D));
+        DamageSource src = ModDamageTypes.source(level, ModDamageTypes.TURRET);
+        boolean anyHit = false;
+
+        for (LivingEntity e : candidates) {
+            if (operator == null && shooter instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity turret) {
+                if (!turret.isFlameAutoTargetAllowed(e)) {
+                    continue;
+                }
+            }
+            Vec3 center = e.getBoundingBox().getCenter();
+            Vec3 rel = center.subtract(from);
+            double along = rel.dot(forward);
+            if (along < 0.3D || along > jetLen + 0.9D) continue;
+            double dist = rel.length();
+            if (dist < 1.0E-4D) continue;
+            double perpDist = rel.subtract(forward.scale(along)).length();
+            double coneRadius = 0.55D + (along / maxRange) * 2.4D + e.getBbWidth() * 0.45D;
+            if (rel.dot(forward) / dist < cosHalfCone && perpDist > coneRadius) {
+                continue;
+            }
+            // 视线遮挡校验：不能隔着实心墙烤死背面目标
+            var los = level.clip(new net.minecraft.world.level.ClipContext(
+                    from, center,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    shooter));
+            if (los.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                    && los.getLocation().distanceToSqr(from) + 0.5D < center.distanceToSqr(from)) {
+                continue;
+            }
+
+            float falloff = (float) Math.max(0.60D, 1.0D - (along / maxRange) * 0.40D);
+            float dmg = baseDmg * falloff;
+            if (com.fib.fib.fungified.SporeHierarchy.isSporeMob(e)) {
+                dmg *= 1.5F;
+            }
+            e.invulnerableTime = Math.min(e.invulnerableTime, 3);
+            e.hurt(src, dmg);
+            e.setSecondsOnFire(burnSeconds);
+            e.push(forward.x * 0.04D, 0.01D, forward.z * 0.04D);
+            if (shooter instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity) {
+                TurretAggro.provoke(level, e, shooter.getUUID());
+            }
+            anyHit = true;
+        }
+
+        if (anyHit && operator != null) {
+            com.fib.fib.network.ModMessages.sendToPlayer(
+                    new com.fib.fib.network.packet.TurretHitFeedbackPacket(false), operator);
+        }
+
+        // 4. 命中方块/地面时低概率点燃表面火（遵循 doFireTick）
+        if (level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOFIRETICK)
+                && rand.nextFloat() < 0.22F) {
+            net.minecraft.core.BlockPos firePos = null;
+            if (blockClip.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                firePos = blockClip.getBlockPos().relative(blockClip.getDirection());
+            } else {
+                net.minecraft.core.BlockPos under = net.minecraft.core.BlockPos.containing(end);
+                for (int dy = 0; dy <= 3; dy++) {
+                    net.minecraft.core.BlockPos check = under.below(dy);
+                    if (level.isEmptyBlock(check) && level.getBlockState(check.below()).isSolidRender(level, check.below())) {
+                        firePos = check;
+                        break;
+                    }
+                }
+            }
+            if (firePos != null && level.isEmptyBlock(firePos)) {
+                var fireState = net.minecraft.world.level.block.BaseFireBlock.getState(level, firePos);
+                if (fireState.canSurvive(level, firePos)) {
+                    level.setBlock(firePos, fireState, 11);
+                }
+            }
+        }
+
+        // 5. 喷火器专属呼啸音效
+        level.playSound(null, shooter.blockPosition(),
+                net.minecraft.sounds.SoundEvents.BLAZE_SHOOT,
+                net.minecraft.sounds.SoundSource.NEUTRAL,
+                0.65F, 0.55F + rand.nextFloat() * 0.25F);
+        if (rand.nextFloat() < 0.45F) {
+            level.playSound(null, net.minecraft.core.BlockPos.containing(end),
+                    net.minecraft.sounds.SoundEvents.FIRE_AMBIENT,
+                    net.minecraft.sounds.SoundSource.NEUTRAL,
+                    0.85F, 0.9F + rand.nextFloat() * 0.2F);
+        }
+    }
+
 }

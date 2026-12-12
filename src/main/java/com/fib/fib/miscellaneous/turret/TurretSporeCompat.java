@@ -15,6 +15,9 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 寒冰火箭弹 Spore CDU 软依赖兼容层（参考 CDUBlockEntity#cleanInfection）。
@@ -24,6 +27,23 @@ public final class TurretSporeCompat {
 
     private static final TagKey<Block> REMOVABLE_FOLIAGE = TagKey.create(
             Registries.BLOCK, new ResourceLocation("spore", "removable_foliage"));
+
+    /** 不应被寒冰火箭弹误破坏的 Spore 功能型机器/容器/已冻结方块。 */
+    private static final Set<String> PROTECTED_SPORE_BLOCKS = Set.of(
+            "cdu", "zoaholic", "surgery_table", "incubator", "container",
+            "cabinet", "outpost_watcher", "lab_block", "lab_slab", "lab_stair",
+            "frozen_remains", "frost_burned_biomass", "frost_burried_remains",
+            "iced_biomass", "frozen_biomass"
+    );
+
+    /** 应直接清除为空气的菌丝/孢子/附着物/流体路径关键字。 */
+    private static final Set<String> CLEAR_TO_AIR_KEYWORDS = Set.of(
+            "bile", "vein", "root", "growth", "bloom", "fung", "sprout",
+            "tendril", "foliage", "spore_blossom", "mycelium_veins", "stem", "sapling"
+    );
+
+    private static volatile boolean cduMapInit = false;
+    private static Map<Block, Block> cachedCduMap = Map.of();
 
     private TurretSporeCompat() {
     }
@@ -43,29 +63,58 @@ public final class TurretSporeCompat {
         double r2 = radius * radius;
         BlockPos origin = BlockPos.containing(center);
 
-        Block frozenRemains = getBlock("spore", "frozen_remains");
-        Block frostBurnedBiomass = getBlock("spore", "frost_burned_biomass");
-        Block remains = getBlock("spore", "remains");
-        Block biomass = getBlock("spore", "biomass");
-        Block membrane = getBlock("spore", "membrane_block");
-        Block bile = getBlock("spore", "bile");
+        Block frozenRemains = firstExistingBlock("spore", "frozen_remains", "frost_burried_remains");
+        Block frostBurnedBiomass = firstExistingBlock("spore", "frost_burned_biomass", "iced_biomass", "frozen_biomass");
+        Map<Block, Block> cduMap = getCduBlockMap();
 
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (dx * dx + dy * dy + dz * dz > r2) continue;
                     BlockPos pos = origin.offset(dx, dy, dz);
+                    if (!level.isLoaded(pos)) continue;
                     BlockState state = level.getBlockState(pos);
                     if (state.isAir()) continue;
                     Block b = state.getBlock();
 
-                    if (state.is(REMOVABLE_FOLIAGE) || (bile != null && b == bile)) {
+                    // 1. 优先命中 Spore CDU 原生映射表
+                    Block mapped = cduMap.get(b);
+                    if (mapped != null) {
+                        level.setBlock(pos, mapped.defaultBlockState(), 3);
+                        continue;
+                    }
+
+                    // 2. 标签直接清除的真菌植被
+                    if (state.is(REMOVABLE_FOLIAGE)) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-                    } else if (remains != null && b == remains && frozenRemains != null) {
-                        level.setBlock(pos, frozenRemains.defaultBlockState(), 3);
-                    } else if (((biomass != null && b == biomass) || (membrane != null && b == membrane))
-                            && frostBurnedBiomass != null) {
+                        continue;
+                    }
+
+                    // 3. 识别 spore 命名空间下的所有真菌方块并分类转化
+                    ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+                    if (id == null || !"spore".equals(id.getNamespace())) {
+                        continue;
+                    }
+                    String path = id.getPath();
+                    if (PROTECTED_SPORE_BLOCKS.contains(path)
+                            || path.startsWith("frozen_")
+                            || path.startsWith("frost_")
+                            || path.startsWith("iced_")) {
+                        continue;
+                    }
+
+                    if (path.contains("remains") || path.contains("remnant") || path.contains("corpse")) {
+                        if (frozenRemains != null) {
+                            level.setBlock(pos, frozenRemains.defaultBlockState(), 3);
+                        } else {
+                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    } else if (shouldClearToAir(path, state, level, pos)) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    } else if (frostBurnedBiomass != null) {
                         level.setBlock(pos, frostBurnedBiomass.defaultBlockState(), 3);
+                    } else if (frozenRemains != null) {
+                        level.setBlock(pos, frozenRemains.defaultBlockState(), 3);
                     }
                 }
             }
@@ -81,6 +130,54 @@ public final class TurretSporeCompat {
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), 200));
             }
         }
+    }
+
+    private static boolean shouldClearToAir(String path, BlockState state, ServerLevel level, BlockPos pos) {
+        for (String kw : CLEAR_TO_AIR_KEYWORDS) {
+            if (path.contains(kw)) {
+                return true;
+            }
+        }
+        return !state.isCollisionShapeFullBlock(level, pos) && !path.contains("biomass") && !path.contains("membrane");
+    }
+
+    /** 尝试通过反射读取 Spore CDUBlockEntity 的原生方块转化表（兼容不同小版本）。 */
+    @SuppressWarnings("unchecked")
+    private static Map<Block, Block> getCduBlockMap() {
+        if (cduMapInit) return cachedCduMap;
+        cduMapInit = true;
+        Map<Block, Block> result = new HashMap<>();
+        try {
+            Class<?> cls = Class.forName("com.Harbinger.Spore.SBlockEntities.CDUBlockEntity");
+            for (var field : cls.getDeclaredFields()) {
+                if (Map.class.isAssignableFrom(field.getType())
+                        && java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                    field.setAccessible(true);
+                    Object val = field.get(null);
+                    if (val instanceof Map<?, ?> raw) {
+                        for (var entry : raw.entrySet()) {
+                            if (entry.getKey() instanceof Block k && entry.getValue() instanceof Block v) {
+                                result.put(k, v);
+                            } else if (entry.getKey() instanceof BlockState ks && entry.getValue() instanceof BlockState vs) {
+                                result.put(ks.getBlock(), vs.getBlock());
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        cachedCduMap = result;
+        return cachedCduMap;
+    }
+
+    @Nullable
+    private static Block firstExistingBlock(String ns, String... paths) {
+        for (String path : paths) {
+            Block b = getBlock(ns, path);
+            if (b != null) return b;
+        }
+        return null;
     }
 
     @Nullable

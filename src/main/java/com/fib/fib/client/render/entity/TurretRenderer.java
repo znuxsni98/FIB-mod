@@ -18,4 +18,19 @@ public class TurretRenderer extends GeoEntityRenderer<AbstractTurretEntity> {
         super(context, new TurretModel());
         this.shadowRadius = 0.9F;
     }
+
+    @Override
+    public void preRender(com.mojang.blaze3d.vertex.PoseStack poseStack,
+                          AbstractTurretEntity animatable,
+                          software.bernie.geckolib.cache.object.BakedGeoModel model,
+                          net.minecraft.client.renderer.MultiBufferSource bufferSource,
+                          com.mojang.blaze3d.vertex.VertexConsumer buffer,
+                          boolean isReRender, float partialTick, int packedLight, int packedOverlay,
+                          float red, float green, float blue, float alpha) {
+        super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender,
+                partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+        if (this.model instanceof TurretModel tm) {
+            tm.applyBoneTransformsDirect(animatable, model, partialTick);
+        }
+    }
 }

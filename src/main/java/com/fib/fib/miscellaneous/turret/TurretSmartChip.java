@@ -423,11 +423,16 @@ public final class TurretSmartChip {
             }
         }
 
-        // ---------- 2. 真菌生物优先（spore:*）----------
-        // 本整合包的主要敌人是真菌，威胁远高于普通怪，
-        // 给一个显著但低于「正在打玩家」的权重。
+        // ---------- 2. 真菌生物与灾厄 Boss 优先（spore:*）----------
+        // 本整合包的主要敌人是真菌，其中灾厄/蜂巢心智拥有最高地面威胁，必须压过普通感染体
         if (isFungal(e)) {
             score -= 600.0D;
+            int sporeTier = com.fib.fib.fungified.SporeHierarchy.getMobTier(e);
+            if (sporeTier >= com.fib.fib.fungified.SporeHierarchy.TIER_CALAMITY) {
+                score -= 1200.0D;
+            } else if (sporeTier >= com.fib.fib.fungified.SporeHierarchy.TIER_HYPER_MID) {
+                score -= 300.0D;
+            }
         }
 
         // ---------- 3. 飞行目标（防空炮本职）----------
@@ -438,10 +443,10 @@ public final class TurretSmartChip {
         // ---------- 4. 高威胁 / 扮猪吃老虎 ----------
         score -= threatLevel(e) * 60.0D;
 
-        // ---------- 5. 残血补刀（轻微）----------
+        // ---------- 5. 残血补刀（轻微，设置上限防止高血量灾厄 Boss 被扣成最低优先级）----------
         // 注：苦力怕不在这里处理 —— 它在 isHostileToTurret 阶段
         // 就被完全排除，根本不会进入评分。
-        score += e.getHealth() * 0.3D;
+        score += Math.min(e.getHealth(), 100.0F) * 0.15D;
 
         return score;
     }

@@ -31,7 +31,8 @@ public class TurretManualControlPacket {
         FIRE_ROCKET,
         SET_ROCKET_KIND,
         SET_TOP_ATTACK,
-        SET_GUN_AMMO_MODE
+        SET_GUN_AMMO_MODE,
+        OPEN_GUI
     }
 
     private final int turretEntityId;
@@ -160,6 +161,7 @@ public class TurretManualControlPacket {
                 }
                 case ENTER_MANUAL -> turret.setManualOperator(player);
                 case EXIT_MANUAL -> turret.setManualOperator(null);
+                case OPEN_GUI -> turret.openGuiFromManual(player);
             }
         });
         ctx.setPacketHandled(true);

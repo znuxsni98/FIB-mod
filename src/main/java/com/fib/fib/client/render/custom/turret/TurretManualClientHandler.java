@@ -45,8 +45,11 @@ public final class TurretManualClientHandler {
 
     private static final int MARK_HOLD_TICKS = 40;
     private static final float ROCKET_LOCK_MAX = 60.0F; // 3 秒
+    private static final int ROCKET_HOLD_LOCK_THRESHOLD = 6; // 长按左键 0.3 秒进入锁定
+    private static final int ROCKET_LOCKED_FIRE_INTERVAL = 10; // 锁定后每 0.5 秒自动发射 1 发
 
     private static int activeTurretId = -1;
+    private static boolean enteredFromRadio = false;
     private static int activeWeapon = 0; // 0 = 机炮, 1 = 火箭弹
     private static boolean useCoalBall = false;
     private static TurretRocketKind activeRocketKind = TurretRocketKind.STANDARD_HE;
@@ -56,6 +59,9 @@ public final class TurretManualClientHandler {
     private static boolean suppressLeftUntilRelease = false;
     private static boolean prevLeftDown = false;
     private static boolean prevLockKeyDown = false;
+    private static int leftHoldTicks = 0;
+    private static int rocketAutoFireCooldown = 0;
+    private static boolean rocketFiredDuringHold = false;
 
     // 目标框（H 开关）与锁定状态（F 键）
     private static boolean targetBoxEnabled = true;
@@ -82,7 +88,12 @@ public final class TurretManualClientHandler {
     }
 
     public static void enterManual(int turretEntityId) {
+        enterManual(turretEntityId, false);
+    }
+
+    public static void enterManual(int turretEntityId, boolean fromRadio) {
         activeTurretId = turretEntityId;
+        enteredFromRadio = fromRadio;
         ModMessages.sendToServer(new TurretManualControlPacket(
                 turretEntityId, TurretManualControlPacket.Action.ENTER_MANUAL, 0, 0, 0));
         activeWeapon = 0;
@@ -94,6 +105,9 @@ public final class TurretManualClientHandler {
         suppressLeftUntilRelease = true;
         prevLeftDown = false;
         prevLockKeyDown = false;
+        leftHoldTicks = 0;
+        rocketAutoFireCooldown = 0;
+        rocketFiredDuringHold = false;
         rocketLockTicks = 0.0F;
         lockSoundPlayed = false;
         pointerInBoxEntity = null;
@@ -117,12 +131,16 @@ public final class TurretManualClientHandler {
                     activeTurretId, TurretManualControlPacket.Action.EXIT_MANUAL, 0, 0, 0));
         }
         activeTurretId = -1;
+        enteredFromRadio = false;
         lockedTargetId = -1;
         tempBlockTargetPos = null;
         middleHoldTicks = 0;
         zoomBlend = 0.0f;
         suppressLeftUntilRelease = false;
         prevLeftDown = false;
+        leftHoldTicks = 0;
+        rocketAutoFireCooldown = 0;
+        rocketFiredDuringHold = false;
         rocketLockTicks = 0.0F;
         lockSoundPlayed = false;
         nightVisionActive = false;
@@ -200,11 +218,47 @@ public final class TurretManualClientHandler {
         return base * Mth.lerp(zoomBlend, 1.0F, 0.35F);
     }
 
+    private static void openTurretGuiFromManual() {
+        if (!isActive()) return;
+        if (enteredFromRadio) {
+            ModMessages.sendToServer(new OpenRemoteTurretSettingsPacket(activeTurretId, null));
+        } else {
+            ModMessages.sendToServer(new TurretManualControlPacket(
+                    activeTurretId, TurretManualControlPacket.Action.OPEN_GUI, 0, 0, 0));
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !isActive()) return;
+
+        // Phase.START：在原版 Minecraft#handleKeybinds 之前彻底清零挖掘/交互/背包按键，防止挖掘方块与误开创造物品栏
+        if (event.phase == TickEvent.Phase.START) {
+            if (mc.screen == null) {
+                mc.options.keyAttack.setDown(false);
+                while (mc.options.keyAttack.consumeClick()) {}
+                mc.options.keyUse.setDown(false);
+                while (mc.options.keyUse.consumeClick()) {}
+                mc.options.keyPickItem.setDown(false);
+                while (mc.options.keyPickItem.consumeClick()) {}
+                if (mc.gameMode != null) {
+                    mc.gameMode.stopDestroyBlock();
+                }
+                boolean openGui = false;
+                while (mc.options.keyInventory.consumeClick()) {
+                    openGui = true;
+                }
+                while (TurretKeyMappings.OPEN_SETTINGS.consumeClick()) {
+                    openGui = true;
+                }
+                if (openGui) {
+                    openTurretGuiFromManual();
+                }
+            }
+            return;
+        }
+        if (event.phase != TickEvent.Phase.END) return;
 
         AbstractTurretEntity turret = getActiveTurret();
         if (turret == null) {
@@ -283,35 +337,24 @@ public final class TurretManualClientHandler {
             handleLockKeyPressed(mc, turret);
         }
         while (TurretKeyMappings.OPEN_SETTINGS.consumeClick()) {
-            ModMessages.sendToServer(new OpenRemoteTurretSettingsPacket(activeTurretId, null));
+            openTurretGuiFromManual();
         }
         while (TurretKeyMappings.NIGHT_VISION.consumeClick()) {
             nightVisionActive = !nightVisionActive;
             mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.5F, nightVisionActive ? 1.3F : 0.85F);
         }
 
-        // 3. 持续推进锁定进度（仅当已按 F 选定实体或方块临时目标框时）
+        // 3. 校验当前锁定实体是否仍存活
         if (lockedTargetId != -1) {
             Entity e = mc.level.getEntity(lockedTargetId);
             if (!(e instanceof LivingEntity le) || !le.isAlive()) {
                 lockedTargetId = -1;
                 rocketLockTicks = 0.0F;
                 lockSoundPlayed = false;
-            } else {
-                rocketLockTicks = Math.min(ROCKET_LOCK_MAX, rocketLockTicks + 1.0F);
-                if (rocketLockTicks >= ROCKET_LOCK_MAX && !lockSoundPlayed) {
-                    lockSoundPlayed = true;
-                    mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9F, 1.45F);
-                }
             }
-        } else if (tempBlockTargetPos != null) {
-            rocketLockTicks = Math.min(ROCKET_LOCK_MAX, rocketLockTicks + 1.0F);
-            if (rocketLockTicks >= ROCKET_LOCK_MAX && !lockSoundPlayed) {
-                lockSoundPlayed = true;
-                mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9F, 1.45F);
-            }
-        } else if (rocketLockTicks > 0.0F) {
-            rocketLockTicks = Math.max(0.0F, rocketLockTicks - 1.5F);
+        }
+        if (rocketAutoFireCooldown > 0) {
+            rocketAutoFireCooldown--;
         }
 
         // 4. 鼠标按键（带进入后左键残留屏蔽）
@@ -325,34 +368,82 @@ public final class TurretManualClientHandler {
                 suppressLeftUntilRelease = false;
             }
             prevLeftDown = false;
+            leftHoldTicks = 0;
+            rocketFiredDuringHold = false;
         } else {
             if (activeWeapon == 0) {
+                // 机炮框：按住左键连发；F 键负责锁定
+                leftHoldTicks = 0;
+                rocketFiredDuringHold = false;
+                if (lockedTargetId != -1 || tempBlockTargetPos != null) {
+                    rocketLockTicks = ROCKET_LOCK_MAX;
+                } else {
+                    rocketLockTicks = 0.0F;
+                }
                 if (leftDown) {
                     ModMessages.sendToServer(new TurretManualControlPacket(
                             activeTurretId, TurretManualControlPacket.Action.FIRE, 0, 0, 0));
                 }
             } else {
-                // 火箭弹模式：点击直飞；若已锁满则发射制导导弹，发射后进度缓慢衰减
-                if (!leftDown && prevLeftDown) {
-                    boolean guided = rocketLockTicks >= ROCKET_LOCK_MAX
-                            && (lockedTargetId != -1 || tempBlockTargetPos != null);
-                    Vec3 tgtPos = tempBlockTargetPos;
-                    if (lockedTargetId != -1 && mc.level.getEntity(lockedTargetId) instanceof LivingEntity le) {
-                        tgtPos = le.getBoundingBox().getCenter();
+                // 火箭弹框：
+                // - 短按左键（松开时未进入长按锁定）：发射 1 发直飞火箭弹
+                // - 长按左键（>= 6 tick）：开始锁定目标（优先准星 1.5x 目标框生物，否则方块临时目标框）
+                // - 长按左键锁定完成后：保持按住每 0.5 秒（10 tick）自动发射 1 发制导火箭弹
+                if (leftDown) {
+                    leftHoldTicks++;
+                    if (leftHoldTicks >= ROCKET_HOLD_LOCK_THRESHOLD) {
+                        if (lockedTargetId == -1 && tempBlockTargetPos == null) {
+                            acquireRocketHoldLockTarget(mc, turret);
+                        }
+                        if (lockedTargetId != -1 || tempBlockTargetPos != null) {
+                            rocketLockTicks = Math.min(ROCKET_LOCK_MAX, rocketLockTicks + 1.0F);
+                            if (rocketLockTicks >= ROCKET_LOCK_MAX) {
+                                if (!lockSoundPlayed) {
+                                    lockSoundPlayed = true;
+                                    mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.9F, 1.45F);
+                                }
+                                if (rocketAutoFireCooldown <= 0) {
+                                    Vec3 tgtPos = tempBlockTargetPos;
+                                    if (lockedTargetId != -1 && mc.level.getEntity(lockedTargetId) instanceof LivingEntity le) {
+                                        tgtPos = le.getBoundingBox().getCenter();
+                                    }
+                                    ModMessages.sendToServer(new TurretManualControlPacket(
+                                            activeTurretId,
+                                            TurretManualControlPacket.Action.FIRE_ROCKET,
+                                            rocketTopAttack ? 1.0F : 0.0F,
+                                            0.0F,
+                                            lockedTargetId,
+                                            activeRocketKind.ordinal(),
+                                            true,
+                                            tgtPos));
+                                    rocketAutoFireCooldown = ROCKET_LOCKED_FIRE_INTERVAL;
+                                    rocketFiredDuringHold = true;
+                                }
+                            }
+                        }
                     }
-                    ModMessages.sendToServer(new TurretManualControlPacket(
-                            activeTurretId,
-                            TurretManualControlPacket.Action.FIRE_ROCKET,
-                            rocketTopAttack ? 1.0F : 0.0F,
-                            0.0F,
-                            lockedTargetId,
-                            activeRocketKind.ordinal(),
-                            guided,
-                            tgtPos));
-                    if (guided) {
-                        rocketLockTicks = Math.max(0.0F, rocketLockTicks - 15.0F);
+                } else {
+                    if (prevLeftDown && !rocketFiredDuringHold && leftHoldTicks < ROCKET_HOLD_LOCK_THRESHOLD) {
+                        // 短按左键：发射 1 发无制导直飞火箭弹
+                        ModMessages.sendToServer(new TurretManualControlPacket(
+                                activeTurretId,
+                                TurretManualControlPacket.Action.FIRE_ROCKET,
+                                rocketTopAttack ? 1.0F : 0.0F,
+                                0.0F,
+                                -1,
+                                activeRocketKind.ordinal(),
+                                false,
+                                null));
                     }
-                    lockSoundPlayed = false;
+                    if (prevLeftDown) {
+                        // 松开左键：结束火箭弹长按锁定状态
+                        clearRocketHoldLock();
+                    }
+                    leftHoldTicks = 0;
+                    rocketFiredDuringHold = false;
+                    if (rocketLockTicks > 0.0F) {
+                        rocketLockTicks = Math.max(0.0F, rocketLockTicks - 3.0F);
+                    }
                 }
             }
             prevLeftDown = leftDown;
@@ -380,32 +471,52 @@ public final class TurretManualClientHandler {
      * 2) 若指针附近没有生物目标框，则在准星所指方块处产生临时目标框（下次按锁定键 / 锁定生物 / 退出时消失）。
      */
     private static void handleLockKeyPressed(Minecraft mc, AbstractTurretEntity turret) {
-        LivingEntity nearEntity = findEntityInExpandedTargetBox(mc, turret, 1.5D);
-        if (nearEntity != null) {
-            tempBlockTargetPos = null;
-            if (lockedTargetId == nearEntity.getId() && activeWeapon == 1) {
-                rocketTopAttack = !rocketTopAttack;
-                ModMessages.sendToServer(new TurretManualControlPacket(
-                        activeTurretId, TurretManualControlPacket.Action.SET_TOP_ATTACK,
-                        0, 0, 0, 0, rocketTopAttack, null));
-            } else {
-                lockedTargetId = nearEntity.getId();
-                rocketLockTicks = 0.0F;
-                lockSoundPlayed = false;
-                ModMessages.sendToServer(new TurretManualControlPacket(
-                        activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, lockedTargetId));
+        // 火箭弹框：F 键直接切换 顶攻 / 直飞
+        if (activeWeapon == 1) {
+            rocketTopAttack = !rocketTopAttack;
+            ModMessages.sendToServer(new TurretManualControlPacket(
+                    activeTurretId, TurretManualControlPacket.Action.SET_TOP_ATTACK,
+                    0, 0, 0, 0, rocketTopAttack, null));
+            if (mc.player != null) {
+                mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.5F, rocketTopAttack ? 1.35F : 0.9F);
             }
             return;
         }
 
-        // 附近无生物目标框：若已有临时方块目标框则清除；否则在准星所指方块处生成临时目标框
-        lockedTargetId = -1;
-        ModMessages.sendToServer(new TurretManualControlPacket(
-                activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, -1));
-        if (tempBlockTargetPos != null) {
+        // 机炮框：F 键锁定 / 取消锁定目标
+        LivingEntity nearEntity = findEntityInExpandedTargetBox(mc, turret, 1.5D);
+        if (nearEntity != null) {
+            tempBlockTargetPos = null;
+            if (lockedTargetId == nearEntity.getId()) {
+                lockedTargetId = -1;
+                rocketLockTicks = 0.0F;
+                lockSoundPlayed = false;
+                ModMessages.sendToServer(new TurretManualControlPacket(
+                        activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, -1));
+                if (mc.player != null) {
+                    mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.45F, 0.85F);
+                }
+            } else {
+                lockedTargetId = nearEntity.getId();
+                rocketLockTicks = ROCKET_LOCK_MAX;
+                lockSoundPlayed = true;
+                ModMessages.sendToServer(new TurretManualControlPacket(
+                        activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, lockedTargetId));
+                if (mc.player != null) {
+                    mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7F, 1.35F);
+                }
+            }
+            return;
+        }
+
+        // 附近无生物目标框：若已有临时方块目标框或已锁生物则清除；否则在准星所指方块处生成临时目标框
+        if (lockedTargetId != -1 || tempBlockTargetPos != null) {
+            lockedTargetId = -1;
             tempBlockTargetPos = null;
             rocketLockTicks = 0.0F;
             lockSoundPlayed = false;
+            ModMessages.sendToServer(new TurretManualControlPacket(
+                    activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, -1));
             if (mc.player != null) {
                 mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.45F, 0.85F);
             }
@@ -413,11 +524,45 @@ public final class TurretManualClientHandler {
         }
         Vec3 blockHit = raycastBlockPos(mc, turret, 256.0D);
         tempBlockTargetPos = blockHit;
-        rocketLockTicks = 0.0F;
-        lockSoundPlayed = false;
+        rocketLockTicks = ROCKET_LOCK_MAX;
+        lockSoundPlayed = true;
         if (mc.player != null && blockHit != null) {
             mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.5F, 1.3F);
         }
+    }
+
+    private static void acquireRocketHoldLockTarget(Minecraft mc, AbstractTurretEntity turret) {
+        LivingEntity nearEntity = findEntityInExpandedTargetBox(mc, turret, 1.5D);
+        if (nearEntity != null) {
+            tempBlockTargetPos = null;
+            lockedTargetId = nearEntity.getId();
+            rocketLockTicks = 0.0F;
+            lockSoundPlayed = false;
+            ModMessages.sendToServer(new TurretManualControlPacket(
+                    activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, lockedTargetId));
+            return;
+        }
+        Vec3 blockHit = raycastBlockPos(mc, turret, 256.0D);
+        if (blockHit != null) {
+            lockedTargetId = -1;
+            tempBlockTargetPos = blockHit;
+            rocketLockTicks = 0.0F;
+            lockSoundPlayed = false;
+            ModMessages.sendToServer(new TurretManualControlPacket(
+                    activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, -1));
+        }
+    }
+
+    private static void clearRocketHoldLock() {
+        if (lockedTargetId != -1) {
+            lockedTargetId = -1;
+            ModMessages.sendToServer(new TurretManualControlPacket(
+                    activeTurretId, TurretManualControlPacket.Action.LOCK_TARGET, 0, 0, -1));
+        }
+        tempBlockTargetPos = null;
+        rocketLockTicks = 0.0F;
+        lockSoundPlayed = false;
+        rocketAutoFireCooldown = 0;
     }
 
     @Nullable
@@ -465,9 +610,74 @@ public final class TurretManualClientHandler {
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
         if (!isActive() || Minecraft.getInstance().screen != null) return;
         activeWeapon = (activeWeapon + 1) % 2;
+        leftHoldTicks = 0;
+        rocketAutoFireCooldown = 0;
+        rocketFiredDuringHold = false;
+        if (activeWeapon == 1) {
+            clearRocketHoldLock();
+        }
         ModMessages.sendToServer(new TurretManualControlPacket(
                 activeTurretId, TurretManualControlPacket.Action.SWITCH_WEAPON, 0, 0, activeWeapon));
         event.setCanceled(true);
+    }
+
+
+    @SubscribeEvent
+    public static void onScreenOpening(net.minecraftforge.client.event.ScreenEvent.Opening event) {
+        if (!isActive()) return;
+        var screen = event.getNewScreen();
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                || screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) {
+            event.setCanceled(true);
+            openTurretGuiFromManual();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onInteractionKeyMappingTriggered(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!isActive()) return;
+        event.setSwingHand(false);
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onClientLeftClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock event) {
+        if (!isActive() || !event.getLevel().isClientSide()) return;
+        if (event.getEntity() == Minecraft.getInstance().player) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientRightClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!isActive() || !event.getLevel().isClientSide()) return;
+        if (event.getEntity() == Minecraft.getInstance().player) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientRightClickItem(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+        if (!isActive() || !event.getLevel().isClientSide()) return;
+        if (event.getEntity() == Minecraft.getInstance().player) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientEntityInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if (!isActive() || !event.getLevel().isClientSide()) return;
+        if (event.getEntity() == Minecraft.getInstance().player) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientAttackEntity(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+        if (!isActive() || !event.getEntity().level().isClientSide()) return;
+        if (event.getEntity() == Minecraft.getInstance().player) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
@@ -498,6 +708,7 @@ public final class TurretManualClientHandler {
     @SubscribeEvent
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         activeTurretId = -1;
+        enteredFromRadio = false;
         lockedTargetId = -1;
         tempBlockTargetPos = null;
         pointerInBoxEntity = null;

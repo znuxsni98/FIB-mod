@@ -123,6 +123,16 @@ public class TurretTracerEntity extends Entity implements
 
     /** 剩余穿透次数（命中一次扣一次）。 */
     private int remainingPierce = TurretExplosiveStats.TRACER_PIERCE;
+    /** 纯视觉曳光弹标记（手动开火已由即时射线结算伤害时使用，避免重复扣血）。 */
+    private boolean visualOnly = false;
+    private double visualMaxDistSqr = Double.MAX_VALUE;
+    private Vec3 visualOrigin = null;
+
+    public void markVisualOnly(Vec3 origin, double maxDist) {
+        this.visualOnly = true;
+        this.visualOrigin = origin;
+        this.visualMaxDistSqr = Math.max(1.0D, maxDist * maxDist);
+    }
 
     /**
      * 已命中过的实体 id。
@@ -190,6 +200,16 @@ public class TurretTracerEntity extends Entity implements
         this.life++;
 
         // 超时消失
+        if (this.visualOnly) {
+            Vec3 v = this.getDeltaMovement();
+            Vec3 next = this.position().add(v);
+            this.setPos(next.x, next.y, next.z);
+            if (this.life > 12 || (this.visualOrigin != null
+                    && next.distanceToSqr(this.visualOrigin) >= this.visualMaxDistSqr)) {
+                this.discard();
+            }
+            return;
+        }
         if (this.life > TurretExplosiveStats.TRACER_LIFE_TICKS) {
             if (this.rocket) {
                 detonate();

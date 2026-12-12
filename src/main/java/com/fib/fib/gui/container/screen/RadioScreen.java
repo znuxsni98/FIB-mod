@@ -86,6 +86,8 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
     private int scaleSliderX = 0;
     private int scaleSliderW = 64;
     private boolean confirmDeleteNet = false;
+    private boolean networkDropdownOpen = false;
+    private int networkDropdownScroll = 0;
     private boolean creatingNetwork = false;
     private boolean invitingPlayer = false;
     private long hoverStartMs = 0L;
@@ -181,6 +183,14 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         }
 
         renderSideTabs(g, x + PANEL_W - 1, y + 18, mx, my);
+        if (this.viewMode == ViewMode.RADAR) {
+            this.radar.renderOverlayMenus(g, mx, my);
+        }
+        if (this.viewMode == ViewMode.NETWORK && this.networkDropdownOpen) {
+            renderNetworkDropdown(g, x + 6, y + 36, 132, mx, my);
+        } else if (this.viewMode != ViewMode.NETWORK) {
+            this.networkDropdownOpen = false;
+        }
         if (System.currentTimeMillis() < bannerExpireMs) {
             String msg = Component.translatable("fib_mod.radio.toast.command_result", bannerAccepted, bannerTotal).getString();
             int bw = Math.max(130, this.font.width(msg) + 18);
@@ -265,10 +275,12 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         g.drawString(this.font, "设备 " + devCount + "/" + maxDev, x + PANEL_W - 76, y + 5, 0xFF22D3EE, false);
 
         int topY = y + 20;
-        g.fill(x + 6, topY, x + 76, topY + 14, 0xFF0E4A62);
-        drawCentered(g, "切换网络", x + 6, topY, 70, 14, 0xFFE2E8F0);
-        addHit(x + 6, topY, 70, 14, () -> cyclePlayerNetwork(netId), "switch_net",
-                Component.literal("在已加入的多个防御网络之间切换"));
+        g.fill(x + 6, topY, x + 76, topY + 14, this.networkDropdownOpen ? 0xFF155E75 : 0xFF0E4A62);
+        drawCentered(g, this.networkDropdownOpen ? "切换网络 ▲" : "切换网络 ▼", x + 6, topY, 70, 14, 0xFFE2E8F0);
+        addHit(x + 6, topY, 70, 14, () -> {
+            this.networkDropdownOpen = !this.networkDropdownOpen;
+            this.networkDropdownScroll = 0;
+        }, "switch_net", Component.literal("展开/收起网络滚轮列表"));
 
         // 可编辑新建网络框（右侧带扳手图标）
         g.fill(x + 80, topY, x + 158, topY + 14, 0xFF1A2A22);
@@ -371,7 +383,7 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
             addHit(rx + 5, ly + 52, rw - 10, 16, () -> {
                 ModMessages.sendToServer(new RadioCommandPacket(
                         RadioCommandPacket.Command.SET_TURRET_MANUAL_MODE, netId, selUuid, null, 1));
-                com.fib.fib.client.render.custom.turret.TurretManualClientHandler.enterManual(tid);
+                com.fib.fib.client.render.custom.turret.TurretManualClientHandler.enterManual(tid, true);
                 this.onClose();
             }, "takeover", Component.literal("进入第一人称手动炮手视角"));
 
@@ -795,6 +807,60 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         }
     }
 
+    private void renderNetworkDropdown(GuiGraphics g, int dx, int dy, int dw, int mx, int my) {
+        if (this.latestRadar == null) return;
+        ListTag list = this.latestRadar.availableNetworksTag.getList("Networks", Tag.TAG_COMPOUND);
+        String curNetId = this.latestRadar.networkId;
+        int maxVisible = 5;
+        int rowH = 16;
+        int total = list.size();
+        int visibleRows = Math.max(1, Math.min(maxVisible, total));
+        int dh = visibleRows * rowH + 4;
+        int maxScroll = Math.max(0, total - maxVisible);
+        this.networkDropdownScroll = Math.max(0, Math.min(this.networkDropdownScroll, maxScroll));
+
+        g.fill(dx, dy, dx + dw, dy + dh, 0xF412161F);
+        g.renderOutline(dx, dy, dw, dh, 0xFF22D3EE);
+        if (total == 0) {
+            drawCentered(g, "暂无可切换网络", dx, dy + 2, dw, rowH, 0xFF94A3B8);
+            return;
+        }
+        int contentW = maxScroll > 0 ? dw - 7 : dw - 2;
+        for (int i = 0; i < visibleRows; i++) {
+            int idx = this.networkDropdownScroll + i;
+            if (idx >= total) break;
+            CompoundTag nt = list.getCompound(idx);
+            String id = nt.getString("Id");
+            String name = nt.getString("Name");
+            int cnt = nt.getInt("Count");
+            boolean isCur = id.equals(curNetId);
+            int ry = dy + 2 + i * rowH;
+            boolean hov = mx >= dx + 1 && mx < dx + contentW && my >= ry && my < ry + rowH;
+            if (hov) {
+                g.fill(dx + 1, ry, dx + contentW, ry + rowH, 0xFF0E4A62);
+            } else if (isCur) {
+                g.fill(dx + 1, ry, dx + contentW, ry + rowH, 0xFF1C2938);
+            }
+            String label = (isCur ? "● " : "") + (name.isBlank() ? id : name) + " (" + cnt + ")";
+            g.drawString(this.font, this.font.plainSubstrByWidth(label, contentW - 8),
+                    dx + 5, ry + 4, isCur ? 0xFF22D3EE : 0xFFE2E8F0, false);
+            final String targetId = id;
+            addHit(dx + 1, ry, contentW - 1, rowH, () -> {
+                this.networkDropdownOpen = false;
+                ModMessages.sendToServer(new RadioCommandPacket(
+                        RadioCommandPacket.Command.SWITCH_NETWORK, targetId, null, null, 0, "", this.menu.getRadioPos(), null));
+            }, "net_opt_" + idx, null);
+        }
+        if (maxScroll > 0) {
+            int sbX = dx + dw - 5;
+            int sbH = dh - 4;
+            g.fill(sbX, dy + 2, sbX + 3, dy + 2 + sbH, 0xFF1E293B);
+            int thumbH = Math.max(12, (int) ((visibleRows / (float) total) * sbH));
+            int thumbY = dy + 2 + (int) ((this.networkDropdownScroll / (float) maxScroll) * (sbH - thumbH));
+            g.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, 0xFF22D3EE);
+        }
+    }
+
     private void cyclePlayerNetwork(String curNetId) {
         if (this.latestRadar == null) return;
         ListTag list = this.latestRadar.availableNetworksTag.getList("Networks", Tag.TAG_COMPOUND);
@@ -909,9 +975,14 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
             }
         }
         if (button == 0) {
-            for (Hit h : this.hits) {
+            for (int i = this.hits.size() - 1; i >= 0; i--) {
+                Hit h = this.hits.get(i);
                 if (h.inside(mx, my)) {
+                    boolean wasOpen = this.networkDropdownOpen;
                     h.action().run();
+                    if (wasOpen && (h.tipKey() == null || (!h.tipKey().equals("switch_net") && !h.tipKey().startsWith("net_opt_")))) {
+                        this.networkDropdownOpen = false;
+                    }
                     if (this.draggingScaleField >= 0 && this.scaleSliderW > 0) {
                         float norm = (float) ((mx - this.scaleSliderX) / this.scaleSliderW);
                         norm = Math.max(0.0f, Math.min(1.0f, norm));
@@ -919,6 +990,10 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
                     }
                     return true;
                 }
+            }
+            if (this.networkDropdownOpen) {
+                this.networkDropdownOpen = false;
+                return true;
             }
         }
         return super.mouseClicked(mx, my, button);
@@ -959,6 +1034,12 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
+        if (this.viewMode == ViewMode.NETWORK && this.networkDropdownOpen && this.latestRadar != null) {
+            int total = this.latestRadar.availableNetworksTag.getList("Networks", Tag.TAG_COMPOUND).size();
+            int maxScroll = Math.max(0, total - 5);
+            this.networkDropdownScroll = Math.max(0, Math.min(maxScroll, this.networkDropdownScroll + (delta > 0 ? -1 : 1)));
+            return true;
+        }
         if (this.viewMode == ViewMode.RADAR
                 && this.radar.mouseScrolled(mx, my, delta, this.leftPos + 6, this.topPos + 20, 186)) {
             return true;

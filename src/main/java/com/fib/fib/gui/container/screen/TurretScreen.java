@@ -72,6 +72,10 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
     private int scrollY = 0;
     private int maxScrollY = 0;
+    private boolean networkDropdownOpen = false;
+    private int networkDropdownScroll = 0;
+    private int networkDropdownAnchorX = 0;
+    private int networkDropdownAnchorY = 0;
     private Runnable pendingDeleteAction = null;
 
     private final List<Hit> hits = new ArrayList<>();
@@ -217,6 +221,11 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
         renderSideTabs(g, x + SET_W - 1, y + 18, mx, my);
 
+        if (this.networkDropdownOpen && this.activeTab == TAB_SETTINGS) {
+            renderNetworkDropdown(g, mx, my);
+        } else {
+            this.networkDropdownOpen = false;
+        }
         if (this.pendingDeleteAction != null) {
             renderDeleteModal(g, x + 43, y + 80, 200, 74);
         }
@@ -300,25 +309,16 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         var turret = this.menu.getTurret();
         java.util.UUID turretUuid = turret != null ? turret.getUUID() : null;
 
-        // 加入/切换网络按钮
+        // 加入/切换网络按钮（点击弹出滚轮网络列表）
         int btnX = x + w - 122;
-        g.fill(btnX, cy + 4, btnX + 58, cy + 16, 0xFF0E4A62);
-        TreeListWidget.drawCentered(g, this.font, "加入/切换", btnX, cy + 4, 58, 12, 0xFFE2E8F0);
+        this.networkDropdownAnchorX = Math.max(this.leftPos + 8, btnX - 40);
+        this.networkDropdownAnchorY = Mth.clamp(cy + 18, this.topPos + 22, this.topPos + PANEL_H - 90);
+        g.fill(btnX, cy + 4, btnX + 58, cy + 16, this.networkDropdownOpen ? 0xFF155E75 : 0xFF0E4A62);
+        TreeListWidget.drawCentered(g, this.font, this.networkDropdownOpen ? "切换 ▲" : "加入/切换", btnX, cy + 4, 58, 12, 0xFFE2E8F0);
         this.hits.add(new Hit(btnX, cy + 4, 58, 12, () -> {
-            if (turretUuid == null) return;
-            var list = this.availableNetworksTag.getList("Networks", net.minecraft.nbt.Tag.TAG_COMPOUND);
-            if (list.isEmpty()) return;
-            int idx = -1;
-            for (int i = 0; i < list.size(); i++) {
-                if (list.getCompound(i).getString("Id").equals(this.networkId)) {
-                    idx = i;
-                    break;
-                }
-            }
-            String nextId = list.getCompound((idx + 1) % list.size()).getString("Id");
-            ModMessages.sendToServer(new com.fib.fib.network.packet.RadioCommandPacket(
-                    com.fib.fib.network.packet.RadioCommandPacket.Command.JOIN_TURRET_TO_NETWORK,
-                    nextId, turretUuid, null, 0));
+            this.networkDropdownOpen = !this.networkDropdownOpen;
+            this.networkDropdownScroll = 0;
+            playClickSound();
         }));
 
         // 退出网络按钮
@@ -357,12 +357,73 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
                 ModMessages.sendToServer(new com.fib.fib.network.packet.RadioCommandPacket(
                         com.fib.fib.network.packet.RadioCommandPacket.Command.SET_TURRET_MANUAL_MODE,
                         this.networkId, turret.getUUID(), null, 1));
-                com.fib.fib.client.render.custom.turret.TurretManualClientHandler.enterManual(turret.getId());
+                com.fib.fib.client.render.custom.turret.TurretManualClientHandler.enterManual(turret.getId(), this.menu.isRemoteReadOnly());
                 this.onClose();
             }
         }));
 
         return cy + bodyH + 5;
+    }
+
+    private void renderNetworkDropdown(GuiGraphics g, int mx, int my) {
+        var turret = this.menu.getTurret();
+        java.util.UUID turretUuid = turret != null ? turret.getUUID() : null;
+        var list = this.availableNetworksTag.getList("Networks", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        int maxVisible = 5;
+        int rowH = 15;
+        int total = list.size();
+        int visibleRows = Math.max(1, Math.min(maxVisible, total));
+        int dw = 136;
+        int dh = visibleRows * rowH + 4;
+        int dx = this.networkDropdownAnchorX;
+        int dy = this.networkDropdownAnchorY;
+        int maxScroll = Math.max(0, total - maxVisible);
+        this.networkDropdownScroll = Mth.clamp(this.networkDropdownScroll, 0, maxScroll);
+
+        g.fill(dx, dy, dx + dw, dy + dh, 0xF412161F);
+        g.renderOutline(dx, dy, dw, dh, 0xFF22D3EE);
+        if (total == 0) {
+            TreeListWidget.drawCentered(g, this.font, "暂无可用网络", dx, dy + 2, dw, rowH, 0xFF94A3B8);
+            return;
+        }
+        int contentW = maxScroll > 0 ? dw - 7 : dw - 2;
+        for (int i = 0; i < visibleRows; i++) {
+            int idx = this.networkDropdownScroll + i;
+            if (idx >= total) break;
+            var nt = list.getCompound(idx);
+            String id = nt.getString("Id");
+            String name = nt.getString("Name");
+            int cnt = nt.getInt("Count");
+            boolean isCur = id.equals(this.networkId);
+            int ry = dy + 2 + i * rowH;
+            boolean hov = mx >= dx + 1 && mx < dx + contentW && my >= ry && my < ry + rowH;
+            if (hov) {
+                g.fill(dx + 1, ry, dx + contentW, ry + rowH, 0xFF0E4A62);
+            } else if (isCur) {
+                g.fill(dx + 1, ry, dx + contentW, ry + rowH, 0xFF1C2938);
+            }
+            String label = (isCur ? "● " : "") + (name.isBlank() ? id : name) + " (" + cnt + ")";
+            g.drawString(this.font, this.font.plainSubstrByWidth(label, contentW - 8),
+                    dx + 5, ry + 3, isCur ? 0xFF22D3EE : 0xFFE2E8F0, false);
+            final String targetId = id;
+            this.hits.add(new Hit(dx + 1, ry, contentW - 1, rowH, () -> {
+                this.networkDropdownOpen = false;
+                if (turretUuid != null) {
+                    ModMessages.sendToServer(new com.fib.fib.network.packet.RadioCommandPacket(
+                            com.fib.fib.network.packet.RadioCommandPacket.Command.JOIN_TURRET_TO_NETWORK,
+                            targetId, turretUuid, null, 0));
+                }
+                playClickSound();
+            }));
+        }
+        if (maxScroll > 0) {
+            int sbX = dx + dw - 5;
+            int sbH = dh - 4;
+            g.fill(sbX, dy + 2, sbX + 3, dy + 2 + sbH, 0xFF1E293B);
+            int thumbH = Math.max(12, (int) ((visibleRows / (float) total) * sbH));
+            int thumbY = dy + 2 + (int) ((this.networkDropdownScroll / (float) maxScroll) * (sbH - thumbH));
+            g.fill(sbX, thumbY, sbX + 3, thumbY + thumbH, 0xFF22D3EE);
+        }
     }
 
     private int renderCardRules(GuiGraphics g, int x, int y, int w, int mx, int my) {
@@ -527,6 +588,7 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
             // 1. 设置页先给名单树（它有自己的控件 / 行点击 / 扳手编辑）
             if (this.activeTab == TAB_SETTINGS
                     && this.pendingDeleteAction == null
+                    && !this.networkDropdownOpen
                     && this.treeWidget.mouseClicked(mx, my, button, this.ruleTree,
                             this.activeListKind, this::commitRuleTreeToServer)) {
                 return true;
@@ -539,6 +601,10 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
                     return true;
                 }
             }
+            if (this.networkDropdownOpen) {
+                this.networkDropdownOpen = false;
+                return true;
+            }
             if (this.pendingDeleteAction != null) {
                 return true;
             }
@@ -548,6 +614,12 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
+        if (this.activeTab == TAB_SETTINGS && this.networkDropdownOpen) {
+            int total = this.availableNetworksTag.getList("Networks", net.minecraft.nbt.Tag.TAG_COMPOUND).size();
+            int maxScroll = Math.max(0, total - 5);
+            this.networkDropdownScroll = Mth.clamp(this.networkDropdownScroll + (delta > 0 ? -1 : 1), 0, maxScroll);
+            return true;
+        }
         if (this.activeTab == TAB_SETTINGS && this.maxScrollY > 0) {
             this.scrollY = Mth.clamp(this.scrollY - (int) (delta * 18), 0, this.maxScrollY);
             return true;

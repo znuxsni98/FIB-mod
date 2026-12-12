@@ -116,6 +116,28 @@ public class HellfireModel extends GeoModel<HellfireTurretEntity> {
         //    绝不能写成 geo 里的 pivot z（7.625），否则枪管会飞出去 0.48 格。
         // 2) 必须写绝对量，不能写 {@code setPosZ(getPosZ() + x)} ——
         //    一帧渲染多次时会累加，后坐会越叠越远（无限后退）。
+        applyBoneTransformsDirect(animatable, model, partialTick);
+    }
+
+    /** 供渲染器 {@code preRender} 每帧无条件同步骨骼，避免模组包多 Pass 跳过动画导致炮塔不转。 */
+    public void applyBoneTransformsDirect(HellfireTurretEntity animatable,
+                                          software.bernie.geckolib.cache.object.BakedGeoModel model,
+                                          float partialTick) {
+        if (model == null) return;
+        float aimYaw = animatable.getAimYawInterpolated(partialTick);
+        model.getBone(BONE_YAW).ifPresent(b ->
+                b.setRotY((float) Math.toRadians(Mth.wrapDegrees(-aimYaw))));
+        float aimPitch = animatable.getAimPitchInterpolated(partialTick);
+        model.getBone(BONE_PITCH).ifPresent(b ->
+                b.setRotX((float) -Math.toRadians(aimPitch)));
+        float radar = animatable.getRadarAngle(partialTick);
+        model.getBone(BONE_RADAR).ifPresent(b ->
+                b.setRotY((float) Math.toRadians(radar)));
+        float roll = animatable.getBarrelRoll(partialTick);
+        model.getBone("旋转").ifPresent(b ->
+                b.setRotZ((float) Math.toRadians(roll)));
+        model.getBone("旋转2").ifPresent(b ->
+                b.setRotZ((float) Math.toRadians(roll)));
         float recoilL = animatable.getRecoilLeft(partialTick) * RECOIL_PIXELS;
         float recoilR = animatable.getRecoilRight(partialTick) * RECOIL_PIXELS;
         model.getBone("bone2").ifPresent(b -> b.setPosZ(recoilL));

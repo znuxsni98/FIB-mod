@@ -659,9 +659,9 @@ public final class TurretRuleTree {
     // ==================================================================
 
     public enum PolicyDecision {
-        /** 明确击打（命中白名单） */
+        /** 明确击打（命中黑名单） */
         FORCE_ATTACK,
-        /** 明确豁免（命中黑名单） */
+        /** 明确豁免（命中白名单） */
         FORCE_IGNORE,
         /** 未命中任何规则，交给默认敌对逻辑 */
         NEUTRAL
@@ -703,10 +703,10 @@ public final class TurretRuleTree {
         String modId = rl == null ? "" : rl.getNamespace();
 
         if (this.blacklistRootEnabled && matchesAny(this.blacklistNodes, playerName, entityName, modId, typeId)) {
-            return PolicyDecision.FORCE_IGNORE;
+            return PolicyDecision.FORCE_ATTACK;
         }
         if (this.whitelistRootEnabled && matchesAny(this.whitelistNodes, playerName, entityName, modId, typeId)) {
-            return PolicyDecision.FORCE_ATTACK;
+            return PolicyDecision.FORCE_IGNORE;
         }
         return PolicyDecision.NEUTRAL;
     }

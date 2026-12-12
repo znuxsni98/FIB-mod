@@ -115,4 +115,30 @@ public class TurretModel extends GeoModel<AbstractTurretEntity> {
             getBone(BONE_SPIN).ifPresent(b -> b.setRotZ(0.0F));
         }
     }
+
+    /**
+     * 供渲染器 {@code preRender} 每帧无条件调用：
+     * 在模组包环境（Oculus/Iris 多 Pass 或 GeckoLib 跳过 {@code handleAnimations}）下，
+     * 直接向当前 {@code BakedGeoModel} 写入偏航/俯仰与武器显隐，彻底避免炮塔卡死不转。
+     */
+    public void applyBoneTransformsDirect(AbstractTurretEntity animatable,
+                                          software.bernie.geckolib.cache.object.BakedGeoModel model,
+                                          float partialTick) {
+        if (model == null) return;
+        TurretWeaponId equipped = animatable.getWeaponId();
+        for (TurretWeaponId id : TurretWeaponId.values()) {
+            boolean show = animatable.hasWeaponInSlot() && id == equipped;
+            model.getBone(id.getMountBone()).ifPresent(b -> b.setHidden(!show));
+        }
+        model.getBone(BONE_SHELL).ifPresent(b -> b.setHidden(false));
+        float aimYaw = animatable.getAimYawInterpolated(partialTick);
+        model.getBone(BONE_YAW).ifPresent(b ->
+                b.setRotY((float) Math.toRadians(Mth.wrapDegrees(-aimYaw))));
+        float aimPitch = animatable.getAimPitchInterpolated(partialTick);
+        model.getBone(BONE_PITCH).ifPresent(b ->
+                b.setRotX((float) -Math.toRadians(aimPitch)));
+        if (equipped != TurretWeaponId.GATLING) {
+            model.getBone(BONE_SPIN).ifPresent(b -> b.setRotZ(0.0F));
+        }
+    }
 }

@@ -263,27 +263,6 @@ public final class RadarCanvasWidget {
         g.fill(anchorX - 2, anchorY - 2, anchorX + 3, anchorY + 3, prefs.withAlpha(gridRgb, 0xFF));
         g.disableScissor();
 
-        // 重叠实体选择菜单
-        if (!this.overlapMenu.isEmpty()) {
-            int mh = Math.min(5, this.overlapMenu.size()) * 14 + 4;
-            g.fill(this.overlapMenuX, this.overlapMenuY, this.overlapMenuX + 116, this.overlapMenuY + mh, 0xEE181C24);
-            g.renderOutline(this.overlapMenuX, this.overlapMenuY, 116, mh, 0xFF22D3EE);
-            var font = Minecraft.getInstance().font;
-            for (int i = 0; i < Math.min(5, this.overlapMenu.size()); i++) {
-                TargetHit th = this.overlapMenu.get(i);
-                int ry = this.overlapMenuY + 2 + i * 14;
-                if (mx >= this.overlapMenuX && mx < this.overlapMenuX + 116 && my >= ry && my < ry + 14) {
-                    g.fill(this.overlapMenuX + 1, ry, this.overlapMenuX + 115, ry + 14, 0xFF0E4A62);
-                }
-                g.drawString(font, font.plainSubstrByWidth(th.label(), 108), this.overlapMenuX + 4, ry + 3, 0xFFE2E8F0, false);
-            }
-        }
-
-        // v5 右键战术上下文菜单
-        if (this.ctxMenuOpen) {
-            renderContextMenu(g, mx, my);
-        }
-
         if (this.selection.isBoxSelecting()) {
             double[] b = this.selection.box();
             int bx1 = (int) b[0], by1 = (int) b[1];
@@ -366,6 +345,38 @@ public final class RadarCanvasWidget {
         g.drawString(mc.font, badge, x + 4, y + size - 11, 0xAA94A3B8, false);
     }
 
+    /**
+     * 在整个电台界面所有面板与侧边标签之后调用，避免右键战术菜单与武器子菜单被右侧控制栏遮挡。
+     */
+    public void renderOverlayMenus(GuiGraphics g, int mx, int my) {
+        if (!this.overlapMenu.isEmpty()) {
+            int mh = Math.min(5, this.overlapMenu.size()) * 14 + 4;
+            g.fill(this.overlapMenuX, this.overlapMenuY, this.overlapMenuX + 116, this.overlapMenuY + mh, 0xEE181C24);
+            g.renderOutline(this.overlapMenuX, this.overlapMenuY, 116, mh, 0xFF22D3EE);
+            var font = Minecraft.getInstance().font;
+            for (int i = 0; i < Math.min(5, this.overlapMenu.size()); i++) {
+                TargetHit th = this.overlapMenu.get(i);
+                int ry = this.overlapMenuY + 2 + i * 14;
+                if (mx >= this.overlapMenuX && mx < this.overlapMenuX + 116 && my >= ry && my < ry + 14) {
+                    g.fill(this.overlapMenuX + 1, ry, this.overlapMenuX + 115, ry + 14, 0xFF0E4A62);
+                }
+                g.drawString(font, font.plainSubstrByWidth(th.label(), 108), this.overlapMenuX + 4, ry + 3, 0xFFE2E8F0, false);
+            }
+        }
+        if (this.ctxMenuOpen) {
+            renderContextMenu(g, mx, my);
+        }
+    }
+
+    private int barrageSubmenuX(int mw, int sw) {
+        int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int rightX = this.ctxMenuX + mw + 2;
+        if (rightX + sw > screenW - 4) {
+            return Math.max(4, this.ctxMenuX - sw - 2);
+        }
+        return rightX;
+    }
+
     private void renderContextMenu(GuiGraphics g, int mx, int my) {
         var font = Minecraft.getInstance().font;
         int mw = 96;
@@ -394,9 +405,9 @@ public final class RadarCanvasWidget {
             for (TurretRocketKind k : TurretRocketKind.values()) {
                 if (k.isOffensive()) offensive.add(k);
             }
-            int sx = this.ctxMenuX + mw + 2;
-            int sy = this.ctxMenuY + 2 + 2 * 16;
             int sw = 98;
+            int sx = barrageSubmenuX(mw, sw);
+            int sy = this.ctxMenuY + 2 + 2 * 16;
             int sh = offensive.size() * 16 + 4;
             g.fill(sx, sy, sx + sw, sy + sh, 0xF2151922);
             g.renderOutline(sx, sy, sw, sh, 0xFFF97316);
@@ -426,9 +437,9 @@ public final class RadarCanvasWidget {
                     for (TurretRocketKind k : TurretRocketKind.values()) {
                         if (k.isOffensive()) offensive.add(k);
                     }
-                    int sx = this.ctxMenuX + mw + 2;
-                    int sy = this.ctxMenuY + 2 + 2 * 16;
                     int sw = 98;
+                    int sx = barrageSubmenuX(mw, sw);
+                    int sy = this.ctxMenuY + 2 + 2 * 16;
                     int sh = offensive.size() * 16 + 4;
                     if (mx >= sx && mx < sx + sw && my >= sy && my < sy + sh) {
                         int idx = (int) ((my - sy - 2) / 16);

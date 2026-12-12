@@ -521,11 +521,19 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 渲染层用 {@link Mth#rotLerp(float, float, float)} 在两帧之间插值只读结果。</p>
      */
     public float getAimYawInterpolated(float partialTick) {
+        if (!this.smoothInit || this.level() == null
+                || Math.abs(this.level().getGameTime() - this.lastSmoothGameTime) > 2L) {
+            return getAimYaw();
+        }
         return Mth.rotLerp(partialTick, this.smoothYawPrev, this.smoothYaw);
     }
 
     /** 带平滑跟随的俯仰角（同上）。 */
     public float getAimPitchInterpolated(float partialTick) {
+        if (!this.smoothInit || this.level() == null
+                || Math.abs(this.level().getGameTime() - this.lastSmoothGameTime) > 2L) {
+            return getAimPitch();
+        }
         return Mth.lerp(partialTick, this.smoothPitchPrev, this.smoothPitch);
     }
 
@@ -538,13 +546,19 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     private float smoothPitch;
     private float smoothPitchPrev;
     private boolean smoothInit;
+    private long lastSmoothGameTime = Long.MIN_VALUE;
 
     /**
      * 客户端每 tick 推进一次平滑状态。
      *
-     * <p>只有客户端需要；服务端的这一份永远不会被渲染读取。</p>
+     * <p>只有客户端需要；服务端的这一份永远不会被渲染读取。
+     * 记录 lastSmoothGameTime，若在模组包中被性能模组节流跳过了客户端 tick，
+     * 渲染层会自动回退直接读取实时同步角，避免炮塔冻结在 0°。</p>
      */
     private void tickClientSmoothing() {
+        if (this.level() != null) {
+            this.lastSmoothGameTime = this.level().getGameTime();
+        }
         float targetYaw = getAimYaw();
         float targetPitch = getAimPitch();
         this.smoothYawPrev = this.smoothYaw;
@@ -1423,9 +1437,18 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         //
         // 注意这里传 true：**被墙挡住也算「打不了」**，
         // 累计满 2 秒就要把租约交还给别的塔（作者指定）。
-        if (!hasClearShot(level, aimPoint)) {
+        if (!hasClearShotToEntity(level, target, aimPoint)) {
             setState(TurretState.TRACK);
             noteUnfireable(level);
+            // 被挡超过 10 tick 时立即尝试切到射界内可直接开火的更高优先级目标（如面前的灾厄）
+            if (this.unfireableTicks == 10) {
+                LivingEntity alt = findTargetInSector(level, weapon);
+                if (alt != null && alt != target && hasClearShotToEntity(level, alt, alt.getBoundingBox().getCenter())) {
+                    TurretFireLease.release(this.getUUID(), target);
+                    this.target = alt;
+                    this.unfireableTicks = 0;
+                }
+            }
             return;
         }
         if (shouldHoldFireForHeat()) {
@@ -1500,9 +1523,8 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             LivingEntity tgt = this.target;
             if (tgt != null) {
                 TurretFireLease.release(this.getUUID(), tgt);
-                // 记住它，冷却期内不再选（否则会「选中→放弃→重选」死循环）
-                this.abandonedTargetId = tgt.getUUID();
-                this.abandonedUntilTick = level.getGameTime() + ABANDONED_COOLDOWN_TICKS;
+                // 记住它，冷却期内不再选（多目标表，避免 2 个以上不可达敌人来回乒乓锁死）
+                this.abandonedTargets.put(tgt.getUUID(), level.getGameTime() + ABANDONED_COOLDOWN_TICKS);
             }
             this.unfireableTicks = 0;
             // 【关键】释放后必须把目标放掉，否则会一直锁定它。
@@ -1521,9 +1543,14 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 该目标是否还在「刚被放弃」的冷却期内。 */
     private boolean isAbandonedRecently(LivingEntity e, long now) {
-        return this.abandonedTargetId != null
-                && this.abandonedTargetId.equals(e.getUUID())
-                && now < this.abandonedUntilTick;
+        if (this.abandonedTargets.isEmpty()) return false;
+        Long until = this.abandonedTargets.get(e.getUUID());
+        if (until == null) return false;
+        if (now >= until) {
+            this.abandonedTargets.remove(e.getUUID());
+            return false;
+        }
+        return true;
     }
 
     /** 连续打不了的 tick 数。 */
@@ -1536,8 +1563,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 「选中 → 打不了 2 秒 → 放弃 → 立刻重选」的死循环，
      * 表现为炮塔对着打不到的目标反复抽搐。冷却期内跳过它。</p>
      */
-    private java.util.UUID abandonedTargetId;
-    private long abandonedUntilTick;
+    private final java.util.Map<java.util.UUID, Long> abandonedTargets = new java.util.HashMap<>();
 
     /** 租约时长（tick）。 */
     private int leaseTicksFor(TurretWeaponId weapon) {
@@ -1583,6 +1609,21 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      */
     private boolean hasClearShot(ServerLevel level, Vec3 aimPoint) {
         return hasClearShot(level, aimPoint, 0);
+    }
+
+    /**
+     * 对生物目标做宽容视线检查：先测瞄准点，若被树叶/屋檐等遮挡再测包围盒中心，
+     * 避免大体型灾厄头部被轻微遮挡时误判为「完全打不到」。
+     */
+    private boolean hasClearShotToEntity(ServerLevel level, LivingEntity target, Vec3 aimPoint) {
+        if (hasClearShot(level, aimPoint, 0)) {
+            return true;
+        }
+        Vec3 center = target.getBoundingBox().getCenter();
+        if (center.distanceToSqr(aimPoint) > 0.04D && hasClearShot(level, center, 0)) {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -1802,8 +1843,14 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         boolean subclassHandled = onFireTick(level, target);
         TurretAmmoType ammo = getAmmoType();
         if (!subclassHandled) {
-            // 父类的瞬时命中模型（模块化炮塔用这条）
-            TurretBallistics.fire(level, this, weapon, target, ammo);
+            if (weapon == TurretWeaponId.FLAME) {
+                Vec3 from = muzzlePosition();
+                Vec3 dir = target.getBoundingBox().getCenter().subtract(from);
+                TurretBallistics.fireFlamethrower(level, this, from, dir, ammo, null);
+            } else {
+                // 父类的瞬时命中模型（模块化炮塔用这条）
+                TurretBallistics.fire(level, this, weapon, target, ammo);
+            }
         }
 
         // 施加仇恨：谁被我打中，谁就来打我（作者指定「谁打我我就打谁」）
@@ -1831,8 +1878,10 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             forcePlayHeavy();
         }
 
-        // 【音效】默认 GENERIC_EXPLODE；地狱火覆写 playFireSound 走三段式机炮音。
-        playFireSound(level, weapon);
+        // 【音效】喷火器由 fireFlamethrower 播放专属呼啸音效；其余武器走默认音效。
+        if (weapon != TurretWeaponId.FLAME) {
+            playFireSound(level, weapon);
+        }
 
         // 标记本 tick 开过火 —— 过热冷却按「距上次开火的时间」门控
         noteFiredThisTick();
@@ -2222,62 +2271,64 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && !e.isSpectator() && isHostileToTurret(e));
 
-        LivingEntity best = null;
-        double bestScore = Double.MAX_VALUE;
-        // 智能芯片启用「攻击玩家者优先 / 残血优先」的评分
+        // 智能芯片启用「攻击玩家者优先 / 灾厄优先 / 残血补刀」的评分
         boolean smart = hasSmartModule();
         Player owner = getOwner();
         Vec3 pos = this.position();
+        double minR = effectiveMinRange(weapon);
+        double maxR = effectiveDamageRange(weapon);
+        double minR2 = minR * minR;
+        double maxR2 = maxR * maxR;
 
         java.util.List<ScoredTarget> scored = new java.util.ArrayList<>();
         long nowTickForAbandon = level.getGameTime();
+        if (!this.abandonedTargets.isEmpty()) {
+            this.abandonedTargets.entrySet().removeIf(en -> nowTickForAbandon >= en.getValue());
+        }
         for (LivingEntity e : candidates) {
             double d2 = e.distanceToSqr(this);
-            // 近感圈：全向，任何方向都能发现
             boolean near = d2 <= detectR * detectR;
-            // 远视锥：相对**底座朝向**，而不是正在扫视的临时角度
-            boolean sector = d2 <= sectorR * sectorR
-                    && inSectorFromBase(e, weapon);
+            boolean sector = d2 <= sectorR * sectorR && inSectorFromBase(e, weapon);
             if (!near && !sector) {
                 continue;
             }
-            // 【放弃冷却】刚因为「打不了」被放弃的目标，3 秒内不再选入，
-            // 避免「选中 → 打不了 2 秒 → 放弃 → 立刻重选」的抽搐。
             if (isAbandonedRecently(e, nowTickForAbandon)) {
                 continue;
             }
-            // 评分：智能火控用威胁评分，否则纯按距离
             double score = smart
                     ? TurretSmartChip.targetScore(e, pos, owner, isAntiAirProfile())
                     : d2;
-
-            // 【租约 → 低优先级，而不是「禁止攻击」】
-            //
-            // 作者指定：被其他炮塔租走的目标，本塔**仍然可以打**，
-            // 只是优先级降低。所以这里给分数加一个惩罚，
-            // 而不是把候选过滤掉。
-            //
-            // 惩罚量取 DISTANCE_EQUIVALENT 格：相当于「这个目标看起来比实际远 32 格」。
-            // 这样正常情况下会优先选别的目标，但**没有别的目标时它仍然是候选** ——
-            // 不会出现「一堆塔围着一个没人打的目标干瞪眼」。
             if (smart && this.settings.isNetworkShare()
                     && TurretFireLease.shouldDeprioritize(level, this.getUUID(), e)) {
                 score += LEASED_TARGET_PENALTY;
             }
-
-            // 收集到预标记候选（用于"打完一个立刻换下一个"）
             scored.add(new ScoredTarget(e, score));
+        }
 
-            if (score < bestScore) {
-                bestScore = score;
-                best = e;
+        if (scored.isEmpty()) {
+            return null;
+        }
+        scored.sort(java.util.Comparator.comparingDouble(t -> t.score));
+
+        // 优先挑选「在有效射程内且有清晰射界」的最高优先级目标（最多对前 16 个高优候选做视线校验，控制开销）
+        LivingEntity bestFireable = null;
+        int losChecked = 0;
+        for (ScoredTarget t : scored) {
+            LivingEntity e = t.entity;
+            double d2 = e.distanceToSqr(this);
+            if (d2 < minR2 || d2 > maxR2) {
+                continue;
+            }
+            if (losChecked < 16) {
+                losChecked++;
+                if (hasClearShotToEntity(level, e, e.getEyePosition())) {
+                    bestFireable = e;
+                    break;
+                }
             }
         }
 
-        // 【提前标记】把本次扫描到的所有候选按评分排序写入预标记表，
-        // 当前目标死后可以直接取下一个，无需重新扫描（消除"愣一下"）。
-        if (smart && !scored.isEmpty()) {
-            scored.sort(java.util.Comparator.comparingDouble(t -> t.score));
+        if (smart) {
             long now = level.getGameTime();
             java.util.List<TurretTargetMark.Mark> marks = new java.util.ArrayList<>(scored.size());
             for (ScoredTarget t : scored) {
@@ -2286,7 +2337,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             TurretTargetMark.mark(this.getUUID(), marks);
         }
 
-        return best;
+        return bestFireable != null ? bestFireable : scored.get(0).entity;
     }
 
     /** 探测时允许的最大垂直高度差（格）。见 {@link #findTargetInSector} 的垂直裁剪说明。 */
@@ -2734,10 +2785,101 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         return this.manualOperatorUuid;
     }
 
+    private static final java.util.Set<java.util.UUID> ACTIVE_MANUAL_OPERATORS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static boolean isPlayerOperatingTurret(@javax.annotation.Nullable java.util.UUID uuid) {
+        return uuid != null && ACTIVE_MANUAL_OPERATORS.contains(uuid);
+    }
+
+    public static void clearManualOperatorRecord(@javax.annotation.Nullable java.util.UUID uuid) {
+        if (uuid != null) {
+            ACTIVE_MANUAL_OPERATORS.remove(uuid);
+        }
+    }
+
     public void setManualOperator(@javax.annotation.Nullable net.minecraft.server.level.ServerPlayer player) {
+        if (this.manualOperatorUuid != null) {
+            ACTIVE_MANUAL_OPERATORS.remove(this.manualOperatorUuid);
+        }
         this.manualOperatorUuid = player == null ? null : player.getUUID();
-        if (player == null) {
+        if (this.manualOperatorUuid != null) {
+            ACTIVE_MANUAL_OPERATORS.add(this.manualOperatorUuid);
+        } else {
             this.manualLockedTargetId = -1;
+        }
+    }
+
+    /** 自动喷火器范围灼烧时校验目标是否允许受击（避免误伤友方/白名单实体）。 */
+    public boolean isFlameAutoTargetAllowed(LivingEntity e) {
+        if (e == null || !e.isAlive() || e == this) return false;
+        return isHostileToTurret(e);
+    }
+
+    /**
+     * 手动接管期间按 E 打开界面：
+     * - 炮塔近处本地操作（distance <= 8 格）：打开完整本地界面（默认物品栏页，且可切到设置页）；
+     * - 超出近处范围：安全降级为远程只读设置界面。
+     */
+    public void openGuiFromManual(ServerPlayer serverPlayer) {
+        if (!canAccess(serverPlayer)) return;
+        boolean localAllowed = serverPlayer.distanceToSqr(this) <= 64.0D;
+        boolean modSlots = localAllowed && isModuleSlotEnabled();
+        boolean remoteOnly = !localAllowed;
+        net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
+                new net.minecraft.world.SimpleMenuProvider(
+                        (id, inv, p) -> new com.fib.fib.gui.container.menu.TurretMenu(
+                                id, inv, new com.fib.fib.gui.container.menu.TurretContainerAdapter(this),
+                                modSlots, remoteOnly, null),
+                        net.minecraft.network.chat.Component.literal(turretDisplayName())),
+                buf -> {
+                    buf.writeVarInt(this.getId());
+                    buf.writeBoolean(modSlots);
+                    buf.writeBoolean(remoteOnly);
+                    buf.writeBoolean(false);
+                });
+        com.fib.fib.network.ModMessages.sendToPlayer(buildSyncDetailPacket(serverPlayer), serverPlayer);
+    }
+
+    @net.minecraftforge.fml.common.Mod.EventBusSubscriber(
+            modid = com.fib.fib.FIBMod.MOD_ID,
+            bus = net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus.FORGE)
+    public static final class ManualSafetyEvents {
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onServerLeftClickBlock(
+                net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock event) {
+            if (!event.getLevel().isClientSide() && isPlayerOperatingTurret(event.getEntity().getUUID())) {
+                event.setCanceled(true);
+            }
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onServerBlockBreak(net.minecraftforge.event.level.BlockEvent.BreakEvent event) {
+            if (event.getPlayer() != null && isPlayerOperatingTurret(event.getPlayer().getUUID())) {
+                event.setCanceled(true);
+            }
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onServerRightClickBlock(
+                net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+            if (!event.getLevel().isClientSide() && isPlayerOperatingTurret(event.getEntity().getUUID())) {
+                event.setCanceled(true);
+            }
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onServerAttackEntity(
+                net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+            if (!event.getEntity().level().isClientSide() && isPlayerOperatingTurret(event.getEntity().getUUID())) {
+                event.setCanceled(true);
+            }
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onPlayerLogout(
+                net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+            clearManualOperatorRecord(event.getEntity().getUUID());
         }
     }
 
@@ -2812,7 +2954,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     public void fireManualWeapon(net.minecraft.server.level.ServerPlayer operator) {
         if (!(this.level() instanceof ServerLevel sl)) return;
         if (this.manualWeaponSwitchTicks > 0 || isOverheatedLocked()) return;
-        net.minecraft.world.phys.Vec3 from = this.getEyePosition();
+        net.minecraft.world.phys.Vec3 from = this.muzzlePosition();
         float yawRad = (float) Math.toRadians(this.aimYaw);
         float pitchRad = (float) Math.toRadians(this.aimPitch);
         double cosP = Math.cos(pitchRad);
@@ -2843,15 +2985,20 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
                 CoalBallEntity coal = new CoalBallEntity(sl, from.x, from.y, from.z);
                 coal.setDeltaMovement(dir.normalize().scale(CoalBallEntity.TURRET_SPEED));
                 sl.addFreshEntity(coal);
+                sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,
+                        SoundSource.NEUTRAL, 0.9F, 1.25F);
+            } else if (wid == TurretWeaponId.FLAME) {
+                com.fib.fib.miscellaneous.turret.TurretBallistics.fireFlamethrower(
+                        sl, this, from, dir, getAmmoType(), operator);
             } else {
                 com.fib.fib.miscellaneous.turret.TurretBallistics.fireManualRay(
                         sl, this, wid, getAmmoType(), from, dir, 128.0D, operator);
+                sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,
+                        SoundSource.NEUTRAL, 0.9F, wid == TurretWeaponId.HEAVY ? 0.65F : 1.35F);
+                net.minecraft.world.phys.Vec3 muzzle = from.add(dir.scale(1.1D));
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                        muzzle.x, muzzle.y, muzzle.z, 3, 0.05, 0.05, 0.05, 0.02);
             }
-            sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,
-                    SoundSource.NEUTRAL, 0.9F, wid == TurretWeaponId.HEAVY ? 0.65F : 1.35F);
-            net.minecraft.world.phys.Vec3 muzzle = from.add(dir.scale(1.1D));
-            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
-                    muzzle.x, muzzle.y, muzzle.z, 3, 0.05, 0.05, 0.05, 0.02);
         }
     }
 

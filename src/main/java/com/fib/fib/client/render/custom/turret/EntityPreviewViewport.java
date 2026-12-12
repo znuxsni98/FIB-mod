@@ -57,13 +57,17 @@ public final class EntityPreviewViewport {
 
         float bbW = Math.max(0.30f, entity.getBbWidth());
         float bbH = Math.max(0.30f, entity.getBbHeight());
-        // 以 1.8m 人形在 40px 基准缩放为参考，按视口比例归一化并钳位到 [0.15, 2.40]
-        float unitScale = Math.min((w * 0.62f) / bbW, (h * 0.72f) / bbH);
-        float normFactor = Mth.clamp(unitScale / 30.0f, 0.15f, 2.40f);
-        float finalPixelScale = unitScale;
+        float maxDim = Math.max(bbW, bbH);
+        // 大体型模组生物（如灾厄 Boss）的模型翼展/肢体常超出碰撞箱 1.4~1.8 倍，按体型收敛安全边距
+        float marginFactor = maxDim > 3.5f ? 0.68f : (maxDim > 2.2f ? 0.78f : 0.92f);
+        float unitScale = Math.min((w * 0.54f) / bbW, (h * 0.64f) / bbH) * marginFactor;
+        float finalPixelScale = Mth.clamp(unitScale, 2.0f, Math.min(w, h) * 0.65f);
+        float normFactor = Mth.clamp(finalPixelScale / 30.0f, 0.08f, 2.40f);
+        int baseY = Mth.clamp(y + (int) (h * 0.52f + bbH * finalPixelScale * 0.45f), y + 18, y + h - 10);
 
+        g.flush();
         g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
-        renderEntityNormalized(g, entity, x + w / 2, y + h - 14, finalPixelScale, this.yawDeg, this.pitchDeg);
+        renderEntityNormalized(g, entity, x + w / 2, baseY, finalPixelScale, this.yawDeg, this.pitchDeg);
         g.disableScissor();
 
         // 角落遥测标签
@@ -77,7 +81,7 @@ public final class EntityPreviewViewport {
                                                float scale, float yawDeg, float pitchDeg) {
         var pose = g.pose();
         pose.pushPose();
-        pose.translate(cx, baseY, 60.0f);
+        pose.translate(cx, baseY, 150.0f);
         pose.scale(scale, scale, -scale);
 
         Quaternionf rotZ = Axis.ZP.rotationDegrees(180.0f);
