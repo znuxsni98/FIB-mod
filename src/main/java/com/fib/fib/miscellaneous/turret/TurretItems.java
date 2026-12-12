@@ -95,10 +95,25 @@ public final class TurretItems {
         }
     }
 
-    /** 是否是「煤球弹」—— 本模组的特殊弹药。 */
+    /** 是否是「煤球弹」—— 兼容本模组散装煤球物品与 TACZ 注册的 fib_mod:coal_ball 弹药。 */
     public static boolean isCoalBall(ItemStack stack) {
-        return !stack.isEmpty()
-                && stack.getItem() instanceof com.fib.fib.init.item.custom.CoalBallItem;
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (stack.getItem() instanceof com.fib.fib.init.item.custom.CoalBallItem) {
+            return true;
+        }
+        try {
+            var ammo = com.tacz.guns.api.item.IAmmo.getIAmmoOrNull(stack);
+            if (ammo != null) {
+                var ammoId = ammo.getAmmoId(stack);
+                if (ammoId != null && TurretConfig.coalBallAmmoIdString().equals(ammoId.toString())) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     /**

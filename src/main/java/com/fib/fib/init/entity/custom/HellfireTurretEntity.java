@@ -1554,6 +1554,25 @@ public class HellfireTurretEntity extends AbstractTurretEntity {
     }
 
     /** 使用已解算好的发射方向生成煤球弹实体。 */
+    @Override
+    protected void spawnManualCoalBall(ServerLevel sl, Vec3 defaultFrom, Vec3 dir) {
+        boolean left = (this.barrelToggle & 1) == 0;
+        this.barrelToggle++;
+        Vec3 muzzle = barrelMuzzle(left);
+        Vec3 normDir = dir.normalize();
+        if (spawnCoalBallWithDirection(sl, muzzle, normDir)) {
+            this.lastCoalBallTick = this.tickCount;
+            spawnMuzzleEffects(sl, muzzle, normDir, left);
+            if (left) {
+                this.recoilLeft = RECOIL_TICKS;
+            } else {
+                this.recoilRight = RECOIL_TICKS;
+            }
+            sl.playSound(null, this.blockPosition(), net.minecraft.sounds.SoundEvents.FIRECHARGE_USE,
+                    net.minecraft.sounds.SoundSource.NEUTRAL, 1.0F, 0.68F + this.random.nextFloat() * 0.16F);
+        }
+    }
+
     private boolean spawnCoalBallWithDirection(ServerLevel level, Vec3 from, Vec3 dir) {
         if (dir == null || dir.lengthSqr() < 1.0E-8D) {
             return false;

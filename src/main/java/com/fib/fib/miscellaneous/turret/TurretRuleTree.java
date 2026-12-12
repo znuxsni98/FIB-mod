@@ -693,19 +693,118 @@ public final class TurretRuleTree {
         };
     }
 
-    /** 评估单棵规则树对某实体的裁决（黑名单豁免优先于白名单击打，或按各自启用状态）。 */
+    private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, ResourceLocation> TYPE_KEY_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class CompiledList {
+        final Set<String> playersLower = new HashSet<>();
+        final Set<String> modsLower = new HashSet<>();
+        final Set<String> idsLower = new HashSet<>();
+        final List<String> namesRaw = new ArrayList<>();
+        boolean empty = true;
+
+        void clear() {
+            playersLower.clear();
+            modsLower.clear();
+            idsLower.clear();
+            namesRaw.clear();
+            empty = true;
+        }
+
+        boolean matches(String playerLower, @Nullable String entityName, String modLower, String typeLower) {
+            if (empty) return false;
+            if (!playerLower.isEmpty() && playersLower.contains(playerLower)) return true;
+            if (!typeLower.isEmpty() && idsLower.contains(typeLower)) return true;
+            if (!modLower.isEmpty() && modsLower.contains(modLower)) return true;
+            if (entityName != null && !namesRaw.isEmpty()) {
+                for (int i = 0, n = namesRaw.size(); i < n; i++) {
+                    String pat = namesRaw.get(i);
+                    if (entityName.equalsIgnoreCase(pat) || entityName.contains(pat)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+
+    private transient final CompiledList compiledBlacklist = new CompiledList();
+    private transient final CompiledList compiledWhitelist = new CompiledList();
+    private transient long compiledSignature = Long.MIN_VALUE;
+
+    private void ensureCompiled() {
+        long sig = computeTreeSignature(this.blacklistNodes) * 31L + computeTreeSignature(this.whitelistNodes);
+        if (sig == this.compiledSignature) return;
+        this.compiledSignature = sig;
+        this.compiledBlacklist.clear();
+        this.compiledWhitelist.clear();
+        compileNodes(this.blacklistNodes, this.compiledBlacklist);
+        compileNodes(this.whitelistNodes, this.compiledWhitelist);
+    }
+
+    private static long computeTreeSignature(List<RootNode> nodes) {
+        long h = 17L + nodes.size();
+        for (int i = 0, n = nodes.size(); i < n; i++) {
+            RootNode node = nodes.get(i);
+            if (node.isGroup() && node.group != null) {
+                h = h * 31L + (node.group.enabled ? 1L : 2L);
+                h = h * 31L + computeTreeSignature(node.group.children);
+            } else if (node.item != null) {
+                h = h * 31L + (node.item.enabled ? 3L : 4L);
+                h = h * 31L + node.item.matchType.ordinal();
+                if (node.item.pattern != null) {
+                    h = h * 31L + node.item.pattern.hashCode();
+                }
+            }
+        }
+        return h;
+    }
+
+    private static void compileNodes(List<RootNode> nodes, CompiledList out) {
+        for (int i = 0, n = nodes.size(); i < n; i++) {
+            RootNode node = nodes.get(i);
+            if (node.isGroup() && node.group != null) {
+                if (!node.group.enabled) continue;
+                compileNodes(node.group.children, out);
+            } else if (node.item != null && node.item.enabled) {
+                String pat = node.item.pattern == null ? "" : node.item.pattern.trim();
+                if (pat.isEmpty()) continue;
+                out.empty = false;
+                switch (node.item.matchType) {
+                    case PLAYER -> out.playersLower.add(pat.toLowerCase(Locale.ROOT));
+                    case MOD -> out.modsLower.add(pat.toLowerCase(Locale.ROOT));
+                    case ID -> out.idsLower.add(pat.toLowerCase(Locale.ROOT));
+                    case NAME -> out.namesRaw.add(pat);
+                }
+            }
+        }
+    }
+
+    /** 评估单棵规则树对某实体的裁决（黑名单击打优先于白名单豁免；使用 O(1) 预编译索引零分配热路径）。 */
     public PolicyDecision evaluateEntity(net.minecraft.world.entity.Entity entity) {
         if (entity == null) return PolicyDecision.NEUTRAL;
-        String playerName = (entity instanceof net.minecraft.world.entity.player.Player p) ? p.getGameProfile().getName() : "";
-        String entityName = entity.getName().getString();
-        ResourceLocation rl = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-        String typeId = rl == null ? "" : rl.toString();
-        String modId = rl == null ? "" : rl.getNamespace();
+        if (!this.blacklistRootEnabled && !this.whitelistRootEnabled) return PolicyDecision.NEUTRAL;
+        if (this.blacklistNodes.isEmpty() && this.whitelistNodes.isEmpty()) return PolicyDecision.NEUTRAL;
 
-        if (this.blacklistRootEnabled && matchesAny(this.blacklistNodes, playerName, entityName, modId, typeId)) {
+        ensureCompiled();
+        boolean checkBl = this.blacklistRootEnabled && !this.compiledBlacklist.empty;
+        boolean checkWl = this.whitelistRootEnabled && !this.compiledWhitelist.empty;
+        if (!checkBl && !checkWl) return PolicyDecision.NEUTRAL;
+
+        String playerLower = (entity instanceof net.minecraft.world.entity.player.Player p)
+                ? p.getGameProfile().getName().toLowerCase(Locale.ROOT) : "";
+        boolean needName = (checkBl && !this.compiledBlacklist.namesRaw.isEmpty())
+                || (checkWl && !this.compiledWhitelist.namesRaw.isEmpty());
+        String entityName = needName ? entity.getName().getString() : null;
+
+        ResourceLocation rl = TYPE_KEY_CACHE.computeIfAbsent(entity.getType(), ForgeRegistries.ENTITY_TYPES::getKey);
+        String typeLower = rl == null ? "" : rl.toString().toLowerCase(Locale.ROOT);
+        String modLower = rl == null ? "" : rl.getNamespace().toLowerCase(Locale.ROOT);
+
+        if (checkBl && this.compiledBlacklist.matches(playerLower, entityName, modLower, typeLower)) {
             return PolicyDecision.FORCE_ATTACK;
         }
-        if (this.whitelistRootEnabled && matchesAny(this.whitelistNodes, playerName, entityName, modId, typeId)) {
+        if (checkWl && this.compiledWhitelist.matches(playerLower, entityName, modLower, typeLower)) {
             return PolicyDecision.FORCE_IGNORE;
         }
         return PolicyDecision.NEUTRAL;

@@ -2266,10 +2266,21 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         // 地面目标不需要那么高的盒子，而防空目标（幻翼/恶魂/飞行怪）
         // 也很少悬在 128 格以上的正上方。这是一个「几乎不丢目标、但省很多」的折中。
         double vy = Math.min(r, DETECT_VERTICAL_RANGE);
-        AABB box = new AABB(this.position(), this.position()).inflate(r, vy, r);
-
-        List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e.isAlive() && !e.isSpectator() && isHostileToTurret(e));
+        Vec3 selfPos = this.position();
+        double maxXZ2 = r * r;
+        List<LivingEntity> rawNearby = com.fib.fib.miscellaneous.turret.TurretSpatialCache.queryLiving(
+                level, selfPos.x, selfPos.y, selfPos.z, r, vy);
+        List<LivingEntity> candidates = new java.util.ArrayList<>();
+        for (LivingEntity e : rawNearby) {
+            if (!e.isAlive() || e.isSpectator()) continue;
+            double dx = e.getX() - selfPos.x;
+            double dz = e.getZ() - selfPos.z;
+            if (dx * dx + dz * dz > maxXZ2) continue;
+            if (Math.abs(e.getY() - selfPos.y) > vy) continue;
+            if (isHostileToTurret(e)) {
+                candidates.add(e);
+            }
+        }
 
         // 智能芯片启用「攻击玩家者优先 / 灾厄优先 / 残血补刀」的评分
         boolean smart = hasSmartModule();
@@ -2968,26 +2979,40 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         } else {
             if (this.fireCooldown > 0) return;
             TurretWeaponId wid = getWeaponId();
+            boolean wantCoal = this.manualUseCoalBall;
+            if (wantCoal) {
+                boolean hasCoal = TurretItems.hasCoalBall(this.inventory, SLOT_AMMO_START);
+                boolean hasCreativeBox = hasAllTypeCreativeBox();
+                if (!hasCoal && !hasCreativeBox) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
+                            SoundSource.NEUTRAL, 0.7F, 1.2F);
+                    return;
+                }
+                if (hasCoal && !consumeAmmo(sl, true)) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
+                            SoundSource.NEUTRAL, 0.7F, 1.2F);
+                    return;
+                }
+                // 煤球弹独立重武器射速（4 tick = 5 发/秒），区别于机炮 2 tick 连发
+                this.fireCooldown = 4;
+                this.lastFireGameTick = sl.getGameTime();
+                setState(TurretState.ENGAGE);
+                spawnManualCoalBall(sl, from, dir);
+                return;
+            }
             this.fireCooldown = switch (wid) {
                 case GATLING, FLAME -> 2;
                 case RIFLE -> 4;
                 case HEAVY, ROCKET -> 8;
             };
-            boolean wantCoal = this.manualUseCoalBall && TurretItems.hasCoalBall(this.inventory, SLOT_AMMO_START);
-            if (!consumeAmmo(sl, wantCoal)) {
+            if (!consumeAmmo(sl, false)) {
                 sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
                         SoundSource.NEUTRAL, 0.7F, 1.2F);
                 return;
             }
             this.lastFireGameTick = sl.getGameTime();
             setState(TurretState.ENGAGE);
-            if (wantCoal) {
-                CoalBallEntity coal = new CoalBallEntity(sl, from.x, from.y, from.z);
-                coal.setDeltaMovement(dir.normalize().scale(CoalBallEntity.TURRET_SPEED));
-                sl.addFreshEntity(coal);
-                sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,
-                        SoundSource.NEUTRAL, 0.9F, 1.25F);
-            } else if (wid == TurretWeaponId.FLAME) {
+            if (wid == TurretWeaponId.FLAME) {
                 com.fib.fib.miscellaneous.turret.TurretBallistics.fireFlamethrower(
                         sl, this, from, dir, getAmmoType(), operator);
             } else {
@@ -3000,6 +3025,34 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
                         muzzle.x, muzzle.y, muzzle.z, 3, 0.05, 0.05, 0.05, 0.02);
             }
         }
+    }
+
+    protected boolean hasAllTypeCreativeBox() {
+        int slots = this.inventory.getSlots();
+        for (int i = SLOT_AMMO_START; i < slots; i++) {
+            ItemStack s = this.inventory.getStackInSlot(i);
+            if (!s.isEmpty() && com.fib.fib.miscellaneous.turret.TurretAmmoBox.isAllTypeCreative(s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 手动模式发射煤球弹（子类如地狱火可覆写以走双管交替与后坐力特效）。 */
+    protected void spawnManualCoalBall(ServerLevel sl, Vec3 defaultFrom, Vec3 dir) {
+        CoalBallEntity coal = new CoalBallEntity(sl, this);
+        coal.setItem(new ItemStack(com.fib.fib.init.item.ModItems.COAL_BALL.get()));
+        coal.setPos(defaultFrom.x, defaultFrom.y, defaultFrom.z);
+        coal.setDeltaMovement(dir.normalize().scale(CoalBallEntity.TURRET_SPEED));
+        coal.setOwner(this);
+        sl.addFreshEntity(coal);
+        sl.playSound(null, this.blockPosition(), SoundEvents.FIRECHARGE_USE,
+                SoundSource.NEUTRAL, 0.95F, 0.72F + this.random.nextFloat() * 0.16F);
+        Vec3 muzzle = defaultFrom.add(dir.normalize().scale(0.8D));
+        sl.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
+                muzzle.x, muzzle.y, muzzle.z, 3, 0.08, 0.08, 0.08, 0.02);
+        sl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                muzzle.x, muzzle.y, muzzle.z, 4, 0.06, 0.06, 0.06, 0.03);
     }
 
     /** v5 手动发射特种火箭弹（支持直飞/制导/顶攻与三种弹头）。 */

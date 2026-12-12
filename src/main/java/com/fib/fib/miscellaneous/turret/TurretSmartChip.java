@@ -277,9 +277,16 @@ public final class TurretSmartChip {
      * <p>本整合包的主要敌人。用实体类型的命名空间判断，
      * 这样无论真菌模组新增多少种怪都能自动识别。</p>
      */
+    private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, String> ENTITY_ID_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, Boolean> IS_FUNGAL_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     public static boolean isFungal(LivingEntity e) {
-        var id = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-        return id != null && SPORE_NAMESPACE.equals(id.getNamespace());
+        return IS_FUNGAL_CACHE.computeIfAbsent(e.getType(), type -> {
+            var id = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(type);
+            return id != null && SPORE_NAMESPACE.equals(id.getNamespace());
+        });
     }
 
     /**
@@ -492,15 +499,17 @@ public final class TurretSmartChip {
         return projectileThreat(e) > 0.0D;
     }
 
-    /** 实体注册名（失败返回 null）。 */
+    /** 实体注册名（按 EntityType 缓存，热路径零分配；失败返回 null）。 */
     private static String entityId(LivingEntity e) {
-        try {
-            var key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES
-                    .getKey(e.getType());
-            return key == null ? null : key.toString();
-        } catch (Throwable ignored) {
-            return null;
-        }
+        String cached = ENTITY_ID_CACHE.computeIfAbsent(e.getType(), type -> {
+            try {
+                var key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(type);
+                return key == null ? "" : key.toString();
+            } catch (Throwable ignored) {
+                return "";
+            }
+        });
+        return cached.isEmpty() ? null : cached;
     }
 
     // ==================================================================

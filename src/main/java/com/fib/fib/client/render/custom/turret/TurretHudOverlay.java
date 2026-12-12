@@ -62,6 +62,28 @@ public final class TurretHudOverlay {
         THERMAL_CACHE_VAL.clear();
         AIR_CACHE_TICK.clear();
         AIR_CACHE_VAL.clear();
+        cachedNearbyEntities = java.util.Collections.emptyList();
+        cachedNearbyTick = Long.MIN_VALUE;
+        cachedNearbyTurretId = -1;
+    }
+
+    private static final int[] PROJ_OUT = new int[3];
+    private static java.util.List<LivingEntity> cachedNearbyEntities = java.util.Collections.emptyList();
+    private static long cachedNearbyTick = Long.MIN_VALUE;
+    private static int cachedNearbyTurretId = -1;
+
+    private static java.util.List<LivingEntity> getCachedNearbyEntities(Minecraft mc, AbstractTurretEntity turret) {
+        if (mc.level == null) return java.util.Collections.emptyList();
+        long now = mc.level.getGameTime();
+        int tid = turret.getId();
+        if (tid != cachedNearbyTurretId || now < cachedNearbyTick || now - cachedNearbyTick >= 2L) {
+            cachedNearbyTurretId = tid;
+            cachedNearbyTick = now;
+            AABB search = turret.getBoundingBox().inflate(96.0D);
+            cachedNearbyEntities = mc.level.getEntitiesOfClass(LivingEntity.class, search,
+                    ent -> ent.isAlive() && ent != mc.player);
+        }
+        return cachedNearbyEntities;
     }
 
     private TurretHudOverlay() {
@@ -284,14 +306,12 @@ public final class TurretHudOverlay {
         double bestHoverDist = Double.MAX_VALUE;
         int bestHoverSx = 0, bestHoverSy = 0, bestHoverHalf = 12;
 
-        AABB search = turret.getBoundingBox().inflate(96.0D);
-        for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, search,
-                ent -> ent.isAlive() && ent != mc.player)) {
+        for (LivingEntity e : getCachedNearbyEntities(mc, turret)) {
+            if (!e.isAlive()) continue;
             Vec3 center = e.getBoundingBox().getCenter();
-            int[] proj = projectToScreen(center, camPos, forward, up, left, tanHalf, aspect, sw, sh);
-            if (proj == null) continue;
-            int sx = proj[0], sy = proj[1];
-            double z = proj[2] / 100.0D;
+            if (!projectToScreen(center, camPos, forward, up, left, tanHalf, aspect, sw, sh, PROJ_OUT)) continue;
+            int sx = PROJ_OUT[0], sy = PROJ_OUT[1];
+            double z = PROJ_OUT[2] / 100.0D;
             int half = Mth.clamp((int) Math.round(88.0D / Math.max(1.0D, z)), 4, 11);
 
             boolean isLocked = (e.getId() == lockedId);
@@ -334,9 +354,8 @@ public final class TurretHudOverlay {
         // 临时方块锁定目标框
         Vec3 blockPos = TurretManualClientHandler.getTempBlockTargetPos();
         if (blockPos != null && lockedId == -1) {
-            int[] proj = projectToScreen(blockPos, camPos, forward, up, left, tanHalf, aspect, sw, sh);
-            if (proj != null) {
-                int sx = proj[0], sy = proj[1];
+            if (projectToScreen(blockPos, camPos, forward, up, left, tanHalf, aspect, sw, sh, PROJ_OUT)) {
+                int sx = PROJ_OUT[0], sy = PROJ_OUT[1];
                 int half = 5;
                 g.renderOutline(sx - half, sy - half, half * 2, half * 2, 0xFF22D3EE);
                 drawLockInwardArrows(g, sx, sy, half, lockProg);
@@ -409,18 +428,18 @@ public final class TurretHudOverlay {
         return false;
     }
 
-    @Nullable
-    private static int[] projectToScreen(Vec3 worldPos, Vec3 camPos, Vec3 forward, Vec3 up, Vec3 left,
-                                         double tanHalfFov, double aspect, int sw, int sh) {
+    private static boolean projectToScreen(Vec3 worldPos, Vec3 camPos, Vec3 forward, Vec3 up, Vec3 left,
+                                           double tanHalfFov, double aspect, int sw, int sh, int[] out) {
         Vec3 rel = worldPos.subtract(camPos);
         double z = rel.dot(forward);
-        if (z <= 0.5D) return null;
+        if (z <= 0.5D) return false;
         double ndcX = (-rel.dot(left)) / (z * tanHalfFov * aspect);
         double ndcY = (rel.dot(up)) / (z * tanHalfFov);
-        if (Math.abs(ndcX) > 1.05D || Math.abs(ndcY) > 1.05D) return null;
-        int sx = (int) ((ndcX * 0.5D + 0.5D) * sw);
-        int sy = (int) ((0.5D - ndcY * 0.5D) * sh);
-        return new int[]{sx, sy, (int) (z * 100.0D)};
+        if (Math.abs(ndcX) > 1.05D || Math.abs(ndcY) > 1.05D) return false;
+        out[0] = (int) ((ndcX * 0.5D + 0.5D) * sw);
+        out[1] = (int) ((0.5D - ndcY * 0.5D) * sh);
+        out[2] = (int) (z * 100.0D);
+        return true;
     }
 
     private static void renderThermalWallTargets(Minecraft mc, GuiGraphics g, AbstractTurretEntity turret,
@@ -443,13 +462,12 @@ public final class TurretHudOverlay {
             AIR_CACHE_TICK.clear();
             AIR_CACHE_VAL.clear();
         }
-        AABB search = turret.getBoundingBox().inflate(72.0D);
-        for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, search,
-                ent -> ent.isAlive() && ent != mc.player)) {
+        double maxDistSqr = 72.0D * 72.0D;
+        for (LivingEntity e : getCachedNearbyEntities(mc, turret)) {
+            if (!e.isAlive() || e.distanceToSqr(turret) > maxDistSqr) continue;
             Vec3 tgtCenter = e.getBoundingBox().getCenter();
             // 先做视锥投影裁剪，屏幕外/身后的实体直接跳过，避免无意义的 2 次方块射线检测
-            int[] proj = projectToScreen(tgtCenter, camPos, forward, up, left, tanHalfFov, aspect, sw, sh);
-            if (proj == null) continue;
+            if (!projectToScreen(tgtCenter, camPos, forward, up, left, tanHalfFov, aspect, sw, sh, PROJ_OUT)) continue;
             int eid = e.getId();
             Long prev = THERMAL_CACHE_TICK.get(eid);
             boolean occluded;
@@ -461,8 +479,8 @@ public final class TurretHudOverlay {
                 THERMAL_CACHE_VAL.put(eid, occluded);
             }
             if (!occluded) continue;
-            int boxHalf = Mth.clamp((int) Math.round(104.0D / Math.max(1.0D, proj[2] / 100.0D)), 4, 12);
-            g.renderOutline(proj[0] - boxHalf, proj[1] - boxHalf, boxHalf * 2, boxHalf * 2, 0xFFEF4444);
+            int boxHalf = Mth.clamp((int) Math.round(104.0D / Math.max(1.0D, PROJ_OUT[2] / 100.0D)), 4, 12);
+            g.renderOutline(PROJ_OUT[0] - boxHalf, PROJ_OUT[1] - boxHalf, boxHalf * 2, boxHalf * 2, 0xFFEF4444);
         }
     }
 
