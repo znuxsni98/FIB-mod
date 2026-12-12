@@ -20,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.IKeyConflictContext;
+import org.jetbrains.annotations.Nullable;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -131,8 +133,47 @@ public class NukeCallerClientHandler {
     // 按键
     // ==================================================================
 
+    /** 供 KubeJS 路由层查询当前是否处于核弹高空自由视角 */
+    public static boolean isTopdown() {
+        return freeCam;
+    }
+
+    /** 供 KubeJS 路由层与其它上下文查询当前是否手持核弹呼叫器 */
+    public static boolean isHoldingCaller(@Nullable Player player) {
+        return player != null && holdingCaller(player);
+    }
+
+    /** 核弹呼叫器上下文：持握呼叫器或处于自由视角且未打开界面时生效 */
+    public static final IKeyConflictContext NUKE_CALLER_CONTEXT = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player != null && mc.screen == null && (freeCam || holdingCaller(mc.player));
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this;
+        }
+    };
+
+    /** 核弹自由视角专属上下文：仅在 freeCam 开启且未打开界面时生效，避免 Space/LShift 与跳跃/潜行报红 */
+    public static final IKeyConflictContext NUKE_FREECAM_CONTEXT = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player != null && mc.screen == null && freeCam;
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this;
+        }
+    };
+
     public static final KeyMapping KEY_FREECAM = new KeyMapping(
             "key.fib_mod.nuke_topdown",
+            NUKE_CALLER_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V,
             "key.categories.fib_mod"
@@ -152,6 +193,7 @@ public class NukeCallerClientHandler {
      */
     public static final KeyMapping KEY_CAM_UP = new KeyMapping(
             "key.fib_mod.nuke_cam_up",
+            NUKE_FREECAM_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_SPACE,
             "key.categories.fib_mod"
@@ -160,6 +202,7 @@ public class NukeCallerClientHandler {
     /** 相机下降，见 {@link #KEY_CAM_UP}。 */
     public static final KeyMapping KEY_CAM_DOWN = new KeyMapping(
             "key.fib_mod.nuke_cam_down",
+            NUKE_FREECAM_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_LEFT_SHIFT,
             "key.categories.fib_mod"

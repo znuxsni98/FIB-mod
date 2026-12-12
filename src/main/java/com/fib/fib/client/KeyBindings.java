@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.IKeyConflictContext;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -26,8 +27,23 @@ import org.lwjgl.glfw.GLFW;
 public class KeyBindings {
     public static final String KEY_CATEGORY = "key.categories.fib_mod";
 
+    /** 钩爪专属按键上下文：仅在主手或副手持握钩爪枪且未打开界面时生效，不与其它上下文产生红色冲突 */
+    public static final IKeyConflictContext HOLDING_HOOK_CONTEXT = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player != null && mc.screen == null && getHeldGun(mc.player) != null;
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this;
+        }
+    };
+
     public static final KeyMapping KEY_MODE_SWITCH = new KeyMapping(
             "key.fib_mod.hook_mode_switch",
+            HOLDING_HOOK_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_R,
             KEY_CATEGORY
@@ -35,6 +51,7 @@ public class KeyBindings {
 
     public static final KeyMapping KEY_MINING_TOGGLE = new KeyMapping(
             "key.fib_mod.hook_mining_toggle",
+            HOLDING_HOOK_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_G,
             KEY_CATEGORY
@@ -42,6 +59,7 @@ public class KeyBindings {
 
     public static final KeyMapping KEY_CLIMB = new KeyMapping(
             "key.fib_mod.hook_climb",
+            HOLDING_HOOK_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_Z,
             KEY_CATEGORY
@@ -49,10 +67,16 @@ public class KeyBindings {
 
     public static final KeyMapping KEY_OPEN_GUI = new KeyMapping(
             "key.fib_mod.hook_open_gui",
+            HOLDING_HOOK_CONTEXT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_H,
             KEY_CATEGORY
     );
+
+    /** 供 KubeJS 路由与其它情境上下文查询当前是否手持钩爪枪。 */
+    public static boolean isHoldingHook(@Nullable Player player) {
+        return player != null && getHeldGun(player) != null;
+    }
 
     /** 取玩家主手/副手中的钩爪枪（主手优先）。 */
     @Nullable
