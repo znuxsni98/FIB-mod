@@ -8,11 +8,16 @@
     "LivingEntityMixin",
     "EntityMixin",
     "StructureManagerAccessor",
-    "ChunkGeneratorMixin"
+    "ChunkGeneratorMixin",
+    "fungified.FungifiedCanAttackMixin",
+    "fungified.FungifiedTargetingConditionsMixin",
+    "fungified.FungifiedMobSetTargetMixin"
   ],
   "client": [
     "CameraMixin",
-    "InputMixin"
+    "InputMixin",
+    "fungified.GameRendererAccessor",
+    "fungified.PostChainAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

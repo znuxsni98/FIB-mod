@@ -161,7 +161,7 @@
   "fib_mod.hud.mode": "模式: %s",
   "fib_mod.hud.mining": "挖掘: %s",
   "fib_mod.hud.storage": "存储仓: %s/%s",
-  "key.categories.fib_mod": "菌染亵渎 (FIB)",
+  "key.categories.fib_mod": "真菌感染：亵渎 (FIB)",
   "key.fib_mod.hook_mode_switch": "钩爪枪：模式切换",
   "key.fib_mod.hook_mining_toggle": "钩爪枪：挖掘模式切换",
   "key.fib_mod.hook_climb": "钩爪枪：攀岩控制 (Z+左/右键收放绳，Z+中键自动上升)",
@@ -304,5 +304,14 @@
   "fib_mod.radio.pref.icon_scale_title": "雷达图标大小 (0.4~2.5)",
   "fib_mod.radio.pref.icon_scale_hostile": "敌人",
   "fib_mod.radio.pref.icon_scale_player": "玩家",
-  "fib_mod.radio.pref.icon_scale_turret": "炮塔"
+  "fib_mod.radio.pref.icon_scale_turret": "炮塔",
+  "item.fib_mod.flesh_serum_belt": "活体血清束带",
+  "item.fib_mod.flesh_serum_belt.desc1": "佩戴于腰带槽：+4 血液槽位（不可叠加）",
+  "item.fib_mod.flesh_serum_belt.desc2": "由活性血肉与孢子肌腱编织而成的采血携行具，可稳定承载额外血清样本。",
+  "message.fib_mod.fungified.lich_conflict": "你体内的亡灵巫妖之力排斥了菌丝的灵魂覆写！",
+  "message.fib_mod.fungified.need_disguise": "村民察觉到了你非人的真菌躯壳，请先佩戴伪装（如防毒面具）！",
+  "message.fib_mod.fungified.feral_start": "灵魂压制崩溃——菌丝本能接管了你的躯体！",
+  "message.fib_mod.fungified.feral_recover": "灵魂能量重新锚定了你的意识，你夺回了身体控制权。",
+  "key.fib_mod.skill_fungified_health": "真菌化技能：血肉再生（消耗100生物质）",
+  "key.fib_mod.skill_fungified_devour": "真菌化技能：活体吞噬"
 }

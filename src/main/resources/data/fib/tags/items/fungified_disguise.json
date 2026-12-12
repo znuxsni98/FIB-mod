@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "spore:gas_mask",
+      "required": false
+    },
+    {
+      "id": "goety:dark_helmet",
+      "required": false
+    },
+    {
+      "id": "goety:cursed_knight_helmet",
+      "required": false
+    },
+    {
+      "id": "goety:cursed_paladin_helmet",
+      "required": false
+    },
+    {
+      "id": "minecraft:carved_pumpkin",
+      "required": false
+    }
+  ]
+}

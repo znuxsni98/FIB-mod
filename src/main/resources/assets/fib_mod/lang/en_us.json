@@ -161,7 +161,7 @@
   "fib_mod.hud.mode": "Mode: %s",
   "fib_mod.hud.mining": "Mining: %s",
   "fib_mod.hud.storage": "Storage: %s/%s",
-  "key.categories.fib_mod": "FIB Mod",
+  "key.categories.fib_mod": "Fungal Infection: Blasphemy (FIB)",
   "key.fib_mod.hook_mode_switch": "Hook Gun: Mode Switch",
   "key.fib_mod.hook_mining_toggle": "Hook Gun: Mining Toggle",
   "key.fib_mod.hook_climb": "Hook Gun: Climb Modifier (hold Z + LMB/RMB)",
@@ -304,5 +304,14 @@
   "fib_mod.radio.pref.icon_scale_title": "Radar Icon Scale (0.4~2.5)",
   "fib_mod.radio.pref.icon_scale_hostile": "Enemy",
   "fib_mod.radio.pref.icon_scale_player": "Player",
-  "fib_mod.radio.pref.icon_scale_turret": "Turret"
+  "fib_mod.radio.pref.icon_scale_turret": "Turret",
+  "item.fib_mod.flesh_serum_belt": "Living Serum Bandolier",
+  "item.fib_mod.flesh_serum_belt.desc1": "Belt Curio: +4 Blood Slots (Non-stackable)",
+  "item.fib_mod.flesh_serum_belt.desc2": "Woven from living flesh and fungal tendons to sustain extra serum vials.",
+  "message.fib_mod.fungified.lich_conflict": "Your Lichdom rejects the fungal soul-override!",
+  "message.fib_mod.fungified.need_disguise": "Villagers recoil from your fungal body. Wear a disguise (e.g. Gas Mask) first!",
+  "message.fib_mod.fungified.feral_start": "Soul suppression collapsed — fungal instincts have seized your body!",
+  "message.fib_mod.fungified.feral_recover": "Soul energy re-anchors your consciousness. You regain control.",
+  "key.fib_mod.skill_fungified_health": "Fungified Skill: Flesh Regeneration",
+  "key.fib_mod.skill_fungified_devour": "Fungified Skill: Live Devour"
 }
