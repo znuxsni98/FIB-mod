@@ -313,5 +313,12 @@
   "message.fib_mod.fungified.feral_start": "Soul suppression collapsed — fungal instincts have seized your body!",
   "message.fib_mod.fungified.feral_recover": "Soul energy re-anchors your consciousness. You regain control.",
   "key.fib_mod.skill_fungified_health": "Fungified Skill: Flesh Regeneration",
-  "key.fib_mod.skill_fungified_devour": "Fungified Skill: Live Devour"
+  "key.fib_mod.skill_fungified_devour": "Fungified Skill: Live Devour",
+  "sounds.fib_mod.corpse_break": "Corpse squelches",
+  "sounds.fib_mod.corpse_hit": "Corpse squishes",
+  "sounds.fib_mod.corpse_place": "Corpse thuds",
+  "sounds.fib_mod.corpse_step": "Corpse squelches",
+  "sounds.fib_mod.corpse_fall": "Corpse flops",
+  "sounds.fib_mod.corpse_loot_open": "Rummaging through corpse",
+  "sounds.fib_mod.corpse_loot_close": "Finished searching corpse"
 }

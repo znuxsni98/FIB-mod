@@ -1,68 +1,303 @@
 {
-    "block_place":{
-      "subtitle": "sounds.fib_mod.block_place",
-      "sounds": [
-        "fib_mod:block_place"
-      ]
-    },
-    "block_break":{
-      "subtitle": "sounds.fib_mod.block_break",
-      "sounds": [
-        "fib_mod:block_break"
-      ]
-    },
-    "block_hit":{
-      "subtitle": "sounds.fib_mod.block_hit",
-      "sounds": [
-        "fib_mod:block_hit"
-      ]
-    },
-    "block_step":{
-      "subtitle": "sounds.fib_mod.block_step",
-      "sounds": [
-        "fib_mod:block_step"
-      ]
-    },
-    "block_fall":{
-      "subtitle": "sounds.fib_mod.block_fall",
-      "sounds": [
-        "fib_mod:block_fall"
-      ]
-    },
-    "hook_shoot": {
-      "subtitle": "sounds.fib_mod.hook_shoot",
-      "sounds": [
-        { "name": "item.crossbow.shoot", "type": "event" }
-      ]
-    },
-    "hook_hit_block": {
-      "subtitle": "sounds.fib_mod.hook_hit_block",
-      "sounds": [
-        { "name": "entity.arrow.hit", "type": "event" }
-      ]
-    },
-    "hook_hit_entity": {
-      "subtitle": "sounds.fib_mod.hook_hit_entity",
-      "sounds": [
-        { "name": "entity.player.attack.crit", "type": "event" }
-      ]
-    },
-    "hook_pull": {
-      "subtitle": "sounds.fib_mod.hook_pull",
-      "sounds": [
-        { "name": "entity.fishing_bobber.retrieve", "type": "event" }
-      ]
-    },
-    "hook_retract": {
-      "subtitle": "sounds.fib_mod.hook_retract",
-      "sounds": [
-        { "name": "item.armor.equip_chain", "type": "event" }
-      ]
-    },
-    "hook_drill": {
-      "subtitle": "sounds.fib_mod.hook_drill",
-      "sounds": [
-        { "name": "block.grindstone.use", "type": "event" }
-      ]
-    }
+  "block_place": {
+    "subtitle": "sounds.fib_mod.block_place",
+    "sounds": [
+      "fib_mod:block_place"
+    ]
+  },
+  "block_break": {
+    "subtitle": "sounds.fib_mod.block_break",
+    "sounds": [
+      "fib_mod:block_break"
+    ]
+  },
+  "block_hit": {
+    "subtitle": "sounds.fib_mod.block_hit",
+    "sounds": [
+      "fib_mod:block_hit"
+    ]
+  },
+  "block_step": {
+    "subtitle": "sounds.fib_mod.block_step",
+    "sounds": [
+      "fib_mod:block_step"
+    ]
+  },
+  "block_fall": {
+    "subtitle": "sounds.fib_mod.block_fall",
+    "sounds": [
+      "fib_mod:block_fall"
+    ]
+  },
+  "hook_shoot": {
+    "subtitle": "sounds.fib_mod.hook_shoot",
+    "sounds": [
+      {
+        "name": "item.crossbow.shoot",
+        "type": "event"
+      }
+    ]
+  },
+  "hook_hit_block": {
+    "subtitle": "sounds.fib_mod.hook_hit_block",
+    "sounds": [
+      {
+        "name": "entity.arrow.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "hook_hit_entity": {
+    "subtitle": "sounds.fib_mod.hook_hit_entity",
+    "sounds": [
+      {
+        "name": "entity.player.attack.crit",
+        "type": "event"
+      }
+    ]
+  },
+  "hook_pull": {
+    "subtitle": "sounds.fib_mod.hook_pull",
+    "sounds": [
+      {
+        "name": "entity.fishing_bobber.retrieve",
+        "type": "event"
+      }
+    ]
+  },
+  "hook_retract": {
+    "subtitle": "sounds.fib_mod.hook_retract",
+    "sounds": [
+      {
+        "name": "item.armor.equip_chain",
+        "type": "event"
+      }
+    ]
+  },
+  "hook_drill": {
+    "subtitle": "sounds.fib_mod.hook_drill",
+    "sounds": [
+      {
+        "name": "block.grindstone.use",
+        "type": "event"
+      }
+    ]
+  },
+  "corpse_break": {
+    "subtitle": "sounds.fib_mod.corpse_break",
+    "sounds": [
+      {
+        "name": "block.honey_block.break",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.9,
+        "weight": 3
+      },
+      {
+        "name": "block.slime_block.break",
+        "type": "event",
+        "pitch": 0.68,
+        "volume": 0.85,
+        "weight": 2
+      },
+      {
+        "name": "block.mud.break",
+        "type": "event",
+        "pitch": 0.78,
+        "volume": 0.9,
+        "weight": 3
+      },
+      {
+        "name": "block.wart_block.break",
+        "type": "event",
+        "pitch": 0.74,
+        "volume": 0.85,
+        "weight": 2
+      }
+    ]
+  },
+  "corpse_hit": {
+    "subtitle": "sounds.fib_mod.corpse_hit",
+    "sounds": [
+      {
+        "name": "block.honey_block.hit",
+        "type": "event",
+        "pitch": 0.75,
+        "volume": 0.85,
+        "weight": 3
+      },
+      {
+        "name": "block.mud.hit",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.85,
+        "weight": 3
+      },
+      {
+        "name": "block.slime_block.hit",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.8,
+        "weight": 2
+      },
+      {
+        "name": "block.wart_block.hit",
+        "type": "event",
+        "pitch": 0.76,
+        "volume": 0.8,
+        "weight": 2
+      }
+    ]
+  },
+  "corpse_place": {
+    "subtitle": "sounds.fib_mod.corpse_place",
+    "sounds": [
+      {
+        "name": "block.mud.place",
+        "type": "event",
+        "pitch": 0.74,
+        "volume": 0.9,
+        "weight": 3
+      },
+      {
+        "name": "block.honey_block.place",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.85,
+        "weight": 3
+      },
+      {
+        "name": "block.slime_block.place",
+        "type": "event",
+        "pitch": 0.68,
+        "volume": 0.8,
+        "weight": 2
+      }
+    ]
+  },
+  "corpse_step": {
+    "subtitle": "sounds.fib_mod.corpse_step",
+    "sounds": [
+      {
+        "name": "block.mud.step",
+        "type": "event",
+        "pitch": 0.78,
+        "volume": 0.7,
+        "weight": 3
+      },
+      {
+        "name": "block.honey_block.step",
+        "type": "event",
+        "pitch": 0.76,
+        "volume": 0.65,
+        "weight": 3
+      },
+      {
+        "name": "block.slime_block.step",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.6,
+        "weight": 2
+      }
+    ]
+  },
+  "corpse_fall": {
+    "subtitle": "sounds.fib_mod.corpse_fall",
+    "sounds": [
+      {
+        "name": "block.mud.fall",
+        "type": "event",
+        "pitch": 0.74,
+        "volume": 0.85,
+        "weight": 3
+      },
+      {
+        "name": "block.honey_block.fall",
+        "type": "event",
+        "pitch": 0.7,
+        "volume": 0.8,
+        "weight": 2
+      }
+    ]
+  },
+  "corpse_loot_open": {
+    "subtitle": "sounds.fib_mod.corpse_loot_open",
+    "sounds": [
+      {
+        "name": "item.bundle.insert",
+        "type": "event",
+        "pitch": 0.82,
+        "volume": 0.85,
+        "weight": 3
+      },
+      {
+        "name": "item.bundle.remove_one",
+        "type": "event",
+        "pitch": 0.85,
+        "volume": 0.85,
+        "weight": 3
+      },
+      {
+        "name": "item.armor.equip_leather",
+        "type": "event",
+        "pitch": 0.88,
+        "volume": 0.8,
+        "weight": 3
+      },
+      {
+        "name": "item.armor.equip_generic",
+        "type": "event",
+        "pitch": 0.84,
+        "volume": 0.75,
+        "weight": 2
+      },
+      {
+        "name": "block.honey_block.slide",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.65,
+        "weight": 2
+      },
+      {
+        "name": "block.mud.step",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.75,
+        "weight": 2
+      }
+    ]
+  },
+  "corpse_loot_close": {
+    "subtitle": "sounds.fib_mod.corpse_loot_close",
+    "sounds": [
+      {
+        "name": "item.bundle.drop_contents",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.65,
+        "weight": 2
+      },
+      {
+        "name": "item.armor.equip_leather",
+        "type": "event",
+        "pitch": 0.78,
+        "volume": 0.75,
+        "weight": 3
+      },
+      {
+        "name": "block.wool.place",
+        "type": "event",
+        "pitch": 0.75,
+        "volume": 0.7,
+        "weight": 2
+      },
+      {
+        "name": "block.mud.hit",
+        "type": "event",
+        "pitch": 0.72,
+        "volume": 0.6,
+        "weight": 2
+      }
+    ]
+  }
 }

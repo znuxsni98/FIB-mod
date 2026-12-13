@@ -1,6 +1,8 @@
 package com.fib.fib.init.blockentity;
 
 import com.fib.fib.init.ModBlockEntities;
+import com.fib.fib.init.block.custom.corpse.CorpseContainerBlock;
+import com.fib.fib.init.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -69,8 +71,13 @@ public class CityContainerBlockEntity extends RandomizableContainerBlockEntity {
     public void startOpen(@NotNull Player player) {
         super.startOpen(player);
         if (!player.isSpectator() && level != null && !level.isClientSide) {
-            level.playSound(null, worldPosition, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS,
-                    0.5F, level.getRandom().nextFloat() * 0.1F + 0.9F);
+            if (getBlockState().getBlock() instanceof CorpseContainerBlock) {
+                level.playSound(null, worldPosition, ModSounds.CORPSE_LOOT_OPEN.get(), SoundSource.BLOCKS,
+                        0.65F, level.getRandom().nextFloat() * 0.22F + 0.88F);
+            } else {
+                level.playSound(null, worldPosition, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS,
+                        0.5F, level.getRandom().nextFloat() * 0.1F + 0.9F);
+            }
         }
     }
 
@@ -78,8 +85,13 @@ public class CityContainerBlockEntity extends RandomizableContainerBlockEntity {
     public void stopOpen(@NotNull Player player) {
         super.stopOpen(player);
         if (!player.isSpectator() && level != null && !level.isClientSide) {
-            level.playSound(null, worldPosition, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS,
-                    0.5F, level.getRandom().nextFloat() * 0.1F + 0.9F);
+            if (getBlockState().getBlock() instanceof CorpseContainerBlock) {
+                level.playSound(null, worldPosition, ModSounds.CORPSE_LOOT_CLOSE.get(), SoundSource.BLOCKS,
+                        0.6F, level.getRandom().nextFloat() * 0.20F + 0.88F);
+            } else {
+                level.playSound(null, worldPosition, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS,
+                        0.5F, level.getRandom().nextFloat() * 0.1F + 0.9F);
+            }
         }
     }
 

@@ -46,33 +46,33 @@ public class ModBlocks {
             registryBlock("vault_wall", () -> new Block(BlockBehaviour.Properties.of().strength(3000,5000).noLootTable()));
 
       public static final RegistryObject<Block> CORPSE_1 =
-            registryBlock("corpse_1", () -> new Corpse_1(BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion()));
+            registryBlock("corpse_1", () -> new Corpse_1(BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion()));
 
       public static final RegistryObject<Block> CORPSE_2 =
-            registryBlock("corpse_2", () -> new Corpse_2(BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion()));
+            registryBlock("corpse_2", () -> new Corpse_2(BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion()));
 
       /** 尸体姿势 3（仰卧）：27 格可搜刮容器，水平四向放置。 */
       public static final RegistryObject<Block> CORPSE_3 =
             registryBlock("corpse_3", () -> new CorpseContainerBlock(
-                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
                     Block.box(0, 0, 0, 16, 8.25, 16), true));
 
       /** 尸体姿势 4（侧躺）：27 格可搜刮容器，水平四向放置。 */
       public static final RegistryObject<Block> CORPSE_4 =
             registryBlock("corpse_4", () -> new CorpseContainerBlock(
-                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
                     Block.box(0, 0, 0, 14.25, 8.25, 16), true));
 
       /** 尸体姿势 5（半跪伏地）：27 格可搜刮容器，水平四向放置。 */
       public static final RegistryObject<Block> CORPSE_5 =
             registryBlock("corpse_5", () -> new CorpseContainerBlock(
-                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
                     Block.box(0.25, 0, 0, 15.75, 14.25, 16), true));
 
       /** 尸体姿势 6（端坐倚靠）：27 格可搜刮容器，水平四向放置。 */
       public static final RegistryObject<Block> CORPSE_6 =
             registryBlock("corpse_6", () -> new CorpseContainerBlock(
-                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.WOOL).noOcclusion(),
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
                     Block.box(0, 0, 0, 16, 24, 15.25), true));
 
       public static final RegistryObject<Block> OIL_DRUM =

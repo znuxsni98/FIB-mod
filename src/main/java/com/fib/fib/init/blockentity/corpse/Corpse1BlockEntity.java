@@ -3,6 +3,8 @@ package com.fib.fib.init.blockentity.corpse;
 
 import com.fib.fib.gui.container.menu.corpse.Corpse1Menu;
 import com.fib.fib.init.ModBlockEntities;
+import com.fib.fib.init.sound.ModSounds;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -71,6 +73,19 @@ public class Corpse1BlockEntity extends RandomizableContainerBlockEntity impleme
     public void startOpen(@NotNull Player player) {
         super.startOpen(player);
         this.unpackLootTable(player);
+        if (!player.isSpectator() && level != null && !level.isClientSide) {
+            level.playSound(null, worldPosition, ModSounds.CORPSE_LOOT_OPEN.get(), SoundSource.BLOCKS,
+                    0.65F, level.getRandom().nextFloat() * 0.22F + 0.88F);
+        }
+    }
+
+    @Override
+    public void stopOpen(@NotNull Player player) {
+        super.stopOpen(player);
+        if (!player.isSpectator() && level != null && !level.isClientSide) {
+            level.playSound(null, worldPosition, ModSounds.CORPSE_LOOT_CLOSE.get(), SoundSource.BLOCKS,
+                    0.6F, level.getRandom().nextFloat() * 0.20F + 0.88F);
+        }
     }
 
     @Override
