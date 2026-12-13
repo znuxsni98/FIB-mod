@@ -1,0 +1,24 @@
+{
+  "blocks": [
+    "fib_mod:charred_wood_pile"
+  ],
+  "match_any_item": true,
+  "priority": 5,
+  "duration_ticks": 35,
+  "success_chance": 0.9,
+  "durability_cost": 0,
+  "result_action": "destroy",
+  "loot_table": "fib_mod:interaction/fib_charred_pile",
+  "animation": "fib_mod:interact_rummage",
+  "action_label": "fib_mod.interaction.action.rummage",
+  "ring_color": "#A8A29E",
+  "particle": "smoke",
+  "progress_sound": "minecraft:block.wood.hit",
+  "progress_sound_interval": 12,
+  "complete_sound": "minecraft:block.wood.break",
+  "jei_preview_items": [
+    "minecraft:charcoal",
+    "minecraft:bone",
+    "minecraft:iron_nugget"
+  ]
+}

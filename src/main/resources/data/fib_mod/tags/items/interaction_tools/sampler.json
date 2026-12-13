@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:glass_bottle",
+    {
+      "id": "spore:syringe",
+      "required": false
+    }
+  ]
+}

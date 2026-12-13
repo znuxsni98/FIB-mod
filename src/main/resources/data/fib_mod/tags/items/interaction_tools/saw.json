@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "spore:reaver",
+      "required": false
+    },
+    {
+      "id": "spore:cleaver",
+      "required": false
+    }
+  ]
+}

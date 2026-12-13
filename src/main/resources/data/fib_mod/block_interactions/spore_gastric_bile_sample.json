@@ -1,0 +1,36 @@
+{
+  "blocks": [
+    "spore:gastric_biomass_block",
+    "spore:crusted_bile"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/sampler",
+  "priority": 25,
+  "duration_ticks": 50,
+  "success_chance": 0.9,
+  "consume_item": true,
+  "durability_cost": 0,
+  "result_action": "replace",
+  "replace_with": "spore:biomass_block",
+  "fail_action": "keep",
+  "loot_table": "fib_mod:interaction/spore_bile_sample",
+  "fail_damage": 1.5,
+  "fail_effects": [
+    {
+      "effect": "minecraft:poison",
+      "duration": 80,
+      "amplifier": 0,
+      "chance": 0.8
+    }
+  ],
+  "animation": "fib_mod:interact_sample",
+  "action_label": "fib_mod.interaction.action.sample",
+  "ring_color": "#A3E635",
+  "particle": "spore",
+  "progress_sound": "minecraft:item.bottle.fill",
+  "progress_sound_interval": 16,
+  "complete_sound": "minecraft:item.bottle.fill_dragonbreath",
+  "jei_preview_items": [
+    "spore:bile_vial",
+    "spore:acid_vial"
+  ]
+}

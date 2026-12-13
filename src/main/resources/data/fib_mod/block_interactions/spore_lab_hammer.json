@@ -1,0 +1,32 @@
+{
+  "blocks": [
+    "spore:cdu",
+    "spore:broken_halogen_light",
+    "spore:vent_plate",
+    "spore:rusted_vent_plate",
+    "spore:cabinet",
+    "spore:container"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/hammer",
+  "priority": 15,
+  "duration_ticks": 30,
+  "require_sneak": true,
+  "only_if_empty": true,
+  "success_chance": 0.65,
+  "durability_cost": 3,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/tech_scrap_hammer",
+  "animation": "fib_mod:interact_hammer",
+  "action_label": "fib_mod.interaction.action.hammer",
+  "ring_color": "#F59E0B",
+  "particle": "spark",
+  "progress_sound": "minecraft:block.anvil.land",
+  "progress_sound_interval": 12,
+  "complete_sound": "minecraft:block.iron_door.close",
+  "jei_preview_items": [
+    "minecraft:iron_ingot",
+    "minecraft:copper_ingot",
+    "minecraft:redstone"
+  ]
+}

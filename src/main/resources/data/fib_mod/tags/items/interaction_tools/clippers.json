@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:shears",
+    {
+      "id": "spore:knife",
+      "required": false
+    },
+    {
+      "id": "createdieselgenerators:wire_cutters",
+      "required": false
+    }
+  ]
+}

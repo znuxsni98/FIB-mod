@@ -1,0 +1,33 @@
+{
+  "blocks": [
+    "fib_mod:radio_station",
+    "fib_mod:scientists_experimental_platform",
+    "fib_mod:engineer_workbench",
+    "fib_mod:rotating_warning_light",
+    "fib_mod:neon_sign_board",
+    "fib_mod:polar_vent_radiator",
+    "fib_mod:broken_street_lamp_post"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/precision",
+  "priority": 25,
+  "duration_ticks": 60,
+  "require_sneak": true,
+  "success_chance": 0.92,
+  "durability_cost": 2,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/fib_tech_precision",
+  "animation": "fib_mod:interact_precision",
+  "action_label": "fib_mod.interaction.action.precision",
+  "ring_color": "#38BDF8",
+  "particle": "spark",
+  "progress_sound": "minecraft:block.metal.hit",
+  "progress_sound_interval": 14,
+  "complete_sound": "minecraft:block.anvil.use",
+  "jei_preview_items": [
+    "minecraft:redstone",
+    "minecraft:copper_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:quartz"
+  ]
+}

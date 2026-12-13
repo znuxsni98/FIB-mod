@@ -1,0 +1,28 @@
+{
+  "blocks": [
+    "spore:hivetumor",
+    "spore:freeze_burned_biomass"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/saw",
+  "priority": 20,
+  "duration_ticks": 55,
+  "success_chance": 0.85,
+  "durability_cost": 3,
+  "result_action": "replace",
+  "replace_with": "spore:biomass_block",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/spore_hivetumor_saw",
+  "fail_damage": 2.0,
+  "animation": "fib_mod:interact_saw",
+  "action_label": "fib_mod.interaction.action.saw",
+  "ring_color": "#F43F5E",
+  "particle": "blood",
+  "progress_sound": "minecraft:block.slime_block.hit",
+  "progress_sound_interval": 10,
+  "complete_sound": "minecraft:block.slime_block.break",
+  "jei_preview_items": [
+    "spore:tumor",
+    "spore:frozen_tumor",
+    "spore:mutated_heart"
+  ]
+}

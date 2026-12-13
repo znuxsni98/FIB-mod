@@ -238,6 +238,25 @@ public class ModMessages {
                 .encoder(com.fib.fib.fungified.network.FungifiedDevourPacket::encode)
                 .consumerMainThread(com.fib.fib.fungified.network.FungifiedDevourPacket::handle)
                 .add();
+
+        // ---------- 数据驱动方块交互系统 ----------
+        INSTANCE.messageBuilder(com.fib.fib.interaction.network.SyncBlockInteractionsS2CPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.interaction.network.SyncBlockInteractionsS2CPacket::decode)
+                .encoder(com.fib.fib.interaction.network.SyncBlockInteractionsS2CPacket::encode)
+                .consumerMainThread(com.fib.fib.interaction.network.SyncBlockInteractionsS2CPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.interaction.network.BlockInteractionActionC2SPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.interaction.network.BlockInteractionActionC2SPacket::decode)
+                .encoder(com.fib.fib.interaction.network.BlockInteractionActionC2SPacket::encode)
+                .consumerMainThread(com.fib.fib.interaction.network.BlockInteractionActionC2SPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.interaction.network.BlockInteractionStateS2CPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.interaction.network.BlockInteractionStateS2CPacket::decode)
+                .encoder(com.fib.fib.interaction.network.BlockInteractionStateS2CPacket::encode)
+                .consumerMainThread(com.fib.fib.interaction.network.BlockInteractionStateS2CPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {
@@ -246,5 +265,13 @@ public class ModMessages {
 
     public static <MSG> void sendToPlayer(MSG message, ServerPlayer player) {
         INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), message);
+    }
+
+    public static <MSG> void sendToAllPlayers(MSG message) {
+        INSTANCE.send(PacketDistributor.ALL.noArg(), message);
+    }
+
+    public static <MSG> void sendToTrackingAndSelf(MSG message, ServerPlayer player) {
+        INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), message);
     }
 }

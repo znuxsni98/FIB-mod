@@ -1,0 +1,136 @@
+{
+  "name": "interact_rummage",
+  "author": "FIB_MOD",
+  "description": "Rummaging / searching a block by hand",
+  "emote": {
+    "beginTick": 2,
+    "endTick": 24,
+    "stopTick": 26,
+    "isLoop": true,
+    "returnTick": 4,
+    "nsfw": false,
+    "degrees": true,
+    "moves": [
+      {
+        "tick": 0,
+        "easing": "INOUTSINE",
+        "torso": {
+          "pitch": 12,
+          "yaw": 0,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 20,
+          "yaw": 0,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -52,
+          "yaw": -10,
+          "roll": 8
+        },
+        "leftArm": {
+          "pitch": -46,
+          "yaw": 12,
+          "roll": -8
+        }
+      },
+      {
+        "tick": 6,
+        "easing": "INOUTSINE",
+        "torso": {
+          "pitch": 17,
+          "yaw": -5,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 24,
+          "yaw": -4,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -72,
+          "yaw": -20,
+          "roll": 14
+        },
+        "leftArm": {
+          "pitch": -42,
+          "yaw": 6,
+          "roll": -6
+        }
+      },
+      {
+        "tick": 12,
+        "easing": "INOUTSINE",
+        "torso": {
+          "pitch": 15,
+          "yaw": 0,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 22,
+          "yaw": 2,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -48,
+          "yaw": -6,
+          "roll": 4
+        },
+        "leftArm": {
+          "pitch": -68,
+          "yaw": 22,
+          "roll": -14
+        }
+      },
+      {
+        "tick": 18,
+        "easing": "INOUTSINE",
+        "torso": {
+          "pitch": 18,
+          "yaw": 5,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 25,
+          "yaw": 5,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -66,
+          "yaw": -16,
+          "roll": 10
+        },
+        "leftArm": {
+          "pitch": -52,
+          "yaw": 10,
+          "roll": -8
+        }
+      },
+      {
+        "tick": 24,
+        "easing": "INOUTSINE",
+        "torso": {
+          "pitch": 12,
+          "yaw": 0,
+          "roll": 0
+        },
+        "head": {
+          "pitch": 20,
+          "yaw": 0,
+          "roll": 0
+        },
+        "rightArm": {
+          "pitch": -52,
+          "yaw": -10,
+          "roll": 8
+        },
+        "leftArm": {
+          "pitch": -46,
+          "yaw": 12,
+          "roll": -8
+        }
+      }
+    ]
+  }
+}

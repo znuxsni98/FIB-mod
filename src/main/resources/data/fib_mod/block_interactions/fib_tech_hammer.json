@@ -1,0 +1,34 @@
+{
+  "blocks": [
+    "fib_mod:radio_station",
+    "fib_mod:scientists_experimental_platform",
+    "fib_mod:engineer_workbench",
+    "fib_mod:rotating_warning_light",
+    "fib_mod:neon_sign_board",
+    "fib_mod:polar_vent_radiator",
+    "fib_mod:broken_street_lamp_post",
+    "fib_mod:manhole_cover",
+    "fib_mod:oil_drum"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/hammer",
+  "priority": 15,
+  "duration_ticks": 32,
+  "require_sneak": true,
+  "success_chance": 0.75,
+  "durability_cost": 2,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/tech_scrap_hammer",
+  "animation": "fib_mod:interact_hammer",
+  "action_label": "fib_mod.interaction.action.hammer",
+  "ring_color": "#F59E0B",
+  "particle": "spark",
+  "progress_sound": "minecraft:block.anvil.land",
+  "progress_sound_interval": 12,
+  "complete_sound": "minecraft:block.metal.break",
+  "jei_preview_items": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_nugget",
+    "minecraft:copper_ingot"
+  ]
+}

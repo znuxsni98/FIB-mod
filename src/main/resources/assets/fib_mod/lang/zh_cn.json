@@ -320,5 +320,17 @@
   "sounds.fib_mod.corpse_step": "尸体：潮湿踩踏",
   "sounds.fib_mod.corpse_fall": "尸体：肉体跌落",
   "sounds.fib_mod.corpse_loot_open": "尸体：翻找物资",
-  "sounds.fib_mod.corpse_loot_close": "尸体：停止翻找"
+  "sounds.fib_mod.corpse_loot_close": "尸体：停止翻找",
+  "fib_mod.interaction.action.default": "交互中...",
+  "fib_mod.interaction.action.rummage": "翻找中...",
+  "fib_mod.interaction.action.clip": "剥离中...",
+  "fib_mod.interaction.action.saw": "锯切中...",
+  "fib_mod.interaction.action.hammer": "破拆中...",
+  "fib_mod.interaction.action.precision": "精密拆解中...",
+  "fib_mod.interaction.action.sample": "采样抽取中...",
+  "fib_mod.interaction.busy": "该目标正被其他玩家处理中",
+  "fib_mod.interaction.container_not_empty": "请先清空容器内的物品再拆解",
+  "fib_mod.interaction.failed": "操作失手！",
+  "fib_mod.jei.block_interaction.title": "方块交互与拆解",
+  "fib_mod.jei.block_interaction.risk": "⚠ 失败有反噬风险"
 }

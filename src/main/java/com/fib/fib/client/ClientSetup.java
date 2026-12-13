@@ -44,6 +44,7 @@ public class ClientSetup {
         // enqueueWork 表示把任务排进主线程队列执行，防止多线程并发冲突导致界面注册崩溃
         event.enqueueWork(() -> {
             registerScreens();
+            com.fib.fib.interaction.client.PlayerAnimatorBridge.init();
             top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
                     com.fib.fib.init.item.ModItems.FLESH_SERUM_BELT.get(),
                     FleshSerumBeltCurioRenderer::new
@@ -156,6 +157,9 @@ public class ClientSetup {
         // 作者要求：只保留这一个常驻 HUD，去掉左侧的护目镜面板（不戴护目镜也能看到）
         event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
                 "turret_hud", com.fib.fib.client.render.custom.turret.TurretHudOverlay.HUD);
+        // 方块交互准星进度环 HUD
+        event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id(),
+                "block_interaction_hud", com.fib.fib.interaction.client.BlockInteractionOverlay.HUD);
     }
 
     /**

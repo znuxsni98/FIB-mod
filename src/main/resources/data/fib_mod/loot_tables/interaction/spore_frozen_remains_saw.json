@@ -1,0 +1,53 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": {
+        "min": 1,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "spore:frozen_tumor",
+          "weight": 30,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:alveolic_sack",
+          "weight": 25,
+          "functions": []
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:cryogenic_reagent",
+          "weight": 20,
+          "functions": []
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:fleshy_ribs",
+          "weight": 25,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

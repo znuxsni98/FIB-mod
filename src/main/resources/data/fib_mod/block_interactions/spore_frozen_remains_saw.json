@@ -1,0 +1,25 @@
+{
+  "blocks": [
+    "spore:frozen_remains"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/saw",
+  "priority": 20,
+  "duration_ticks": 65,
+  "success_chance": 0.85,
+  "durability_cost": 3,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/spore_frozen_remains_saw",
+  "animation": "fib_mod:interact_saw",
+  "action_label": "fib_mod.interaction.action.saw",
+  "ring_color": "#6BD4FF",
+  "particle": "frost",
+  "progress_sound": "minecraft:block.glass.hit",
+  "progress_sound_interval": 10,
+  "complete_sound": "minecraft:block.glass.break",
+  "jei_preview_items": [
+    "spore:frozen_tumor",
+    "spore:alveolic_sack",
+    "spore:cryogenic_reagent"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "blocks": [
+    "spore:brain_remnants",
+    "spore:cerebrum_block"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/precision",
+  "priority": 25,
+  "duration_ticks": 70,
+  "success_chance": 0.85,
+  "durability_cost": 2,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/spore_brain_precision",
+  "fail_effects": [
+    {
+      "effect": "minecraft:nausea",
+      "duration": 120,
+      "amplifier": 0,
+      "chance": 0.8
+    }
+  ],
+  "animation": "fib_mod:interact_precision",
+  "action_label": "fib_mod.interaction.action.precision",
+  "ring_color": "#B97AFF",
+  "particle": "spore",
+  "progress_sound": "minecraft:block.amethyst_block.chime",
+  "progress_sound_interval": 16,
+  "complete_sound": "minecraft:block.slime_block.break",
+  "jei_preview_items": [
+    "spore:cerebrum",
+    "spore:nerves",
+    "spore:mutagenic_reactant"
+  ]
+}

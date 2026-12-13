@@ -1,0 +1,34 @@
+{
+  "blocks": [
+    "spore:remains",
+    "spore:wall_remains"
+  ],
+  "match_any_item": true,
+  "priority": 1,
+  "duration_ticks": 70,
+  "success_chance": 0.7,
+  "durability_cost": 0,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/spore_remains_hand",
+  "fail_effects": [
+    {
+      "effect": "minecraft:poison",
+      "duration": 80,
+      "amplifier": 0,
+      "chance": 0.6
+    }
+  ],
+  "animation": "fib_mod:interact_rummage",
+  "action_label": "fib_mod.interaction.action.rummage",
+  "ring_color": "#90C964",
+  "particle": "spore",
+  "progress_sound": "minecraft:block.slime_block.step",
+  "progress_sound_interval": 14,
+  "complete_sound": "minecraft:block.slime_block.break",
+  "jei_preview_items": [
+    "spore:biomass",
+    "spore:alveolic_sack",
+    "spore:fleshy_bone"
+  ]
+}

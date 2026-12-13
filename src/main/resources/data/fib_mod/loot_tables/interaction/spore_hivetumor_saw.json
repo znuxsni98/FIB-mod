@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": {
+        "min": 1,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "spore:tumor",
+          "weight": 40,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:frozen_tumor",
+          "weight": 25,
+          "functions": []
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:mutated_heart",
+          "weight": 20,
+          "functions": []
+        }
+      ]
+    }
+  ]
+}

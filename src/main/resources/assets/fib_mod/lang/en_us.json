@@ -320,5 +320,17 @@
   "sounds.fib_mod.corpse_step": "Corpse squelches",
   "sounds.fib_mod.corpse_fall": "Corpse flops",
   "sounds.fib_mod.corpse_loot_open": "Rummaging through corpse",
-  "sounds.fib_mod.corpse_loot_close": "Finished searching corpse"
+  "sounds.fib_mod.corpse_loot_close": "Finished searching corpse",
+  "fib_mod.interaction.action.default": "Interacting...",
+  "fib_mod.interaction.action.rummage": "Rummaging...",
+  "fib_mod.interaction.action.clip": "Dissecting...",
+  "fib_mod.interaction.action.saw": "Sawing...",
+  "fib_mod.interaction.action.hammer": "Smashing...",
+  "fib_mod.interaction.action.precision": "Dismantling...",
+  "fib_mod.interaction.action.sample": "Sampling...",
+  "fib_mod.interaction.busy": "Target is already being handled by another player",
+  "fib_mod.interaction.container_not_empty": "Empty the container before dismantling",
+  "fib_mod.interaction.failed": "Interaction slipped!",
+  "fib_mod.jei.block_interaction.title": "Block Interaction & Salvage",
+  "fib_mod.jei.block_interaction.risk": "⚠ Risk on failure"
 }

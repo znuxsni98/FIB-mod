@@ -1,0 +1,23 @@
+{
+  "blocks": [
+    "fib_mod:hospital_curtain"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/clippers",
+  "priority": 20,
+  "duration_ticks": 25,
+  "success_chance": 1.0,
+  "durability_cost": 1,
+  "result_action": "destroy",
+  "loot_table": "fib_mod:interaction/fib_hospital_curtain",
+  "animation": "fib_mod:interact_clip",
+  "action_label": "fib_mod.interaction.action.clip",
+  "ring_color": "#F8FAFC",
+  "particle": "block",
+  "progress_sound": "minecraft:entity.sheep.shear",
+  "progress_sound_interval": 10,
+  "complete_sound": "minecraft:block.wool.break",
+  "jei_preview_items": [
+    "minecraft:white_wool",
+    "minecraft:string"
+  ]
+}

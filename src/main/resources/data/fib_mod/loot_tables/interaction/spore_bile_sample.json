@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": {
+        "min": 1,
+        "max": 1
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "spore:bile_vial",
+          "weight": 60,
+          "functions": []
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:acid_vial",
+          "weight": 40,
+          "functions": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "blocks": [
+    "fib_mod:radioactive_dust"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/sampler",
+  "priority": 25,
+  "duration_ticks": 45,
+  "success_chance": 0.85,
+  "consume_item": true,
+  "durability_cost": 0,
+  "result_action": "destroy",
+  "fail_action": "destroy",
+  "loot_table": "fib_mod:interaction/fib_radioactive_sample",
+  "fail_effects": [
+    {
+      "effect": "minecraft:weakness",
+      "duration": 140,
+      "amplifier": 0,
+      "chance": 1.0
+    }
+  ],
+  "animation": "fib_mod:interact_sample",
+  "action_label": "fib_mod.interaction.action.sample",
+  "ring_color": "#84CC16",
+  "particle": "smoke",
+  "progress_sound": "minecraft:block.sand.step",
+  "progress_sound_interval": 12,
+  "complete_sound": "minecraft:item.bottle.fill",
+  "jei_preview_items": [
+    "minecraft:glowstone_dust",
+    "minecraft:gunpowder"
+  ]
+}

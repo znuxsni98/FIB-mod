@@ -1,0 +1,41 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#forge:tools/hammers",
+      "required": false
+    },
+    {
+      "id": "spore:maul",
+      "required": false
+    },
+    {
+      "id": "spore:mace",
+      "required": false
+    },
+    {
+      "id": "createdieselgenerators:hammer",
+      "required": false
+    },
+    {
+      "id": "goety:philosophers_mace",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:skillet",
+      "required": false
+    },
+    {
+      "id": "cuisinedelight:cuisine_skillet",
+      "required": false
+    },
+    {
+      "id": "enigmaticlegacy:astral_breaker",
+      "required": false
+    },
+    {
+      "id": "enigmaticdice:crucible_of_rile",
+      "required": false
+    }
+  ]
+}

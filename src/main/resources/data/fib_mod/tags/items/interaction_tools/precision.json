@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "create:wrench",
+      "required": false
+    },
+    {
+      "id": "refinedstorage:wrench",
+      "required": false
+    },
+    {
+      "id": "create:extendo_grip",
+      "required": false
+    },
+    {
+      "id": "sophisticatedstorage:debug_tool",
+      "required": false
+    },
+    {
+      "id": "spore:scanner",
+      "required": false
+    }
+  ]
+}

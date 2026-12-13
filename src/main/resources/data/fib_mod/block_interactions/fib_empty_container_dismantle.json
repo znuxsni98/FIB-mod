@@ -1,0 +1,28 @@
+{
+  "blocks": [
+    "fib_mod:rusted_dumpster",
+    "fib_mod:metal_locker",
+    "fib_mod:crate",
+    "fib_mod:trash_can"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/hammer",
+  "priority": 15,
+  "duration_ticks": 35,
+  "require_sneak": true,
+  "only_if_empty": true,
+  "success_chance": 0.9,
+  "durability_cost": 2,
+  "result_action": "destroy",
+  "loot_table": "fib_mod:interaction/tech_scrap_hammer",
+  "animation": "fib_mod:interact_hammer",
+  "action_label": "fib_mod.interaction.action.hammer",
+  "ring_color": "#F59E0B",
+  "particle": "block",
+  "progress_sound": "minecraft:block.metal.hit",
+  "progress_sound_interval": 12,
+  "complete_sound": "minecraft:block.metal.break",
+  "jei_preview_items": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_nugget"
+  ]
+}

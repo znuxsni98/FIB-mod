@@ -4,6 +4,8 @@ import com.fib.fib.FIBMod;
 import com.fib.fib.init.block.ModBlocks;
 import com.fib.fib.init.recipe.ModRecipes;
 import com.fib.fib.init.recipe.custom.IceMakerRecipe;
+import com.fib.fib.interaction.BlockInteractionRegistry;
+import com.fib.fib.interaction.BlockInteractionRule;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.recipe.RecipeType;
@@ -34,6 +36,9 @@ public class ModJeiPlugin implements IModPlugin {
     public static final RecipeType<IceMakerRecipe> ICE_MAKER_TYPE =
             RecipeType.create(FIBMod.MOD_ID, "ice_maker", IceMakerRecipe.class);
 
+    public static final RecipeType<BlockInteractionRule> BLOCK_INTERACTION_TYPE =
+            RecipeType.create(FIBMod.MOD_ID, "block_interaction", BlockInteractionRule.class);
+
     @Override
     public ResourceLocation getPluginUid() {
         return new ResourceLocation(FIBMod.MOD_ID, "jei_plugin");
@@ -42,12 +47,14 @@ public class ModJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(
-                new IceMakerRecipeCategory(registration.getJeiHelpers().getGuiHelper()));
+                new IceMakerRecipeCategory(registration.getJeiHelpers().getGuiHelper()),
+                new BlockInteractionRecipeCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(ICE_MAKER_TYPE, getAllIceMakerRecipes());
+        registration.addRecipes(BLOCK_INTERACTION_TYPE, List.copyOf(BlockInteractionRegistry.INSTANCE.getClientRules()));
     }
 
     @Override
