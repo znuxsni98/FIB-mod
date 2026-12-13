@@ -2,6 +2,10 @@ package com.fib.fib.init.block.custom.corpse;
 
 import com.fib.fib.init.block.custom.city.CityContainerBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.util.RandomSource;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -53,5 +57,25 @@ public class CorpseContainerBlock extends CityContainerBlock {
                                 @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
         CorpseSkinHelper.appendSkinTooltip(stack, tooltip, flag.isAdvanced());
+    }
+
+    @Override
+    public void onPlace(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
+                        @NotNull BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        CorpseSkinHelper.onCorpsePlaced(level, pos, state, oldState);
+    }
+
+    @Override
+    public void setPlacedBy(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state,
+                            @Nullable LivingEntity placer, @NotNull ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        CorpseSkinHelper.onCorpsePlacedByPlayer(level, pos, state, stack);
+    }
+
+    @Override
+    public void tick(@NotNull BlockState state, @NotNull ServerLevel level, @NotNull BlockPos pos,
+                     @NotNull RandomSource random) {
+        CorpseSkinHelper.autoRollOnTick(level, pos, state, random);
     }
 }

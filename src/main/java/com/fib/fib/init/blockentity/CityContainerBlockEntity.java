@@ -1,6 +1,9 @@
 package com.fib.fib.init.blockentity;
 
 import com.fib.fib.init.ModBlockEntities;
+import net.minecraft.nbt.Tag;
+import com.fib.fib.init.block.custom.corpse.ICorpseSkinCarrier;
+import com.fib.fib.init.block.custom.corpse.CorpseSkinHelper;
 import com.fib.fib.init.block.custom.corpse.CorpseContainerBlock;
 import com.fib.fib.init.sound.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -32,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * 继承 {@link RandomizableContainerBlockEntity}，原生支持战利品表与 {@code fibloot} 填充，
  * 复用原版 27 格 {@link ChestMenu#threeRows} 界面并暴露 {@link ForgeCapabilities#ITEM_HANDLER} 能力。
  */
-public class CityContainerBlockEntity extends RandomizableContainerBlockEntity {
+public class CityContainerBlockEntity extends RandomizableContainerBlockEntity implements ICorpseSkinCarrier {
     public static final int CONTAINER_SIZE = 27;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
@@ -98,6 +101,12 @@ public class CityContainerBlockEntity extends RandomizableContainerBlockEntity {
     @Override
     protected void saveAdditional(@NotNull CompoundTag tag) {
         super.saveAdditional(tag);
+        if (this.corpseSkinRolled) {
+            tag.putBoolean(CorpseSkinHelper.SKIN_ROLLED_TAG, true);
+        }
+        if (this.explicitCorpseSkin != null) {
+            tag.putInt(CorpseSkinHelper.CUSTOM_SKIN_TAG, this.explicitCorpseSkin);
+        }
         if (!this.trySaveLootTable(tag)) {
             ContainerHelper.saveAllItems(tag, this.items);
         }
@@ -106,6 +115,13 @@ public class CityContainerBlockEntity extends RandomizableContainerBlockEntity {
     @Override
     public void load(@NotNull CompoundTag tag) {
         super.load(tag);
+        this.corpseSkinRolled = tag.getBoolean(CorpseSkinHelper.SKIN_ROLLED_TAG);
+        if (tag.contains(CorpseSkinHelper.CUSTOM_SKIN_TAG, Tag.TAG_ANY_NUMERIC)) {
+            int val = tag.getInt(CorpseSkinHelper.CUSTOM_SKIN_TAG);
+            this.explicitCorpseSkin = (val >= 0 && val < CorpseSkinHelper.SKIN_COUNT) ? val : null;
+        } else {
+            this.explicitCorpseSkin = null;
+        }
         this.items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
         if (!this.tryLoadLootTable(tag)) {
             ContainerHelper.loadAllItems(tag, this.items);
@@ -124,5 +140,38 @@ public class CityContainerBlockEntity extends RandomizableContainerBlockEntity {
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
+    }
+
+    private boolean corpseSkinRolled = false;
+    @Nullable
+    private Integer explicitCorpseSkin = null;
+
+    @Override
+    public boolean isCorpseSkinRolled() {
+        return this.corpseSkinRolled;
+    }
+
+    @Override
+    public void markCorpseSkinRolled(boolean markDirty) {
+        if (!this.corpseSkinRolled) {
+            this.corpseSkinRolled = true;
+            if (markDirty) {
+                this.setChanged();
+            }
+        }
+    }
+
+    @Override
+    @Nullable
+    public Integer getExplicitCorpseSkin() {
+        return this.explicitCorpseSkin;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (this.level != null && !this.level.isClientSide) {
+            CorpseSkinHelper.scheduleAutoRollIfNeeded(this.level, this.worldPosition, this.getBlockState(), this);
+        }
     }
 }
