@@ -416,30 +416,47 @@ public final class TurretBallistics {
     public static void fireManualRay(ServerLevel level, Entity shooter, TurretWeaponId weapon,
                                      TurretAmmoType ammo, Vec3 from, Vec3 dir, double maxRange,
                                      @javax.annotation.Nullable net.minecraft.server.level.ServerPlayer operator) {
+        fireManualRay(level, shooter, weapon, ammo, from, from, dir, maxRange, operator);
+    }
+
+    /**
+     * 手动炮手模式开火（支持分离相机视线起点 {@code rayOrigin} 与枪口曳光起点 {@code visualMuzzle}，
+     * 消除第一人称相机与枪管间的视差错位，确保指哪打哪且枪口贴掩体时不会自撞吞伤害）。
+     */
+    public static void fireManualRay(ServerLevel level, Entity shooter, TurretWeaponId weapon,
+                                     TurretAmmoType ammo, Vec3 rayOrigin, Vec3 visualMuzzle, Vec3 dir, double maxRange,
+                                     @javax.annotation.Nullable net.minecraft.server.level.ServerPlayer operator) {
         Vec3 norm = dir.normalize();
-        Vec3 maxEnd = from.add(norm.scale(maxRange));
-        shatterGlassAlongPath(level, from, maxEnd);
+        Vec3 maxEnd = rayOrigin.add(norm.scale(maxRange));
+        shatterGlassAlongPath(level, rayOrigin, maxEnd);
 
         // 先做方块射线裁剪，防止隔墙命中也避免后续再做错误的 eye-to-eye 视线二次拦截
         var blockClip = level.clip(new net.minecraft.world.level.ClipContext(
-                from, maxEnd,
+                rayOrigin, maxEnd,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE,
                 shooter));
         Vec3 end = blockClip.getType() != net.minecraft.world.phys.HitResult.Type.MISS
                 ? blockClip.getLocation()
                 : maxEnd;
-        double segmentLen = from.distanceTo(end);
+        double segmentLen = rayOrigin.distanceTo(end);
 
-        AABB search = new AABB(from, end).inflate(1.5D);
+        AABB search = new AABB(rayOrigin, end).inflate(1.5D);
         LivingEntity bestHit = null;
         Vec3 bestHitPos = null;
         double bestDist = segmentLen + 0.5D;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, search,
                 ent -> ent.isAlive() && ent != shooter && ent != operator)) {
-            var opt = e.getBoundingBox().inflate(0.45D).clip(from, end);
+            AABB box = e.getBoundingBox().inflate(0.45D);
+            if (box.contains(rayOrigin)) {
+                bestDist = 0.0D;
+                bestHit = e;
+                bestHitPos = rayOrigin;
+                break;
+            }
+            var opt = box.clip(rayOrigin, end);
             if (opt.isPresent()) {
-                double d = from.distanceTo(opt.get());
+                double d = rayOrigin.distanceTo(opt.get());
                 if (d < bestDist) {
                     bestDist = d;
                     bestHit = e;
@@ -449,12 +466,16 @@ public final class TurretBallistics {
         }
 
         Vec3 impactPoint = bestHitPos != null ? bestHitPos : end;
-        double travelDist = Math.max(2.0D, from.distanceTo(impactPoint));
+        double travelDist = Math.max(2.0D, rayOrigin.distanceTo(impactPoint));
 
-        // 生成可见高速曳光弹体（纯视觉，伤害由下方精准结算，彻底解决手动开火看不见子弹的问题）
-        var tracer = com.fib.fib.init.entity.custom.TurretTracerEntity.create(level, shooter, from, norm, false);
+        // 曳光弹从实际枪口指向真实落点，兼顾视觉真实与命中精准
+        Vec3 tracerStart = visualMuzzle != null ? visualMuzzle : rayOrigin;
+        Vec3 tracerVec = impactPoint.subtract(tracerStart);
+        Vec3 tracerDir = tracerVec.lengthSqr() > 1.0E-4D ? tracerVec.normalize() : norm;
+        double tracerDist = Math.max(2.0D, tracerStart.distanceTo(impactPoint));
+        var tracer = com.fib.fib.init.entity.custom.TurretTracerEntity.create(level, shooter, tracerStart, tracerDir, false);
         tracer.setAccent(true);
-        tracer.markVisualOnly(from, travelDist);
+        tracer.markVisualOnly(tracerStart, tracerDist);
         level.addFreshEntity(tracer);
 
         if (bestHit != null) {
@@ -467,7 +488,7 @@ public final class TurretBallistics {
             if (headshot) {
                 finalDamage *= 1.5F;
             }
-            applyPathDamage(level, shooter, from, impactPoint, finalDamage, ammo, bestHit);
+            applyPathDamage(level, shooter, rayOrigin, impactPoint, finalDamage, ammo, bestHit);
             bestHit.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET), finalDamage);
             if (ammo.incendiary || weapon == TurretWeaponId.FLAME) {
                 bestHit.setSecondsOnFire(4);

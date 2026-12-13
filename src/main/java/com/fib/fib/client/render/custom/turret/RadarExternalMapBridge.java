@@ -14,6 +14,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -61,8 +62,11 @@ public final class RadarExternalMapBridge {
     private static boolean xaeroAvailable = false;
     private static Method mXaeroGetSession;
     private static Method mXaeroGetProcessor;
+    private static Method mXaeroGetCurrentCaveLayer;
     private static Method mXaeroGetLeafRegion;
     private static Method mXaeroGetChunk;
+    private static Method mXaeroGetLeafTexture;
+    private static Method mXaeroGetDirectColorBuffer;
     private static Method mXaeroGetTile;
     private static Method mXaeroGetBlock;
     private static Method mXaeroBlockGetState;
@@ -299,6 +303,11 @@ public final class RadarExternalMapBridge {
 
             Class<?> procCls = Class.forName("xaero.map.MapProcessor");
             try {
+                mXaeroGetCurrentCaveLayer = procCls.getMethod("getCurrentCaveLayer");
+            } catch (NoSuchMethodException ignored) {
+                mXaeroGetCurrentCaveLayer = null;
+            }
+            try {
                 mXaeroGetLeafRegion = procCls.getMethod("getLeafMapRegion", int.class, int.class, int.class, boolean.class);
             } catch (NoSuchMethodException e) {
                 mXaeroGetLeafRegion = procCls.getMethod("getMapRegion", int.class, int.class, int.class, boolean.class);
@@ -309,6 +318,14 @@ public final class RadarExternalMapBridge {
 
             Class<?> chunkCls = Class.forName("xaero.map.region.MapTileChunk");
             mXaeroGetTile = chunkCls.getMethod("getTile", int.class, int.class);
+            try {
+                mXaeroGetLeafTexture = chunkCls.getMethod("getLeafTexture");
+                Class<?> leafTexCls = mXaeroGetLeafTexture.getReturnType();
+                mXaeroGetDirectColorBuffer = leafTexCls.getMethod("getDirectColorBuffer");
+            } catch (Throwable ignored) {
+                mXaeroGetLeafTexture = null;
+                mXaeroGetDirectColorBuffer = null;
+            }
 
             Class<?> tileCls = Class.forName("xaero.map.region.MapTile");
             mXaeroGetBlock = tileCls.getMethod("getBlock", int.class, int.class);
@@ -336,15 +353,45 @@ public final class RadarExternalMapBridge {
             Object processor = mXaeroGetProcessor.invoke(session);
             if (processor == null) return 0;
 
+            int caveLayer = Integer.MAX_VALUE;
+            if (mXaeroGetCurrentCaveLayer != null) {
+                Object clObj = mXaeroGetCurrentCaveLayer.invoke(processor);
+                if (clObj instanceof Number num) {
+                    caveLayer = num.intValue();
+                }
+            }
             int regX = wx >> 9;
             int regZ = wz >> 9;
-            Object region = mXaeroGetLeafRegion.invoke(processor, Integer.MAX_VALUE, regX, regZ, false);
+            Object region = mXaeroGetLeafRegion.invoke(processor, caveLayer, regX, regZ, false);
+            if (region == null && caveLayer != Integer.MAX_VALUE) {
+                region = mXaeroGetLeafRegion.invoke(processor, Integer.MAX_VALUE, regX, regZ, false);
+            }
             if (region == null) return 0;
 
             int chunkInRegX = (wx >> 6) & 7;
             int chunkInRegZ = (wz >> 6) & 7;
             Object tileChunk = mXaeroGetChunk.invoke(region, chunkInRegX, chunkInRegZ);
             if (tileChunk == null) return 0;
+
+            // 优先读取 Xaero LeafRegionTexture 的直接颜色缓冲（支持已池化卸载的区块与真实生物群系着色）
+            if (mXaeroGetLeafTexture != null && mXaeroGetDirectColorBuffer != null) {
+                Object leafTex = mXaeroGetLeafTexture.invoke(tileChunk);
+                if (leafTex != null) {
+                    Object bufObj = mXaeroGetDirectColorBuffer.invoke(leafTex);
+                    if (bufObj instanceof ByteBuffer buf && buf.capacity() >= 64 * 64 * 4) {
+                        int pos = (((wz & 63) << 6) | (wx & 63)) << 2;
+                        int packed = buf.getInt(pos);
+                        int alpha = packed & 0xFF;
+                        if (alpha >= 16) {
+                            int r = (packed >>> 8) & 0xFF;
+                            int g = (packed >>> 16) & 0xFF;
+                            int b = (packed >>> 24) & 0xFF;
+                            int rgb = (r << 16) | (g << 8) | b;
+                            if (rgb != 0) return rgb;
+                        }
+                    }
+                }
+            }
 
             int tileInChunkX = (wx >> 4) & 3;
             int tileInChunkZ = (wz >> 4) & 3;

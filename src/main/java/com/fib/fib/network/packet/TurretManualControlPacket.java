@@ -110,10 +110,19 @@ public class TurretManualControlPacket {
             switch (this.action) {
                 case AIM_DELTA -> {
                     if (Float.isFinite(this.f1) && Float.isFinite(this.f2)) {
-                        turret.applyManualAimDelta(this.f1, this.f2);
+                        if (this.flag) {
+                            turret.setManualAimAbsolute(this.f1, this.f2);
+                        } else {
+                            turret.applyManualAimDelta(this.f1, this.f2);
+                        }
                     }
                 }
-                case FIRE -> turret.fireManualWeapon(player);
+                case FIRE -> {
+                    if (this.flag && Float.isFinite(this.f1) && Float.isFinite(this.f2)) {
+                        turret.setManualAimAbsolute(this.f1, this.f2);
+                    }
+                    turret.fireManualWeapon(player);
+                }
                 case SWITCH_WEAPON -> turret.switchManualWeapon(this.i1);
                 case RELOAD -> turret.triggerManualReload();
                 case LOCK_TARGET -> turret.setManualLockedTargetId(this.i1);

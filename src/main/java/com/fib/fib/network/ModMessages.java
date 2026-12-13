@@ -193,6 +193,13 @@ public class ModMessages {
                 .consumerMainThread(com.fib.fib.network.packet.TurretHitFeedbackPacket::handle)
                 .add();
 
+        // ---------- v5.5 S2C：炮塔被摧毁/移除时强制退出手动操作 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.TurretManualExitS2CPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.TurretManualExitS2CPacket::new)
+                .encoder(com.fib.fib.network.packet.TurretManualExitS2CPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.TurretManualExitS2CPacket::handle)
+                .add();
+
         // ---------- v5 S2C：电台指令接受数量回执 ----------
         INSTANCE.messageBuilder(com.fib.fib.network.packet.RadioCommandResultPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
                 .decoder(com.fib.fib.network.packet.RadioCommandResultPacket::new)

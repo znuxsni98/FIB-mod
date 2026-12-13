@@ -1,6 +1,7 @@
 package com.fib.fib.gui.container.screen;
 
 import com.fib.fib.client.render.custom.turret.EntityPreviewViewport;
+import com.fib.fib.client.render.custom.turret.TacticalWorldMapController;
 import com.fib.fib.client.render.custom.turret.TurretLocatorRenderer;
 import com.fib.fib.gui.container.menu.RadioMenu;
 import com.fib.fib.gui.container.screen.widget.RadarCanvasWidget;
@@ -97,6 +98,7 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
     private final Set<String> mutedMods = new HashSet<>();
     private final Set<String> mutedTypes = new HashSet<>();
     private final List<Hit> hits = new ArrayList<>();
+    private boolean switchingToTacticalMap = false;
 
     private static net.minecraft.nbt.ListTag toUuidList(java.util.List<java.util.UUID> uuids) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
@@ -120,6 +122,7 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
 
         RadioRadarDataPacket.ClientBridge.handler = pkt -> {
             this.latestRadar = pkt;
+            TacticalWorldMapController.onRadarData(pkt);
             if (this.viewMode != ViewMode.MASTER_LIST) {
                 this.masterTree.load(pkt.masterRuleTreeTag);
                 this.masterTree.validateAll(true);
@@ -146,6 +149,30 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         this.addRenderableWidget(this.scaleInputBox);
         this.inputBox.setVisible(false);
         addRenderableWidget(this.inputBox);
+    }
+
+    public void markSwitchingToTacticalMap(boolean switching) {
+        this.switchingToTacticalMap = switching;
+    }
+
+    public void syncSelectionFromTacticalMap(Set<UUID> turrets, Set<UUID> enemies) {
+        this.radar.selectedTurretUuids.clear();
+        if (turrets != null) {
+            this.radar.selectedTurretUuids.addAll(turrets);
+        }
+        this.radar.selectedEnemyUuids.clear();
+        if (enemies != null) {
+            this.radar.selectedEnemyUuids.addAll(enemies);
+        }
+    }
+
+    @Override
+    public void removed() {
+        // 跳转到隔离的魔改 Xaero 战术指挥大地图时保持服务端容器存活，以便持续同步雷达数据与下达指挥包
+        if (this.switchingToTacticalMap) {
+            return;
+        }
+        super.removed();
     }
 
     private void commitMasterTree() {
@@ -262,6 +289,29 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
                 () -> this.radar.showFlying = !this.radar.showFlying);
         renderSideSwitch(g, sx + 4, y + 193, sw - 8, "来袭弹道", this.radar.showMissiles,
                 () -> this.radar.showMissiles = !this.radar.showMissiles);
+
+        // 跳转到独立隔离的魔改版 Xaero 战术指挥大地图
+        boolean mapReady = TacticalWorldMapController.isExternalWorldMapAvailable();
+        int mbx = sx + 4, mby = y + 211, mbw = sw - 8, mbh = 19;
+        boolean mHov = mx >= mbx && mx < mbx + mbw && my >= mby && my < mby + mbh;
+        int mBg = mapReady ? (mHov ? 0xFF155E75 : 0xFF0E4A62) : 0xFF1E232C;
+        int mBorder = mapReady ? 0xFF22D3EE : 0xFF334155;
+        int mText = mapReady ? 0xFFE2E8F0 : 0xFF64748B;
+        g.fill(mbx, mby, mbx + mbw, mby + mbh, mBg);
+        g.renderOutline(mbx, mby, mbw, mbh, mBorder);
+        drawCentered(g, "战术大地图", mbx, mby, mbw, mbh, mText);
+        addHit(mbx, mby, mbw, mbh, () -> {
+            if (mapReady) {
+                TacticalWorldMapController.openFromRadio(
+                        this,
+                        this.menu.getRadioPos(),
+                        this.latestRadar,
+                        this.radar.selectedTurretUuids,
+                        this.radar.selectedEnemyUuids);
+            }
+        }, "tactical_world_map", Component.literal(mapReady
+                ? "打开魔改版 Xaero 战术指挥大地图（与普通大地图隔离，支持框选/右键下达炮塔指令）"
+                : "未检测到 Xaero's World Map 模组，无法打开战术大地图"));
     }
 
     private void renderNetworkPage(GuiGraphics g, int x, int y, int mx, int my) {

@@ -125,8 +125,23 @@ public final class TurretManualClientHandler {
         }
     }
 
+    /** 服务端通知炮塔被摧毁/移除时强制本地退出手动控制（并关闭炮塔 GUI）。 */
+    public static void forceExitFromServer(int turretId) {
+        if (activeTurretId != -1 && (turretId < 0 || activeTurretId == turretId)) {
+            exitManualInternal(false);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof com.fib.fib.gui.container.screen.TurretScreen) {
+                mc.setScreen(null);
+            }
+        }
+    }
+
     public static void exitManual() {
-        if (activeTurretId != -1) {
+        exitManualInternal(true);
+    }
+
+    private static void exitManualInternal(boolean notifyServer) {
+        if (notifyServer && activeTurretId != -1) {
             ModMessages.sendToServer(new TurretManualControlPacket(
                     activeTurretId, TurretManualControlPacket.Action.EXIT_MANUAL, 0, 0, 0));
         }
@@ -158,7 +173,7 @@ public final class TurretManualClientHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return null;
         Entity e = mc.level.getEntity(activeTurretId);
-        return (e instanceof AbstractTurretEntity t && t.isAlive()) ? t : null;
+        return (e instanceof AbstractTurretEntity t && t.isAlive() && !t.isRemoved() && t.getHealthRatio() > 0.0F) ? t : null;
     }
 
     public static Vec3 cameraPositionInterpolated(Entity player, float partialTick) {
@@ -233,6 +248,15 @@ public final class TurretManualClientHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !isActive()) return;
 
+        // 炮塔被摧毁/移除时立即退出手动控制（即便此时正开着炮塔设置 GUI 也要自动关闭）
+        if (getActiveTurret() == null) {
+            exitManualInternal(true);
+            if (mc.screen instanceof com.fib.fib.gui.container.screen.TurretScreen) {
+                mc.setScreen(null);
+            }
+            return;
+        }
+
         // Phase.START：在原版 Minecraft#handleKeybinds 之前彻底清零挖掘/交互/背包按键，防止挖掘方块与误开创造物品栏
         if (event.phase == TickEvent.Phase.START) {
             if (mc.screen == null) {
@@ -285,7 +309,8 @@ public final class TurretManualClientHandler {
         lastPitch = nextPitch;
         if (Math.abs(clampedYaw) > 0.01f || Math.abs(clampedPitch) > 0.01f) {
             ModMessages.sendToServer(new TurretManualControlPacket(
-                    activeTurretId, TurretManualControlPacket.Action.AIM_DELTA, clampedYaw, clampedPitch, 0));
+                    activeTurretId, TurretManualControlPacket.Action.AIM_DELTA,
+                    nextYaw, nextPitch, 0, 0, true, null));
         }
 
         // 2. 按键事件
@@ -382,7 +407,8 @@ public final class TurretManualClientHandler {
                 }
                 if (leftDown) {
                     ModMessages.sendToServer(new TurretManualControlPacket(
-                            activeTurretId, TurretManualControlPacket.Action.FIRE, 0, 0, 0));
+                            activeTurretId, TurretManualControlPacket.Action.FIRE,
+                            lastYaw, lastPitch, 0, 0, true, null));
                 }
             } else {
                 // 火箭弹框：
