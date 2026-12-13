@@ -1,13 +1,14 @@
 {
+  "version": 3,
   "name": "interact_sample",
   "author": "FIB_MOD",
   "description": "Syringe / vial fluid sampling",
   "emote": {
-    "beginTick": 2,
+    "beginTick": 0,
     "endTick": 26,
-    "stopTick": 28,
+    "stopTick": 26,
     "isLoop": true,
-    "returnTick": 4,
+    "returnTick": 0,
     "nsfw": false,
     "degrees": true,
     "moves": [
@@ -15,19 +16,14 @@
         "tick": 0,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 12,
-          "yaw": -3,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 20,
+          "pitch": 3,
           "yaw": 0,
           "roll": 0
         },
         "leftArm": {
           "pitch": -62,
-          "yaw": 26,
-          "roll": -10
+          "yaw": 24,
+          "roll": -8
         },
         "rightArm": {
           "pitch": -66,
@@ -39,19 +35,14 @@
         "tick": 8,
         "easing": "OUTSINE",
         "torso": {
-          "pitch": 16,
-          "yaw": -5,
+          "pitch": 5,
+          "yaw": -1,
           "roll": 0
-        },
-        "head": {
-          "pitch": 23,
-          "yaw": -2,
-          "roll": -2
         },
         "leftArm": {
           "pitch": -64,
-          "yaw": 28,
-          "roll": -12
+          "yaw": 26,
+          "roll": -10
         },
         "rightArm": {
           "pitch": -82,
@@ -63,19 +54,14 @@
         "tick": 18,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 15,
-          "yaw": -4,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 22,
+          "pitch": 4,
           "yaw": -1,
-          "roll": -1
+          "roll": 0
         },
         "leftArm": {
           "pitch": -64,
-          "yaw": 27,
-          "roll": -11
+          "yaw": 25,
+          "roll": -9
         },
         "rightArm": {
           "pitch": -76,
@@ -87,19 +73,14 @@
         "tick": 26,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 12,
-          "yaw": -3,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 20,
+          "pitch": 3,
           "yaw": 0,
           "roll": 0
         },
         "leftArm": {
           "pitch": -62,
-          "yaw": 26,
-          "roll": -10
+          "yaw": 24,
+          "roll": -8
         },
         "rightArm": {
           "pitch": -66,

@@ -1,13 +1,14 @@
 {
+  "version": 3,
   "name": "interact_rummage",
   "author": "FIB_MOD",
   "description": "Rummaging / searching a block by hand",
   "emote": {
-    "beginTick": 2,
+    "beginTick": 0,
     "endTick": 24,
-    "stopTick": 26,
+    "stopTick": 24,
     "isLoop": true,
-    "returnTick": 4,
+    "returnTick": 0,
     "nsfw": false,
     "degrees": true,
     "moves": [
@@ -15,120 +16,95 @@
         "tick": 0,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 12,
-          "yaw": 0,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 20,
+          "pitch": 4,
           "yaw": 0,
           "roll": 0
         },
         "rightArm": {
-          "pitch": -52,
+          "pitch": -56,
           "yaw": -10,
-          "roll": 8
+          "roll": 6
         },
         "leftArm": {
-          "pitch": -46,
+          "pitch": -48,
           "yaw": 12,
-          "roll": -8
+          "roll": -6
         }
       },
       {
         "tick": 6,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 17,
-          "yaw": -5,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 24,
-          "yaw": -4,
+          "pitch": 5,
+          "yaw": -2,
           "roll": 0
         },
         "rightArm": {
-          "pitch": -72,
-          "yaw": -20,
-          "roll": 14
+          "pitch": -74,
+          "yaw": -18,
+          "roll": 12
         },
         "leftArm": {
-          "pitch": -42,
-          "yaw": 6,
-          "roll": -6
+          "pitch": -44,
+          "yaw": 8,
+          "roll": -4
         }
       },
       {
         "tick": 12,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 15,
+          "pitch": 4,
           "yaw": 0,
           "roll": 0
         },
-        "head": {
-          "pitch": 22,
-          "yaw": 2,
-          "roll": 0
-        },
         "rightArm": {
-          "pitch": -48,
-          "yaw": -6,
+          "pitch": -46,
+          "yaw": -8,
           "roll": 4
         },
         "leftArm": {
-          "pitch": -68,
-          "yaw": 22,
-          "roll": -14
+          "pitch": -72,
+          "yaw": 20,
+          "roll": -12
         }
       },
       {
         "tick": 18,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 18,
-          "yaw": 5,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 25,
-          "yaw": 5,
+          "pitch": 5,
+          "yaw": 2,
           "roll": 0
         },
         "rightArm": {
-          "pitch": -66,
+          "pitch": -68,
           "yaw": -16,
           "roll": 10
         },
         "leftArm": {
           "pitch": -52,
           "yaw": 10,
-          "roll": -8
+          "roll": -6
         }
       },
       {
         "tick": 24,
         "easing": "INOUTSINE",
         "torso": {
-          "pitch": 12,
-          "yaw": 0,
-          "roll": 0
-        },
-        "head": {
-          "pitch": 20,
+          "pitch": 4,
           "yaw": 0,
           "roll": 0
         },
         "rightArm": {
-          "pitch": -52,
+          "pitch": -56,
           "yaw": -10,
-          "roll": 8
+          "roll": 6
         },
         "leftArm": {
-          "pitch": -46,
+          "pitch": -48,
           "yaw": 12,
-          "roll": -8
+          "roll": -6
         }
       }
     ]
