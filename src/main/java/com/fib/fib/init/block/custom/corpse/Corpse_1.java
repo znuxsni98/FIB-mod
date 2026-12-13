@@ -26,6 +26,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.phys.HitResult;
+import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 public class Corpse_1 extends Block implements EntityBlock {
@@ -38,7 +43,7 @@ public class Corpse_1 extends Block implements EntityBlock {
     public static final VoxelShape SHAPE_N =Shapes.join(Block.box(0, 0, 0, 16, 7, 4), Block.box(0, 0, 4, 16, 22, 15), BooleanOp.OR);
     public Corpse_1(Properties pProperties) {
         super(pProperties);
-        this.registerDefaultState(this.defaultBlockState().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.defaultBlockState().setValue(FACING, Direction.NORTH).setValue(CorpseSkinHelper.SKIN, 0));
     }
 
     @Override
@@ -63,12 +68,13 @@ public class Corpse_1 extends Block implements EntityBlock {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext pContext) {
-        return this.defaultBlockState().setValue(FACING, pContext.getHorizontalDirection().getOpposite());
+        int skin = CorpseSkinHelper.resolvePlacementSkin(pContext.getItemInHand(), pContext.getLevel().getRandom());
+        return this.defaultBlockState().setValue(FACING, pContext.getHorizontalDirection().getOpposite()).setValue(CorpseSkinHelper.SKIN, skin);
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> pBuilder) {
-        pBuilder.add(FACING);
+        pBuilder.add(FACING, CorpseSkinHelper.SKIN);
     }
 
 
@@ -122,5 +128,16 @@ public class Corpse_1 extends Block implements EntityBlock {
         }
     }
 
-}
 
+    @Override
+    public ItemStack getCloneItemStack(BlockState state, HitResult target, BlockGetter level, BlockPos pos, Player player) {
+        return CorpseSkinHelper.applySkinToStack(super.getCloneItemStack(state, target, level, pos, player), state);
+    }
+
+    @Override
+    public void appendHoverText(@NotNull ItemStack stack, @Nullable BlockGetter level,
+                                @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
+        CorpseSkinHelper.appendSkinTooltip(stack, tooltip, flag.isAdvanced());
+    }
+}

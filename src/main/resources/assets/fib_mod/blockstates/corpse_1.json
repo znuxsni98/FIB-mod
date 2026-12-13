@@ -1,0 +1,364 @@
+{
+  "variants": {
+    "facing=north,skin=0": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_00"
+    },
+    "facing=east,skin=0": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_00",
+      "y": 90
+    },
+    "facing=south,skin=0": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_00",
+      "y": 180
+    },
+    "facing=west,skin=0": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_00",
+      "y": 270
+    },
+    "facing=north,skin=1": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_01"
+    },
+    "facing=east,skin=1": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_01",
+      "y": 90
+    },
+    "facing=south,skin=1": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_01",
+      "y": 180
+    },
+    "facing=west,skin=1": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_01",
+      "y": 270
+    },
+    "facing=north,skin=2": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_02"
+    },
+    "facing=east,skin=2": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_02",
+      "y": 90
+    },
+    "facing=south,skin=2": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_02",
+      "y": 180
+    },
+    "facing=west,skin=2": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_02",
+      "y": 270
+    },
+    "facing=north,skin=3": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_03"
+    },
+    "facing=east,skin=3": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_03",
+      "y": 90
+    },
+    "facing=south,skin=3": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_03",
+      "y": 180
+    },
+    "facing=west,skin=3": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_03",
+      "y": 270
+    },
+    "facing=north,skin=4": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_04"
+    },
+    "facing=east,skin=4": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_04",
+      "y": 90
+    },
+    "facing=south,skin=4": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_04",
+      "y": 180
+    },
+    "facing=west,skin=4": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_04",
+      "y": 270
+    },
+    "facing=north,skin=5": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_05"
+    },
+    "facing=east,skin=5": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_05",
+      "y": 90
+    },
+    "facing=south,skin=5": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_05",
+      "y": 180
+    },
+    "facing=west,skin=5": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_05",
+      "y": 270
+    },
+    "facing=north,skin=6": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_06"
+    },
+    "facing=east,skin=6": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_06",
+      "y": 90
+    },
+    "facing=south,skin=6": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_06",
+      "y": 180
+    },
+    "facing=west,skin=6": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_06",
+      "y": 270
+    },
+    "facing=north,skin=7": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_07"
+    },
+    "facing=east,skin=7": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_07",
+      "y": 90
+    },
+    "facing=south,skin=7": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_07",
+      "y": 180
+    },
+    "facing=west,skin=7": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_07",
+      "y": 270
+    },
+    "facing=north,skin=8": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_08"
+    },
+    "facing=east,skin=8": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_08",
+      "y": 90
+    },
+    "facing=south,skin=8": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_08",
+      "y": 180
+    },
+    "facing=west,skin=8": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_08",
+      "y": 270
+    },
+    "facing=north,skin=9": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_09"
+    },
+    "facing=east,skin=9": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_09",
+      "y": 90
+    },
+    "facing=south,skin=9": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_09",
+      "y": 180
+    },
+    "facing=west,skin=9": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_09",
+      "y": 270
+    },
+    "facing=north,skin=10": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_10"
+    },
+    "facing=east,skin=10": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_10",
+      "y": 90
+    },
+    "facing=south,skin=10": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_10",
+      "y": 180
+    },
+    "facing=west,skin=10": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_10",
+      "y": 270
+    },
+    "facing=north,skin=11": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_11"
+    },
+    "facing=east,skin=11": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_11",
+      "y": 90
+    },
+    "facing=south,skin=11": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_11",
+      "y": 180
+    },
+    "facing=west,skin=11": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_11",
+      "y": 270
+    },
+    "facing=north,skin=12": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_12"
+    },
+    "facing=east,skin=12": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_12",
+      "y": 90
+    },
+    "facing=south,skin=12": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_12",
+      "y": 180
+    },
+    "facing=west,skin=12": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_12",
+      "y": 270
+    },
+    "facing=north,skin=13": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_13"
+    },
+    "facing=east,skin=13": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_13",
+      "y": 90
+    },
+    "facing=south,skin=13": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_13",
+      "y": 180
+    },
+    "facing=west,skin=13": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_13",
+      "y": 270
+    },
+    "facing=north,skin=14": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_14"
+    },
+    "facing=east,skin=14": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_14",
+      "y": 90
+    },
+    "facing=south,skin=14": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_14",
+      "y": 180
+    },
+    "facing=west,skin=14": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_14",
+      "y": 270
+    },
+    "facing=north,skin=15": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_15"
+    },
+    "facing=east,skin=15": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_15",
+      "y": 90
+    },
+    "facing=south,skin=15": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_15",
+      "y": 180
+    },
+    "facing=west,skin=15": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_15",
+      "y": 270
+    },
+    "facing=north,skin=16": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_16"
+    },
+    "facing=east,skin=16": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_16",
+      "y": 90
+    },
+    "facing=south,skin=16": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_16",
+      "y": 180
+    },
+    "facing=west,skin=16": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_16",
+      "y": 270
+    },
+    "facing=north,skin=17": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_17"
+    },
+    "facing=east,skin=17": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_17",
+      "y": 90
+    },
+    "facing=south,skin=17": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_17",
+      "y": 180
+    },
+    "facing=west,skin=17": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_17",
+      "y": 270
+    },
+    "facing=north,skin=18": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_18"
+    },
+    "facing=east,skin=18": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_18",
+      "y": 90
+    },
+    "facing=south,skin=18": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_18",
+      "y": 180
+    },
+    "facing=west,skin=18": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_18",
+      "y": 270
+    },
+    "facing=north,skin=19": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_19"
+    },
+    "facing=east,skin=19": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_19",
+      "y": 90
+    },
+    "facing=south,skin=19": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_19",
+      "y": 180
+    },
+    "facing=west,skin=19": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_19",
+      "y": 270
+    },
+    "facing=north,skin=20": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_20"
+    },
+    "facing=east,skin=20": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_20",
+      "y": 90
+    },
+    "facing=south,skin=20": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_20",
+      "y": 180
+    },
+    "facing=west,skin=20": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_20",
+      "y": 270
+    },
+    "facing=north,skin=21": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_21"
+    },
+    "facing=east,skin=21": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_21",
+      "y": 90
+    },
+    "facing=south,skin=21": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_21",
+      "y": 180
+    },
+    "facing=west,skin=21": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_21",
+      "y": 270
+    },
+    "facing=north,skin=22": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_22"
+    },
+    "facing=east,skin=22": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_22",
+      "y": 90
+    },
+    "facing=south,skin=22": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_22",
+      "y": 180
+    },
+    "facing=west,skin=22": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_22",
+      "y": 270
+    },
+    "facing=north,skin=23": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_23"
+    },
+    "facing=east,skin=23": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_23",
+      "y": 90
+    },
+    "facing=south,skin=23": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_23",
+      "y": 180
+    },
+    "facing=west,skin=23": {
+      "model": "fib_mod:block/corpse/corpse_1_skin_23",
+      "y": 270
+    }
+  }
+}

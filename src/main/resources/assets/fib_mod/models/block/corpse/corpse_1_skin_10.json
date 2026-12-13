@@ -1,0 +1,7 @@
+{
+  "parent": "fib_mod:block/corpse_1",
+  "textures": {
+    "0": "fib_mod:block/corpse_skins/corpse_skin_10",
+    "particle": "fib_mod:block/corpse_skins/corpse_skin_10"
+  }
+}
