@@ -118,7 +118,11 @@ public final class TurretManualClientHandler {
         AbstractTurretEntity turret = getActiveTurret();
         if (turret != null) {
             lastYaw = turret.getAimYaw();
-            lastPitch = turret.getAimPitch();
+            lastPitch = turret.clampManualPitch(turret.getAimPitch());
+            if (mc.player != null) {
+                mc.player.setYRot(lastYaw);
+                mc.player.setXRot(lastPitch);
+            }
         } else if (mc.player != null) {
             lastYaw = mc.player.getYRot();
             lastPitch = mc.player.getXRot();
@@ -302,7 +306,7 @@ public final class TurretManualClientHandler {
         float clampedYaw = Mth.clamp(dYaw, -maxStep, maxStep);
         float clampedPitch = Mth.clamp(dPitch, -maxStep, maxStep);
         float nextYaw = lastYaw + clampedYaw;
-        float nextPitch = Mth.clamp(lastPitch + clampedPitch, -89.0f, 55.0f);
+        float nextPitch = turret.clampManualPitch(Mth.clamp(lastPitch + clampedPitch, -89.9f, 89.9f));
         mc.player.setYRot(nextYaw);
         mc.player.setXRot(nextPitch);
         lastYaw = nextYaw;
@@ -742,6 +746,14 @@ public final class TurretManualClientHandler {
         TurretHudOverlay.clearRenderCaches();
         RadarExternalMapBridge.clearCache();
         com.fib.fib.miscellaneous.turret.RadarMapUnionManager.clearClientCache();
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (!isActive()) return;
+        event.setYaw(lastYaw);
+        event.setPitch(lastPitch);
+        event.setRoll(0.0F);
     }
 
     @SubscribeEvent

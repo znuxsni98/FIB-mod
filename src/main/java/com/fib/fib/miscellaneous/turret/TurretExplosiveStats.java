@@ -37,7 +37,7 @@ public final class TurretExplosiveStats {
     // ==================================================================
 
     /** 曳光弹单发伤害（作者指定 8 点，与 TACZ minigun 一致）。 */
-    public static final float TRACER_DAMAGE = 7.0F;
+    public static final float TRACER_DAMAGE = 10.0F;
 
     /**
      * 曳光弹速度（格/tick）。
@@ -87,12 +87,12 @@ public final class TurretExplosiveStats {
      */
     public static float tracerDamageAt(double distance) {
         if (distance <= 50.0D) {
-            return 8.0F;
+            return 10.0F;
         }
         if (distance <= 95.0D) {
-            return 7.0F;
+            return 9.0F;
         }
-        return 6.0F;
+        return 8.0F;
     }
 
     // ==================================================================

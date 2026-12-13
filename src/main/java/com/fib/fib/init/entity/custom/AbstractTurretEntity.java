@@ -2187,6 +2187,11 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         return clampProfilePitch(weapon.clampPitchSafe(pitch));
     }
 
+    /** 供客户端手动视角同步当前炮塔真实机械俯仰限位。 */
+    public float clampManualPitch(float pitch) {
+        return clampAimPitch(getWeaponId(), pitch);
+    }
+
     /**
      * 云台转速倍率（设计稿 §3：装甲 −20%、稳定器 −10%）。
      *
@@ -3108,12 +3113,26 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         return false;
     }
 
-    /** 手动模式发射煤球弹（子类如地狱火可覆写以走双管交替与后坐力特效）。 */
+    /** 手动模式发射煤球弹（向相机准星落点汇聚，消除枪口视差偏移）。 */
     protected void spawnManualCoalBall(ServerLevel sl, Vec3 defaultFrom, Vec3 dir) {
+        Vec3 norm = dir.normalize();
+        Vec3 camOrigin = manualCameraPosition();
+        Vec3 rayEnd = camOrigin.add(norm.scale(96.0D));
+        var blockHit = sl.clip(new net.minecraft.world.level.ClipContext(
+                camOrigin, rayEnd,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,
+                this));
+        Vec3 aimPoint = blockHit.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                ? blockHit.getLocation()
+                : rayEnd;
+        Vec3 fireVec = aimPoint.subtract(defaultFrom);
+        Vec3 fireDir = fireVec.lengthSqr() > 1.0E-4D ? fireVec.normalize() : norm;
+
         CoalBallEntity coal = new CoalBallEntity(sl, this);
         coal.setItem(new ItemStack(com.fib.fib.init.item.ModItems.COAL_BALL.get()));
         coal.setPos(defaultFrom.x, defaultFrom.y, defaultFrom.z);
-        coal.setDeltaMovement(dir.normalize().scale(CoalBallEntity.TURRET_SPEED));
+        coal.setDeltaMovement(fireDir.scale(CoalBallEntity.TURRET_SPEED));
         coal.setOwner(this);
         sl.addFreshEntity(coal);
         sl.playSound(null, this.blockPosition(), SoundEvents.FIRECHARGE_USE,

@@ -481,7 +481,10 @@ public final class TurretBallistics {
         if (bestHit != null) {
             boolean headshot = bestHitPos != null && bestHitPos.y >= bestHit.getEyeY() - 0.18D;
             double falloff = Math.max(0.4D, 1.0D - travelDist / (weapon.damageRange * 1.5D));
-            float finalDamage = (float) (baseDamage(weapon) * falloff * ammo.damageMultiplier * ammo.armorIgnoreMultiplier);
+            float rawBase = (shooter instanceof com.fib.fib.init.entity.custom.HellfireTurretEntity)
+                    ? TurretExplosiveStats.TRACER_DAMAGE
+                    : baseDamage(weapon);
+            float finalDamage = (float) (rawBase * falloff * ammo.damageMultiplier * ammo.armorIgnoreMultiplier);
             if (ammo.pierceModifier > 0) {
                 finalDamage *= 1.25F;
             }
