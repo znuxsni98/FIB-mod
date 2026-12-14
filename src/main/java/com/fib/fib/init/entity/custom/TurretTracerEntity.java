@@ -473,8 +473,14 @@ public class TurretTracerEntity extends Entity implements
     }
 
     private boolean canHit(Entity e) {
-        return e.isAlive() && e != this.shooter && e != this.owner
-                && !(e instanceof TurretTracerEntity) && e != this;
+        if (!e.isAlive() || e == this.shooter || e == this.owner
+                || e instanceof TurretTracerEntity || e == this) {
+            return false;
+        }
+        if (this.shooter instanceof AbstractTurretEntity turret && !turret.canAutoDamageEntity(e)) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -745,7 +751,8 @@ public class TurretTracerEntity extends Entity implements
         //
         //    最终方案：手写方块破坏（保持 TACZ RPG 的拆家手感），
         //    实体伤害完全由下面的循环负责 —— 两边都不重复。
-        if (TurretExplosiveStats.ROCKET_DESTROY_BLOCKS) {
+        boolean nearShooter = this.shooter != null && at.distanceToSqr(this.shooter.position()) < 20.25D;
+        if (TurretExplosiveStats.ROCKET_DESTROY_BLOCKS && !nearShooter) {
             destroyBlocks(level, at, radius);
         }
 
@@ -757,7 +764,8 @@ public class TurretTracerEntity extends Entity implements
         LivingEntity mostHurt = null;
         float mostHurtAmount = 0.0F;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e.isAlive() && e != this.shooter && e != this.owner)) {
+                e -> e.isAlive() && e != this.shooter && e != this.owner
+                        && (!(this.shooter instanceof AbstractTurretEntity turret) || turret.canAutoDamageEntity(e)))) {
             // 用爆心到实体碰撞箱的最近距离，避免高大目标命中头部/躯干时因脚部距离 > radius 而漏伤
             AABB eb = e.getBoundingBox();
             double cx = net.minecraft.util.Mth.clamp(at.x, eb.minX, eb.maxX);

@@ -432,8 +432,8 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
         // 紧贴式档案标签页（Archive Tabs）直接贴合树形底板顶部
         int tabH = 15;
-        int blW = 86;
-        int wlW = 104;
+        int blW = 94;
+        int wlW = 96;
         boolean blActive = this.activeListKind == TurretRuleTree.ListKind.BLACKLIST;
 
         int panelTop = cy + tabH;
@@ -441,7 +441,7 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         g.fill(x, blActive ? cy : cy + 2, x + blW, panelTop + 1, blActive ? 0xFF191E26 : 0xFF13171E);
         g.renderOutline(x, blActive ? cy : cy + 2, blW, (blActive ? tabH + 1 : tabH - 1), blActive ? 0xFF22D3EE : 0xFF334155);
         if (blActive) g.fill(x + 1, panelTop - 1, x + blW - 1, panelTop + 2, 0xFF191E26);
-        TreeListWidget.drawCentered(g, this.font, "黑名单档案", x, blActive ? cy : cy + 2, blW, tabH, blActive ? 0xFF22D3EE : 0xFF94A3B8);
+        TreeListWidget.drawCentered(g, this.font, "黑名单 (P1~P5)", x, blActive ? cy : cy + 2, blW, tabH, blActive ? 0xFF22D3EE : 0xFF94A3B8);
         this.hits.add(new Hit(x, cy, blW, tabH, () -> {
             this.treeWidget.commitPendingEdit(this.ruleTree, this.activeListKind, this::commitRuleTreeToServer);
             this.activeListKind = TurretRuleTree.ListKind.BLACKLIST;
@@ -452,7 +452,7 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         g.fill(wx, !blActive ? cy : cy + 2, wx + wlW, panelTop + 1, !blActive ? 0xFF191E26 : 0xFF13171E);
         g.renderOutline(wx, !blActive ? cy : cy + 2, wlW, (!blActive ? tabH + 1 : tabH - 1), !blActive ? 0xFF22D3EE : 0xFF334155);
         if (!blActive) g.fill(wx + 1, panelTop - 1, wx + wlW - 1, panelTop + 2, 0xFF191E26);
-        TreeListWidget.drawCentered(g, this.font, "白名单 (P1~P5)", wx, !blActive ? cy : cy + 2, wlW, tabH, !blActive ? 0xFF22D3EE : 0xFF94A3B8);
+        TreeListWidget.drawCentered(g, this.font, "白名单 (P1~P3)", wx, !blActive ? cy : cy + 2, wlW, tabH, !blActive ? 0xFF22D3EE : 0xFF94A3B8);
         this.hits.add(new Hit(wx, cy, wlW, tabH, () -> {
             this.treeWidget.commitPendingEdit(this.ruleTree, this.activeListKind, this::commitRuleTreeToServer);
             this.activeListKind = TurretRuleTree.ListKind.WHITELIST;

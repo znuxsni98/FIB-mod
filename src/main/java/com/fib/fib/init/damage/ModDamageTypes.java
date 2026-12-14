@@ -66,10 +66,15 @@ public final class ModDamageTypes {
      * @param key   伤害类型
      */
     public static DamageSource source(Level level, ResourceKey<DamageType> key) {
+        return source(level, key, null);
+    }
+
+    public static DamageSource source(Level level, ResourceKey<DamageType> key,
+                                      @javax.annotation.Nullable net.minecraft.world.entity.Entity causingEntity) {
         Registry<DamageType> registry = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
         Optional<Holder.Reference<DamageType>> holder = registry.getHolder(key);
         if (holder.isPresent()) {
-            return new DamageSource(holder.get());
+            return causingEntity != null ? new DamageSource(holder.get(), causingEntity) : new DamageSource(holder.get());
         }
 
         ResourceKey<DamageType> fallbackKey;
@@ -85,6 +90,7 @@ public final class ModDamageTypes {
         }
         FIBMod.LOGGER.warn("[FIBMod] 存档动态注册表缺少伤害类型 {}，已回退至 {}",
                 key.location(), fallbackKey.location());
-        return new DamageSource(registry.getHolderOrThrow(fallbackKey));
+        var fbHolder = registry.getHolderOrThrow(fallbackKey);
+        return causingEntity != null ? new DamageSource(fbHolder, causingEntity) : new DamageSource(fbHolder);
     }
 }

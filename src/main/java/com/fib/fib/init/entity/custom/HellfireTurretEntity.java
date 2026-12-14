@@ -1031,6 +1031,9 @@ public class HellfireTurretEntity extends AbstractTurretEntity {
 
         // 左右枪管组各自有独立炮口位置，弹道必须从当前开火的炮口出发
         Vec3 from = barrelMuzzle(leftBarrel);
+        if (isLineOfFireBlockedByProtectedFriendly(level, from, target.getBoundingBox().getCenter(), target, 3, 0.0D)) {
+            return false;
+        }
 
         // ---------- 【煤球弹路径：先解算含阻力的耦合拦截弹道，再扣弹药与能量】----------
         //
@@ -1520,6 +1523,11 @@ public class HellfireTurretEntity extends AbstractTurretEntity {
 
         // 弹巢正前方 6 格仍有硬阻挡 → 不发射
         if (missileMuzzleBlocked(level, podMuzzle, launchDir)) {
+            return;
+        }
+        // 落点距炮塔过近（< 4.5 格）或弹道/爆炸范围内有 P3 保护友方 → 不发射
+        if (aimPoint.distanceToSqr(this.position()) < 20.25D
+                || isLineOfFireBlockedByProtectedFriendly(level, podMuzzle, aimPoint, target, 3, 3.0D)) {
             return;
         }
         // 【顺序修正】先扣弹药槽，再扣弹仓。

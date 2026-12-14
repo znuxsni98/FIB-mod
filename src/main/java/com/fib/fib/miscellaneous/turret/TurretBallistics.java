@@ -80,7 +80,7 @@ public final class TurretBallistics {
         //   · 主目标不会被重复扣血
         //
         // 注意这里不做敌我过滤 —— 作者明确要求"击中非敌对生物也扣血"。
-        applyPathDamage(level, shooter, from, to, finalDamage, ammo, target);
+        applyPathDamage(level, shooter, from, to, finalDamage, ammo, target, false);
 
         // ---------- 主目标伤害 ----------
         //
@@ -142,7 +142,7 @@ public final class TurretBallistics {
      */
     private static void applyPathDamage(ServerLevel level, Entity shooter,
                                         Vec3 from, Vec3 to, float damage,
-                                        TurretAmmoType ammo, LivingEntity mainTarget) {
+                                        TurretAmmoType ammo, LivingEntity mainTarget, boolean isManual) {
         // 空尖弹无穿透：挡路的不吃伤害
         if (ammo.pierceModifier < 0) {
             return;
@@ -152,7 +152,8 @@ public final class TurretBallistics {
 
         AABB box = new AABB(from, to).inflate(2.0D);
         var blockers = level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e.isAlive() && e != shooter && e != mainTarget);
+                e -> e.isAlive() && e != shooter && e != mainTarget
+                        && (isManual || !(shooter instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity t) || t.canAutoDamageEntity(e)));
 
         // 按到起点的距离排序，由近及远穿透
         blockers.sort(java.util.Comparator.comparingDouble(e -> e.position().distanceToSqr(from)));
@@ -208,14 +209,15 @@ public final class TurretBallistics {
     private static void explode(ServerLevel level, Vec3 center, Entity shooter,
                                 float radius, float damage, boolean destroyBlocks) {
         if (destroyBlocks) {
-            // 官方爆炸：破坏方块 + 实体伤害 + 击退，与 TACZ RPG 同行为
+            boolean nearShooter = shooter != null && center.distanceToSqr(shooter.position()) < 20.25D;
+            // 官方爆炸：破坏方块 + 实体伤害 + 击退；距炮塔 4.5 格内不破坏方块以免炸毁底座
             level.explode(shooter,
-                    ModDamageTypes.source(level, ModDamageTypes.TURRET),
+                    ModDamageTypes.source(level, ModDamageTypes.TURRET, shooter),
                     null,
                     center.x, center.y, center.z,
                     radius,
                     false,                                          // 不点燃
-                    Level.ExplosionInteraction.BLOCK);
+                    nearShooter ? Level.ExplosionInteraction.NONE : Level.ExplosionInteraction.BLOCK);
             return;
         }
 
@@ -491,7 +493,7 @@ public final class TurretBallistics {
             if (headshot) {
                 finalDamage *= 1.5F;
             }
-            applyPathDamage(level, shooter, rayOrigin, impactPoint, finalDamage, ammo, bestHit);
+            applyPathDamage(level, shooter, rayOrigin, impactPoint, finalDamage, ammo, bestHit, operator != null);
             bestHit.hurt(ModDamageTypes.source(level, ModDamageTypes.TURRET), finalDamage);
             if (ammo.incendiary || weapon == TurretWeaponId.FLAME) {
                 bestHit.setSecondsOnFire(4);

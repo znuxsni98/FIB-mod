@@ -30,7 +30,7 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>支持「根 → 1级组 → … → 5级组 → 个体」递归树形结构（最大深度 {@link #MAX_DEPTH} = 5）；</li>
- *   <li>支持黑名单/白名单紧贴档案标签页切换，白名单条目带 {@code P1~P5} 优先级；</li>
+ *   <li>支持黑名单/白名单紧贴档案标签页切换，黑名单条目带 {@code P1~P5} 优先级，白名单条目带 {@code P1~P3} 防误伤等级；</li>
  *   <li>校验规则：
  *     <ol>
  *       <li>{@link ValidationState#NOT_FOUND}：目标不存在（黄框 + 黑黄问题三角）；</li>
@@ -75,7 +75,7 @@ public final class TurretRuleTree {
         public final UUID uuid;
         public MatchType matchType;
         public String pattern;
-        /** 白名单专用优先级 1..5（5 最高）。 */
+        /** 黑名单优先级 1..5（5 最高）；白名单防误伤等级 1..3（1=不攻击不避让, 2=尽量避让, 3=完全避让）。 */
         public int priority;
         public boolean enabled;
         public ValidationState state = ValidationState.OK;
@@ -103,11 +103,22 @@ public final class TurretRuleTree {
             return t;
         }
 
+        public static int clampPriority(ListKind kind, int p) {
+            return kind == ListKind.WHITELIST
+                    ? Math.max(1, Math.min(3, p))
+                    : Math.max(1, Math.min(5, p));
+        }
+
         public static RuleItem load(CompoundTag t) {
+            return load(t, ListKind.BLACKLIST);
+        }
+
+        public static RuleItem load(CompoundTag t, ListKind kind) {
             UUID id = t.hasUUID("Id") ? t.getUUID("Id") : UUID.randomUUID();
             MatchType type = parseMatchType(t.getString("Type"));
             String pat = t.getString("Pattern");
-            int prio = t.contains("Priority") ? t.getInt("Priority") : 3;
+            int defPrio = kind == ListKind.WHITELIST ? 2 : 3;
+            int prio = t.contains("Priority") ? clampPriority(kind, t.getInt("Priority")) : defPrio;
             boolean en = !t.contains("Enabled") || t.getBoolean("Enabled");
             RuleItem item = new RuleItem(id, type, pat, prio, en);
             item.state = parseState(t.getString("State"));
@@ -165,18 +176,22 @@ public final class TurretRuleTree {
         }
 
         public static RuleGroup load(CompoundTag t) {
+            return load(t, ListKind.BLACKLIST);
+        }
+
+        public static RuleGroup load(CompoundTag t, ListKind kind) {
             UUID id = t.hasUUID("Id") ? t.getUUID("Id") : UUID.randomUUID();
             String name = t.getString("Name");
             boolean exp = !t.contains("Expanded") || t.getBoolean("Expanded");
             boolean en = !t.contains("Enabled") || t.getBoolean("Enabled");
             RuleGroup g = new RuleGroup(id, name, exp, en);
             if (t.contains("ChildNodes")) {
-                loadNodeList(t.getList("ChildNodes", Tag.TAG_COMPOUND), g.children);
+                loadNodeList(t.getList("ChildNodes", Tag.TAG_COMPOUND), g.children, kind);
             } else if (t.contains("Children")) {
                 // 兼容 v3 旧格式
                 ListTag oldList = t.getList("Children", Tag.TAG_COMPOUND);
                 for (int i = 0; i < oldList.size(); i++) {
-                    g.children.add(RootNode.ofItem(RuleItem.load(oldList.getCompound(i))));
+                    g.children.add(RootNode.ofItem(RuleItem.load(oldList.getCompound(i), kind)));
                 }
             }
             g.recomputeBadges();
@@ -252,16 +267,17 @@ public final class TurretRuleTree {
 
     public void validateAll(boolean isServerSide) {
         Set<String> seenKeys = new HashSet<>();
-        validateList(this.blacklistNodes, seenKeys, isServerSide);
-        validateList(this.whitelistNodes, seenKeys, isServerSide);
+        validateList(this.blacklistNodes, ListKind.BLACKLIST, seenKeys, isServerSide);
+        validateList(this.whitelistNodes, ListKind.WHITELIST, seenKeys, isServerSide);
     }
 
-    private static void validateList(List<RootNode> nodes, Set<String> seenKeys, boolean isServerSide) {
+    private static void validateList(List<RootNode> nodes, ListKind kind, Set<String> seenKeys, boolean isServerSide) {
         for (RootNode node : nodes) {
             if (node.isGroup() && node.group != null) {
-                validateList(node.group.children, seenKeys, isServerSide);
+                validateList(node.group.children, kind, seenKeys, isServerSide);
                 node.group.recomputeBadges();
             } else if (node.item != null) {
+                node.item.priority = RuleItem.clampPriority(kind, node.item.priority);
                 validateSingle(node.item, seenKeys, isServerSide);
             }
         }
@@ -508,13 +524,13 @@ public final class TurretRuleTree {
             if (arr == null) return -1;
 
             List<RootNode> dest = targetGroup != null ? targetGroup.children : nodesOf(kind);
-            return importNodesRecursive(arr, dest, targetDepth);
+            return importNodesRecursive(arr, dest, targetDepth, kind);
         } catch (Exception e) {
             return -1;
         }
     }
 
-    private static int importNodesRecursive(JsonArray arr, List<RootNode> dest, int currentDepth) {
+    private static int importNodesRecursive(JsonArray arr, List<RootNode> dest, int currentDepth, ListKind kind) {
         int count = 0;
         for (JsonElement ne : arr) {
             JsonObject no = ne.getAsJsonObject();
@@ -524,17 +540,17 @@ public final class TurretRuleTree {
                 g.enabled = !no.has("enabled") || no.get("enabled").getAsBoolean();
                 JsonArray ch = no.getAsJsonArray("children");
                 if (ch != null) {
-                    count += importNodesRecursive(ch, g.children, currentDepth + 1);
+                    count += importNodesRecursive(ch, g.children, currentDepth + 1, kind);
                 }
                 dest.add(RootNode.ofGroup(g));
             } else if ("GROUP".equals(kindStr)) {
                 // 超过 5 层时自动打平子条目
                 JsonArray ch = no.getAsJsonArray("children");
                 if (ch != null) {
-                    count += importNodesRecursive(ch, dest, currentDepth);
+                    count += importNodesRecursive(ch, dest, currentDepth, kind);
                 }
             } else {
-                dest.add(RootNode.ofItem(parseItemJson(no)));
+                dest.add(RootNode.ofItem(parseItemJson(no, kind)));
                 count++;
             }
         }
@@ -566,10 +582,11 @@ public final class TurretRuleTree {
         return o;
     }
 
-    private static RuleItem parseItemJson(JsonObject o) {
+    private static RuleItem parseItemJson(JsonObject o, ListKind kind) {
         MatchType mt = parseMatchType(o.has("matchType") ? o.get("matchType").getAsString() : "ID");
         String pat = o.has("pattern") ? o.get("pattern").getAsString() : "";
-        int prio = o.has("priority") ? o.get("priority").getAsInt() : 3;
+        int defPrio = kind == ListKind.WHITELIST ? 2 : 3;
+        int prio = o.has("priority") ? RuleItem.clampPriority(kind, o.get("priority").getAsInt()) : defPrio;
         boolean en = !o.has("enabled") || o.get("enabled").getAsBoolean();
         return new RuleItem(UUID.randomUUID(), mt, pat, prio, en);
     }
@@ -593,8 +610,8 @@ public final class TurretRuleTree {
         if (tag == null) return;
         this.blacklistRootEnabled = !tag.contains("BlacklistEnabled") || tag.getBoolean("BlacklistEnabled");
         this.whitelistRootEnabled = !tag.contains("WhitelistEnabled") || tag.getBoolean("WhitelistEnabled");
-        loadNodeList(tag.getList("BlacklistNodes", Tag.TAG_COMPOUND), this.blacklistNodes);
-        loadNodeList(tag.getList("WhitelistNodes", Tag.TAG_COMPOUND), this.whitelistNodes);
+        loadNodeList(tag.getList("BlacklistNodes", Tag.TAG_COMPOUND), this.blacklistNodes, ListKind.BLACKLIST);
+        loadNodeList(tag.getList("WhitelistNodes", Tag.TAG_COMPOUND), this.whitelistNodes, ListKind.WHITELIST);
     }
 
     public void migrateFromLegacyIfEmpty(
@@ -607,7 +624,7 @@ public final class TurretRuleTree {
             this.blacklistNodes.add(RootNode.ofItem(RuleItem.create(MatchType.ID, rl.toString(), 3)));
         }
         for (ResourceLocation rl : legacyEntityWhitelist) {
-            this.whitelistNodes.add(RootNode.ofItem(RuleItem.create(MatchType.ID, rl.toString(), 3)));
+            this.whitelistNodes.add(RootNode.ofItem(RuleItem.create(MatchType.ID, rl.toString(), 2)));
         }
     }
 
@@ -627,13 +644,13 @@ public final class TurretRuleTree {
         return list;
     }
 
-    private static void loadNodeList(ListTag list, List<RootNode> out) {
+    private static void loadNodeList(ListTag list, List<RootNode> out, ListKind kind) {
         for (int i = 0; i < list.size(); i++) {
             CompoundTag t = list.getCompound(i);
             if (t.getBoolean("IsGroup")) {
-                out.add(RootNode.ofGroup(RuleGroup.load(t.getCompound("Data"))));
+                out.add(RootNode.ofGroup(RuleGroup.load(t.getCompound("Data"), kind)));
             } else {
-                out.add(RootNode.ofItem(RuleItem.load(t.getCompound("Data"))));
+                out.add(RootNode.ofItem(RuleItem.load(t.getCompound("Data"), kind)));
             }
         }
     }
@@ -696,35 +713,51 @@ public final class TurretRuleTree {
     private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, ResourceLocation> TYPE_KEY_CACHE =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    private record NameRule(String raw, int priority) {}
+
     private static final class CompiledList {
-        final Set<String> playersLower = new HashSet<>();
-        final Set<String> modsLower = new HashSet<>();
-        final Set<String> idsLower = new HashSet<>();
-        final List<String> namesRaw = new ArrayList<>();
+        final java.util.Map<String, Integer> playersPrio = new java.util.HashMap<>();
+        final java.util.Map<String, Integer> modsPrio = new java.util.HashMap<>();
+        final java.util.Map<String, Integer> idsPrio = new java.util.HashMap<>();
+        final List<NameRule> namesRaw = new ArrayList<>();
         boolean empty = true;
 
         void clear() {
-            playersLower.clear();
-            modsLower.clear();
-            idsLower.clear();
+            playersPrio.clear();
+            modsPrio.clear();
+            idsPrio.clear();
             namesRaw.clear();
             empty = true;
         }
 
-        boolean matches(String playerLower, @Nullable String entityName, String modLower, String typeLower) {
-            if (empty) return false;
-            if (!playerLower.isEmpty() && playersLower.contains(playerLower)) return true;
-            if (!typeLower.isEmpty() && idsLower.contains(typeLower)) return true;
-            if (!modLower.isEmpty() && modsLower.contains(modLower)) return true;
+        int matchPriority(String playerLower, @Nullable String entityName, String modLower, String typeLower) {
+            if (empty) return 0;
+            int best = 0;
+            if (!playerLower.isEmpty()) {
+                Integer p = playersPrio.get(playerLower);
+                if (p != null && p > best) best = p;
+            }
+            if (!typeLower.isEmpty()) {
+                Integer p = idsPrio.get(typeLower);
+                if (p != null && p > best) best = p;
+            }
+            if (!modLower.isEmpty()) {
+                Integer p = modsPrio.get(modLower);
+                if (p != null && p > best) best = p;
+            }
             if (entityName != null && !namesRaw.isEmpty()) {
                 for (int i = 0, n = namesRaw.size(); i < n; i++) {
-                    String pat = namesRaw.get(i);
-                    if (entityName.equalsIgnoreCase(pat) || entityName.contains(pat)) {
-                        return true;
+                    NameRule rule = namesRaw.get(i);
+                    if (entityName.equalsIgnoreCase(rule.raw()) || entityName.contains(rule.raw())) {
+                        if (rule.priority() > best) best = rule.priority();
                     }
                 }
             }
-            return false;
+            return best;
+        }
+
+        boolean matches(String playerLower, @Nullable String entityName, String modLower, String typeLower) {
+            return matchPriority(playerLower, entityName, modLower, typeLower) > 0;
         }
     }
 
@@ -738,8 +771,8 @@ public final class TurretRuleTree {
         this.compiledSignature = sig;
         this.compiledBlacklist.clear();
         this.compiledWhitelist.clear();
-        compileNodes(this.blacklistNodes, this.compiledBlacklist);
-        compileNodes(this.whitelistNodes, this.compiledWhitelist);
+        compileNodes(this.blacklistNodes, ListKind.BLACKLIST, this.compiledBlacklist);
+        compileNodes(this.whitelistNodes, ListKind.WHITELIST, this.compiledWhitelist);
     }
 
     private static long computeTreeSignature(List<RootNode> nodes) {
@@ -752,6 +785,7 @@ public final class TurretRuleTree {
             } else if (node.item != null) {
                 h = h * 31L + (node.item.enabled ? 3L : 4L);
                 h = h * 31L + node.item.matchType.ordinal();
+                h = h * 31L + node.item.priority;
                 if (node.item.pattern != null) {
                     h = h * 31L + node.item.pattern.hashCode();
                 }
@@ -760,24 +794,121 @@ public final class TurretRuleTree {
         return h;
     }
 
-    private static void compileNodes(List<RootNode> nodes, CompiledList out) {
+    private static void compileNodes(List<RootNode> nodes, ListKind kind, CompiledList out) {
         for (int i = 0, n = nodes.size(); i < n; i++) {
             RootNode node = nodes.get(i);
             if (node.isGroup() && node.group != null) {
                 if (!node.group.enabled) continue;
-                compileNodes(node.group.children, out);
+                compileNodes(node.group.children, kind, out);
             } else if (node.item != null && node.item.enabled) {
                 String pat = node.item.pattern == null ? "" : node.item.pattern.trim();
                 if (pat.isEmpty()) continue;
                 out.empty = false;
+                int prio = RuleItem.clampPriority(kind, node.item.priority);
                 switch (node.item.matchType) {
-                    case PLAYER -> out.playersLower.add(pat.toLowerCase(Locale.ROOT));
-                    case MOD -> out.modsLower.add(pat.toLowerCase(Locale.ROOT));
-                    case ID -> out.idsLower.add(pat.toLowerCase(Locale.ROOT));
-                    case NAME -> out.namesRaw.add(pat);
+                    case PLAYER -> out.playersPrio.merge(pat.toLowerCase(Locale.ROOT), prio, Math::max);
+                    case MOD -> out.modsPrio.merge(pat.toLowerCase(Locale.ROOT), prio, Math::max);
+                    case ID -> out.idsPrio.merge(pat.toLowerCase(Locale.ROOT), prio, Math::max);
+                    case NAME -> out.namesRaw.add(new NameRule(pat, prio));
                 }
             }
         }
+    }
+
+    /** 返回实体在黑名单中的攻击优先级（0 = 未命中，1..5 = P1~P5，5 最高）。 */
+    public int evaluateBlacklistPriority(@Nullable net.minecraft.world.entity.Entity entity) {
+        if (entity == null || !this.blacklistRootEnabled || this.blacklistNodes.isEmpty()) return 0;
+        ensureCompiled();
+        if (this.compiledBlacklist.empty) return 0;
+        String playerLower = (entity instanceof net.minecraft.world.entity.player.Player p)
+                ? p.getGameProfile().getName().toLowerCase(Locale.ROOT) : "";
+        String entityName = !this.compiledBlacklist.namesRaw.isEmpty() ? entity.getName().getString() : null;
+        ResourceLocation rl = TYPE_KEY_CACHE.computeIfAbsent(entity.getType(), ForgeRegistries.ENTITY_TYPES::getKey);
+        String typeLower = rl == null ? "" : rl.toString().toLowerCase(Locale.ROOT);
+        String modLower = rl == null ? "" : rl.getNamespace().toLowerCase(Locale.ROOT);
+        return this.compiledBlacklist.matchPriority(playerLower, entityName, modLower, typeLower);
+    }
+
+    /** 返回实体在白名单中的防误伤等级（0 = 未命中，1..3 = P1~P3）。 */
+    public int evaluateWhitelistLevel(@Nullable net.minecraft.world.entity.Entity entity) {
+        if (entity == null || !this.whitelistRootEnabled || this.whitelistNodes.isEmpty()) return 0;
+        ensureCompiled();
+        if (this.compiledWhitelist.empty) return 0;
+        String playerLower = (entity instanceof net.minecraft.world.entity.player.Player p)
+                ? p.getGameProfile().getName().toLowerCase(Locale.ROOT) : "";
+        String entityName = !this.compiledWhitelist.namesRaw.isEmpty() ? entity.getName().getString() : null;
+        ResourceLocation rl = TYPE_KEY_CACHE.computeIfAbsent(entity.getType(), ForgeRegistries.ENTITY_TYPES::getKey);
+        String typeLower = rl == null ? "" : rl.toString().toLowerCase(Locale.ROOT);
+        String modLower = rl == null ? "" : rl.getNamespace().toLowerCase(Locale.ROOT);
+        return this.compiledWhitelist.matchPriority(playerLower, entityName, modLower, typeLower);
+    }
+
+    /** 根据 5 档策略查询实体命中的黑名单优先级（0 = 未命中或被白名单豁免，1..5 = 攻击优先级）。 */
+    public static int evaluateBlacklistPriorityWithPolicy(
+            @Nullable net.minecraft.world.entity.Entity entity,
+            TurretNetworkSavedData.ListPolicy policy,
+            @Nullable TurretRuleTree radioMaster,
+            @Nullable TurretRuleTree turretSelf) {
+        if (entity == null || policy == TurretNetworkSavedData.ListPolicy.DISABLED) return 0;
+        return switch (policy) {
+            case FOLLOW_RADIO -> radioMaster != null && radioMaster.evaluateEntity(entity) == PolicyDecision.FORCE_ATTACK
+                    ? radioMaster.evaluateBlacklistPriority(entity) : 0;
+            case FOLLOW_TURRET -> turretSelf != null && turretSelf.evaluateEntity(entity) == PolicyDecision.FORCE_ATTACK
+                    ? turretSelf.evaluateBlacklistPriority(entity) : 0;
+            case HYBRID_RADIO_FIRST -> {
+                if (radioMaster != null) {
+                    PolicyDecision r = radioMaster.evaluateEntity(entity);
+                    if (r == PolicyDecision.FORCE_ATTACK) yield radioMaster.evaluateBlacklistPriority(entity);
+                    if (r == PolicyDecision.FORCE_IGNORE) yield 0;
+                }
+                yield (turretSelf != null && turretSelf.evaluateEntity(entity) == PolicyDecision.FORCE_ATTACK)
+                        ? turretSelf.evaluateBlacklistPriority(entity) : 0;
+            }
+            case HYBRID_TURRET_FIRST -> {
+                if (turretSelf != null) {
+                    PolicyDecision t = turretSelf.evaluateEntity(entity);
+                    if (t == PolicyDecision.FORCE_ATTACK) yield turretSelf.evaluateBlacklistPriority(entity);
+                    if (t == PolicyDecision.FORCE_IGNORE) yield 0;
+                }
+                yield (radioMaster != null && radioMaster.evaluateEntity(entity) == PolicyDecision.FORCE_ATTACK)
+                        ? radioMaster.evaluateBlacklistPriority(entity) : 0;
+            }
+            case DISABLED -> 0;
+        };
+    }
+
+    /** 根据 5 档策略查询实体命中的白名单防误伤等级（0 = 未命中或被黑名单覆盖，1..3 = P1~P3）。 */
+    public static int evaluateWhitelistLevelWithPolicy(
+            @Nullable net.minecraft.world.entity.Entity entity,
+            TurretNetworkSavedData.ListPolicy policy,
+            @Nullable TurretRuleTree radioMaster,
+            @Nullable TurretRuleTree turretSelf) {
+        if (entity == null || policy == TurretNetworkSavedData.ListPolicy.DISABLED) return 0;
+        return switch (policy) {
+            case FOLLOW_RADIO -> radioMaster != null && radioMaster.evaluateEntity(entity) == PolicyDecision.FORCE_IGNORE
+                    ? radioMaster.evaluateWhitelistLevel(entity) : 0;
+            case FOLLOW_TURRET -> turretSelf != null && turretSelf.evaluateEntity(entity) == PolicyDecision.FORCE_IGNORE
+                    ? turretSelf.evaluateWhitelistLevel(entity) : 0;
+            case HYBRID_RADIO_FIRST -> {
+                if (radioMaster != null) {
+                    PolicyDecision r = radioMaster.evaluateEntity(entity);
+                    if (r == PolicyDecision.FORCE_IGNORE) yield radioMaster.evaluateWhitelistLevel(entity);
+                    if (r == PolicyDecision.FORCE_ATTACK) yield 0;
+                }
+                yield (turretSelf != null && turretSelf.evaluateEntity(entity) == PolicyDecision.FORCE_IGNORE)
+                        ? turretSelf.evaluateWhitelistLevel(entity) : 0;
+            }
+            case HYBRID_TURRET_FIRST -> {
+                if (turretSelf != null) {
+                    PolicyDecision t = turretSelf.evaluateEntity(entity);
+                    if (t == PolicyDecision.FORCE_IGNORE) yield turretSelf.evaluateWhitelistLevel(entity);
+                    if (t == PolicyDecision.FORCE_ATTACK) yield 0;
+                }
+                yield (radioMaster != null && radioMaster.evaluateEntity(entity) == PolicyDecision.FORCE_IGNORE)
+                        ? radioMaster.evaluateWhitelistLevel(entity) : 0;
+            }
+            case DISABLED -> 0;
+        };
     }
 
     /** 评估单棵规则树对某实体的裁决（黑名单击打优先于白名单豁免；使用 O(1) 预编译索引零分配热路径）。 */

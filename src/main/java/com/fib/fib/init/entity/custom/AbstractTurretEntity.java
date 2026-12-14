@@ -1872,6 +1872,12 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         if (heavyAnimBusy()) {
             return false;
         }
+        // 白名单 P3 完全避免误伤：弹道（含爆炸半径）上有 P3 保护目标时立即停火并尝试换目标
+        double blastR = (weapon == TurretWeaponId.ROCKET || getAmmoType().explosive) ? 3.0D : 0.0D;
+        if (isLineOfFireBlockedByProtectedFriendly(level, muzzlePosition(), target.getBoundingBox().getCenter(), target, 3, blastR)) {
+            trySwitchToDirectTarget(level, weapon, target);
+            return false;
+        }
         // 电量
         if (this.energy.extractEnergy(ENERGY_PER_SHOT, true) < ENERGY_PER_SHOT) {
             setState(TurretState.COOLDOWN);
@@ -2361,6 +2367,13 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             double score = smart
                     ? TurretSmartChip.targetScore(e, pos, owner, isAntiAirProfile())
                     : d2;
+            int blPrio = getBlacklistPriority(e);
+            if (blPrio > 0) {
+                score -= blPrio * 10_000.0D;
+            }
+            if (isLineOfFireBlockedByProtectedFriendly(level, muzzlePosition(), e.getEyePosition(), e, 2, 0.0D)) {
+                score += 50_000.0D;
+            }
             if (smart && this.settings.isNetworkShare()
                     && TurretFireLease.shouldDeprioritize(level, this.getUUID(), e)) {
                 score += LEASED_TARGET_PENALTY;
@@ -2388,6 +2401,10 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
                 continue;
             }
             if (!hasClearShotToEntity(level, e, eye)) {
+                continue;
+            }
+            double blastR = (weapon == TurretWeaponId.ROCKET || getAmmoType().explosive) ? 3.0D : 0.0D;
+            if (isLineOfFireBlockedByProtectedFriendly(level, muzzlePosition(), eye, e, 3, blastR)) {
                 continue;
             }
             double dist = muzzlePosition().distanceTo(eye);
@@ -2886,7 +2903,87 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     /** 自动喷火器范围灼烧时校验目标是否允许受击（避免误伤友方/白名单实体）。 */
     public boolean isFlameAutoTargetAllowed(LivingEntity e) {
         if (e == null || !e.isAlive()) return false;
-        return isHostileToTurret(e);
+        return isHostileToTurret(e) && canAutoDamageEntity(e);
+    }
+
+    @javax.annotation.Nullable
+    private com.fib.fib.miscellaneous.turret.TurretRuleTree resolveRadioMasterTree(ServerLevel sl) {
+        if (this.networkId == null || this.networkId.isBlank()) return null;
+        var net = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData.get(sl).getNetwork(this.networkId);
+        return net != null ? net.masterRuleTree : null;
+    }
+
+    /** 返回实体命中的黑名单攻击优先级（0 = 未命中，1..5 = P1~P5，5 最高）。 */
+    public int getBlacklistPriority(Entity e) {
+        if (e == null || !(this.level() instanceof ServerLevel sl)) return 0;
+        var radioMaster = resolveRadioMasterTree(sl);
+        return com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateBlacklistPriorityWithPolicy(
+                e, this.listPolicy, radioMaster, this.ruleTree);
+    }
+
+    /**
+     * 返回实体的友方保护等级：
+     * 0 = 非保护（敌对或黑名单）；
+     * 1 = 白名单 P1（不攻击但不避让）；
+     * 2 = 白名单 P2 / 默认友方（不攻击且尽量避免误伤）；
+     * 3 = 白名单 P3（完全避免误伤，弹道挡住即停火）。
+     */
+    public int getFriendlyProtectionLevel(Entity e) {
+        if (e == null || e == this) return 0;
+        if (this.level() instanceof ServerLevel sl) {
+            var radioMaster = resolveRadioMasterTree(sl);
+            var decision = com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateWithPolicy(
+                    e, this.listPolicy, radioMaster, this.ruleTree);
+            if (decision == com.fib.fib.miscellaneous.turret.TurretRuleTree.PolicyDecision.FORCE_ATTACK) {
+                return 0;
+            }
+            if (decision == com.fib.fib.miscellaneous.turret.TurretRuleTree.PolicyDecision.FORCE_IGNORE) {
+                int wl = com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateWhitelistLevelWithPolicy(
+                        e, this.listPolicy, radioMaster, this.ruleTree);
+                return wl > 0 ? wl : 2;
+            }
+        }
+        if (e instanceof Player p && isPlayerBlacklisted(p)) return 0;
+        if (isEntityBlacklisted(e)) return 0;
+        if (isEntityWhitelisted(e)) return 2;
+        if (e instanceof Player || e instanceof AbstractTurretEntity) return 2;
+        if (e instanceof LivingEntity le && TurretSmartChip.isFriendly(le)) return 2;
+        return 0;
+    }
+
+    /** 自动开火弹道/爆炸/火焰是否允许对该实体造成误伤（P2 及以上友方受保护）。 */
+    public boolean canAutoDamageEntity(Entity e) {
+        return getFriendlyProtectionLevel(e) < 2;
+    }
+
+    /** 检查从 from 到 to 的弹道（及落点爆炸半径）是否会误伤等级 >= minLevel 的保护友方。 */
+    public boolean isLineOfFireBlockedByProtectedFriendly(
+            ServerLevel level, Vec3 from, Vec3 to,
+            @javax.annotation.Nullable LivingEntity target,
+            int minLevel, double explosionRadius) {
+        AABB box = new AABB(from, to).inflate(explosionRadius + 1.5D);
+        var list = level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && e != this && e != target && getFriendlyProtectionLevel(e) >= minLevel);
+        if (list.isEmpty()) return false;
+        Vec3 ab = to.subtract(from);
+        double len2 = ab.lengthSqr();
+        for (LivingEntity e : list) {
+            Vec3 center = e.getBoundingBox().getCenter();
+            double segDist;
+            if (len2 < 1.0E-9D) {
+                segDist = center.distanceTo(from);
+            } else {
+                double t = Math.max(0.0D, Math.min(1.0D, center.subtract(from).dot(ab) / len2));
+                segDist = center.distanceTo(from.add(ab.scale(t)));
+            }
+            if (segDist <= e.getBbWidth() * 0.5D + 0.45D) {
+                return true;
+            }
+            if (explosionRadius > 0.0D && center.distanceTo(to) <= explosionRadius + e.getBbWidth() * 0.5D) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -4000,8 +4097,11 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             dropAllAndRemove();
             return true;
         }
-        // 自身造成的伤害（例如自己的爆炸）不生效
-        if (source.getEntity() == this) {
+        // 自身造成的伤害（例如自己的爆炸、曳光弹、火箭弹）不生效
+        if (source.getEntity() == this || source.getDirectEntity() == this) {
+            return false;
+        }
+        if (source.getDirectEntity() instanceof TurretTracerEntity tt && tt.getShooter() == this) {
             return false;
         }
         // v5 炮塔免疫：火焰、窒息（inWall）、弹射物、药水/魔法持续伤害

@@ -4,6 +4,7 @@ import com.fib.fib.miscellaneous.turret.TurretRuleTree;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -46,6 +47,7 @@ public final class TreeListWidget {
     private final List<HitRect> hits = new ArrayList<>();
     @Nullable private UUID editingItemId = null;
     private String editingBuffer = "";
+    private int editingCursor = 0;
 
     private String lastHoverKey = "";
     private long hoverStartMs = 0L;
@@ -190,7 +192,7 @@ public final class TreeListWidget {
                 Minecraft.getInstance().keyboardHandler.setClipboard(tree.exportToClipboardJson(kind)));
         rx = addActionBtn(g, rx, cy + 3, ACT_ADD, true, mx, my, "root_add", "新增一条规则", HOVER_DELAY_NORMAL_MS, () -> {
             tree.nodesOf(kind).add(TurretRuleTree.RootNode.ofItem(
-                    TurretRuleTree.RuleItem.create(TurretRuleTree.MatchType.ID, "minecraft:zombie", 3)));
+                    TurretRuleTree.RuleItem.create(TurretRuleTree.MatchType.ID, "minecraft:zombie", isWhitelist ? 2 : 3)));
             onMutated.run();
         });
         addActionBtn(g, rx, cy + 3, ACT_NEW_GROUP, true, mx, my, "root_grp", "新建 1 级分组", HOVER_DELAY_NORMAL_MS, () -> {
@@ -264,7 +266,7 @@ public final class TreeListWidget {
                 gx = addActionBtn(g, gx, cy + 3, ACT_ADD, true, mx, my, "gadd_" + grp.uuid,
                         "组内新增一条规则", HOVER_DELAY_NORMAL_MS, () -> {
                             grp.children.add(TurretRuleTree.RootNode.ofItem(
-                                    TurretRuleTree.RuleItem.create(TurretRuleTree.MatchType.ID, "spore:proto", 3)));
+                                    TurretRuleTree.RuleItem.create(TurretRuleTree.MatchType.ID, "spore:proto", isWhitelist ? 2 : 3)));
                             grp.expanded = true;
                             onMutated.run();
                         });
@@ -317,34 +319,67 @@ public final class TreeListWidget {
         }));
 
         int px = tx + 31;
-        int rightReserve = isWhitelist ? 116 : 92;
+        int rightReserve = 116;
         int pw = Math.max(38, w - (px - x) - rightReserve);
         boolean isEditing = item.uuid.equals(this.editingItemId);
         g.fill(px, y + 3, px + pw, y + 15, 0xFF11151C);
         g.renderOutline(px, y + 3, pw, 12, isEditing ? 0xFF22D3EE : 0xFF2E3746);
-        String txt = isEditing ? (this.editingBuffer + "_") : item.pattern;
-        g.drawString(font, font.plainSubstrByWidth(txt, pw - 16), px + 3, y + 5,
-                conflict ? 0xFF94A3B8 : 0xFFE2E8F0, false);
+        int availW = Math.max(16, pw - 16);
+        if (isEditing) {
+            String buf = this.editingBuffer;
+            int cur = Math.max(0, Math.min(this.editingCursor, buf.length()));
+            this.editingCursor = cur;
+            int startIdx = 0;
+            while (startIdx < cur && font.width(buf.substring(startIdx, cur)) > availW - 2) {
+                startIdx++;
+            }
+            String visible = font.plainSubstrByWidth(buf.substring(startIdx), availW);
+            g.drawString(font, visible, px + 3, y + 5, conflict ? 0xFF94A3B8 : 0xFFE2E8F0, false);
+            if ((System.currentTimeMillis() / 500L) % 2L == 0L) {
+                int caretX = px + 3 + font.width(buf.substring(startIdx, cur));
+                if (caretX <= px + pw - 12) {
+                    g.fill(caretX, y + 4, caretX + 1, y + 13, 0xFF22D3EE);
+                }
+            }
+        } else {
+            g.drawString(font, font.plainSubstrByWidth(item.pattern, availW), px + 3, y + 5,
+                    conflict ? 0xFF94A3B8 : 0xFFE2E8F0, false);
+        }
         boolean wrenchHover = mx >= px + pw - 11 && mx < px + pw - 1 && my >= y + 4 && my < y + 14;
         drawWrenchIcon(g, px + pw - 10, y + 4, isEditing || wrenchHover);
         this.hits.add(new HitRect(px, y + 3, pw, 12, "edit_" + item.uuid,
-                "点击编辑目标标识符（回车或失焦自动保存）", HOVER_DELAY_NORMAL_MS, () -> {
-            commitPendingEdit(tree, kind, onMutated);
-            this.editingItemId = item.uuid;
-            this.editingBuffer = item.pattern;
+                "点击编辑目标标识符（支持左右键/Home/End/Delete，回车或失焦自动保存）", HOVER_DELAY_NORMAL_MS, () -> {
+            if (!item.uuid.equals(this.editingItemId)) {
+                commitPendingEdit(tree, kind, onMutated);
+                this.editingItemId = item.uuid;
+                this.editingBuffer = item.pattern;
+                this.editingCursor = this.editingBuffer.length();
+            }
         }));
 
         int curX = px + pw + 3;
+        int prio = TurretRuleTree.RuleItem.clampPriority(kind, item.priority);
+        item.priority = prio;
         if (isWhitelist) {
-            g.fill(curX, y + 3, curX + 20, y + 15, 0xFF332D14);
-            drawCentered(g, font, "P" + item.priority, curX, y + 3, 20, 12, 0xFFFACC15);
+            int bg = prio == 3 ? 0xFF14332A : (prio == 2 ? 0xFF1E293B : 0xFF332020);
+            int fg = prio == 3 ? 0xFF34D399 : (prio == 2 ? 0xFF38BDF8 : 0xFFF87171);
+            g.fill(curX, y + 3, curX + 20, y + 15, bg);
+            drawCentered(g, font, "P" + prio, curX, y + 3, 20, 12, fg);
             this.hits.add(new HitRect(curX, y + 3, 20, 12, "prio_" + item.uuid,
-                    "白名单优先级 (P1~P5，P5最高)", HOVER_DELAY_NORMAL_MS, () -> {
-                item.priority = (item.priority % 5) + 1;
+                    "白名单防误伤: P1=不攻击但不避让 | P2=尽量避让 | P3=弹道挡住即停火", HOVER_DELAY_NORMAL_MS, () -> {
+                item.priority = (prio % 3) + 1;
                 onMutated.run();
             }));
-            curX += 22;
+        } else {
+            g.fill(curX, y + 3, curX + 20, y + 15, 0xFF332D14);
+            drawCentered(g, font, "P" + prio, curX, y + 3, 20, 12, 0xFFFACC15);
+            this.hits.add(new HitRect(curX, y + 3, 20, 12, "prio_" + item.uuid,
+                    "黑名单攻击优先级 (P1~P5，P5最高)", HOVER_DELAY_NORMAL_MS, () -> {
+                item.priority = (prio % 5) + 1;
+                onMutated.run();
+            }));
         }
+        curX += 22;
 
         if (conflict) {
             g.blit(TEX_BADGES, curX, y + 2, 0, 0, 15, 14, 60, 15);
@@ -429,6 +464,8 @@ public final class TreeListWidget {
 
     public boolean keyPressed(int keyCode, TurretRuleTree tree, TurretRuleTree.ListKind kind, Runnable onMutated) {
         if (this.editingItemId == null) return false;
+        int len = this.editingBuffer.length();
+        this.editingCursor = Math.max(0, Math.min(this.editingCursor, len));
         if (keyCode == 257 || keyCode == 335) { // Enter
             commitPendingEdit(tree, kind, onMutated);
             return true;
@@ -437,8 +474,52 @@ public final class TreeListWidget {
             commitPendingEdit(tree, kind, onMutated);
             return true;
         }
-        if (keyCode == 259 && !this.editingBuffer.isEmpty()) {
-            this.editingBuffer = this.editingBuffer.substring(0, this.editingBuffer.length() - 1);
+        if (keyCode == 263) { // Left
+            if (this.editingCursor > 0) this.editingCursor--;
+            return true;
+        }
+        if (keyCode == 262) { // Right
+            if (this.editingCursor < len) this.editingCursor++;
+            return true;
+        }
+        if (keyCode == 268) { // Home
+            this.editingCursor = 0;
+            return true;
+        }
+        if (keyCode == 269) { // End
+            this.editingCursor = len;
+            return true;
+        }
+        if (keyCode == 259) { // Backspace
+            if (this.editingCursor > 0) {
+                this.editingBuffer = this.editingBuffer.substring(0, this.editingCursor - 1)
+                        + this.editingBuffer.substring(this.editingCursor);
+                this.editingCursor--;
+            }
+            return true;
+        }
+        if (keyCode == 261) { // Delete
+            if (this.editingCursor < len) {
+                this.editingBuffer = this.editingBuffer.substring(0, this.editingCursor)
+                        + this.editingBuffer.substring(this.editingCursor + 1);
+            }
+            return true;
+        }
+        if (keyCode == 86 && Screen.hasControlDown()) { // Ctrl+V 粘贴
+            String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
+            if (clip != null && !clip.isEmpty()) {
+                StringBuilder clean = new StringBuilder(clip.length());
+                for (int i = 0; i < clip.length(); i++) {
+                    char c = clip.charAt(i);
+                    if (c >= 32 && c != 127) clean.append(c);
+                }
+                if (clean.length() > 0) {
+                    String ins = clean.toString();
+                    this.editingBuffer = this.editingBuffer.substring(0, this.editingCursor)
+                            + ins + this.editingBuffer.substring(this.editingCursor);
+                    this.editingCursor += ins.length();
+                }
+            }
             return true;
         }
         return true;
@@ -447,7 +528,10 @@ public final class TreeListWidget {
     public boolean charTyped(char codePoint) {
         if (this.editingItemId == null) return false;
         if (codePoint >= 32 && codePoint != 127) {
-            this.editingBuffer += codePoint;
+            int cur = Math.max(0, Math.min(this.editingCursor, this.editingBuffer.length()));
+            this.editingBuffer = this.editingBuffer.substring(0, cur)
+                    + codePoint + this.editingBuffer.substring(cur);
+            this.editingCursor = cur + 1;
             return true;
         }
         return false;

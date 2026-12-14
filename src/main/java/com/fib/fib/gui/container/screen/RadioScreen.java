@@ -687,11 +687,11 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
 
         boolean bl = this.masterListKind == TurretRuleTree.ListKind.BLACKLIST;
         g.fill(x + 196, y + 2, x + 240, y + 15, bl ? 0xFF0E4A62 : 0xFF1F242D);
-        drawCentered(g, "黑名单", x + 196, y + 2, 44, 13, bl ? 0xFF22D3EE : 0xFF94A3B8);
+        drawCentered(g, "黑名单 P1~5", x + 196, y + 2, 44, 13, bl ? 0xFF22D3EE : 0xFF94A3B8);
         addHit(x + 196, y + 2, 44, 13, () -> this.masterListKind = TurretRuleTree.ListKind.BLACKLIST, null, null);
 
         g.fill(x + 242, y + 2, x + 286, y + 15, !bl ? 0xFF0E4A62 : 0xFF1F242D);
-        drawCentered(g, "白名单", x + 242, y + 2, 44, 13, !bl ? 0xFF22D3EE : 0xFF94A3B8);
+        drawCentered(g, "白名单 P1~3", x + 242, y + 2, 44, 13, !bl ? 0xFF22D3EE : 0xFF94A3B8);
         addHit(x + 242, y + 2, 44, 13, () -> this.masterListKind = TurretRuleTree.ListKind.WHITELIST, null, null);
 
         this.masterTreeWidget.render(g, this.masterTree, this.masterListKind,

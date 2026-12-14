@@ -31,15 +31,19 @@ public final class TurretSporeCompat {
     /** 不应被寒冰火箭弹误破坏的 Spore 功能型机器/容器/已冻结方块。 */
     private static final Set<String> PROTECTED_SPORE_BLOCKS = Set.of(
             "cdu", "zoaholic", "surgery_table", "incubator", "container",
-            "cabinet", "outpost_watcher", "lab_block", "lab_slab", "lab_stair",
-            "frozen_remains", "frost_burned_biomass", "frost_burried_remains",
-            "iced_biomass", "frozen_biomass"
+            "cabinet", "outpost_watcher", "lab_block", "lab_block1", "lab_block2", "lab_block3",
+            "lab_slab", "lab_slab1", "lab_slab2", "lab_slab3", "lab_stair", "laboratory_bed",
+            "halogen_light", "halogen_light_on", "broken_halogen_light", "broken_halogen_light_on",
+            "iron_ladder", "vent_door", "vent_plate", "rusted_vent_plate", "rusted_reinforced_door",
+            "frozen_remains", "freeze_burned_biomass", "frost_burned_biomass", "frost_burried_remains",
+            "iced_biomass", "frozen_biomass", "frozen_reinforced_door", "crusted_bile"
     );
 
     /** 应直接清除为空气的菌丝/孢子/附着物/流体路径关键字。 */
     private static final Set<String> CLEAR_TO_AIR_KEYWORDS = Set.of(
-            "bile", "vein", "root", "growth", "bloom", "fung", "sprout",
-            "tendril", "foliage", "spore_blossom", "mycelium_veins", "stem", "sapling"
+            "vein", "root", "growth", "bloom", "fung", "sprout",
+            "tendril", "foliage", "spore_blossom", "mycelium_veins", "stem", "sapling",
+            "lump", "rotten_branch", "rotten_bush", "rotten_crops", "rotten_fern", "rotten_grass"
     );
 
     private static volatile boolean cduMapInit = false;
@@ -64,7 +68,9 @@ public final class TurretSporeCompat {
         BlockPos origin = BlockPos.containing(center);
 
         Block frozenRemains = firstExistingBlock("spore", "frozen_remains", "frost_burried_remains");
-        Block frostBurnedBiomass = firstExistingBlock("spore", "frost_burned_biomass", "iced_biomass", "frozen_biomass");
+        Block frostBurnedBiomass = firstExistingBlock("spore", "freeze_burned_biomass", "frost_burned_biomass", "iced_biomass", "frozen_biomass");
+        Block crustedBile = getBlock("spore", "crusted_bile");
+        Block frozenDoor = getBlock("spore", "frozen_reinforced_door");
         Map<Block, Block> cduMap = getCduBlockMap();
 
         for (int dx = -r; dx <= r; dx++) {
@@ -103,7 +109,14 @@ public final class TurretSporeCompat {
                         continue;
                     }
 
-                    if (path.contains("remains") || path.contains("remnant") || path.contains("corpse")) {
+                    Block purified = purifyInfestedBlock(path);
+                    if (purified != null) {
+                        level.setBlock(pos, purified.defaultBlockState(), 3);
+                    } else if ("bile".equals(path) && crustedBile != null) {
+                        level.setBlock(pos, crustedBile.defaultBlockState(), 3);
+                    } else if ("reinforced_door".equals(path) && frozenDoor != null) {
+                        level.setBlock(pos, frozenDoor.defaultBlockState(), 3);
+                    } else if (path.contains("remains") || path.contains("remnant") || path.contains("corpse")) {
                         if (frozenRemains != null) {
                             level.setBlock(pos, frozenRemains.defaultBlockState(), 3);
                         } else {
@@ -131,6 +144,17 @@ public final class TurretSporeCompat {
                 com.fib.fib.compat.sporecold.SporeColdManager.applyCryoRocketFrostbite(e);
             }
         }
+    }
+
+    @Nullable
+    private static Block purifyInfestedBlock(String path) {
+        if (!path.startsWith("infested_")) return null;
+        String suffix = path.substring("infested_".length());
+        if (suffix.startsWith("laboratory_block")) {
+            String idx = suffix.substring("laboratory_block".length());
+            return getBlock("spore", "lab_block" + idx);
+        }
+        return getBlock("minecraft", suffix);
     }
 
     private static boolean shouldClearToAir(String path, BlockState state, ServerLevel level, BlockPos pos) {

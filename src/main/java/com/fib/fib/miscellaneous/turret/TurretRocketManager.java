@@ -231,12 +231,20 @@ public final class TurretRocketManager {
                 sl.sendParticles(ParticleTypes.FLAME, r.pos.x, r.pos.y, r.pos.z, 2, 0.04, 0.04, 0.04, 0.02);
             }
 
-            // 实体碰撞检查
+            Entity shooterEnt = sl.getEntity(r.shooterId);
+            // 实体碰撞检查（起飞前 2 tick 且距炮塔 < 2.5 格不引爆，避免贴脸自爆）
             AABB sweep = new AABB(r.pos, next).inflate(0.65D);
             LivingEntity hitEntity = null;
             double bestD = Double.MAX_VALUE;
             for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, sweep,
                     ent -> ent.isAlive() && ent.getId() != r.shooterId)) {
+                if (r.age <= 2 && shooterEnt != null && e.distanceToSqr(shooterEnt) < 6.25D) {
+                    continue;
+                }
+                if (shooterEnt instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity turret
+                        && !turret.canAutoDamageEntity(e)) {
+                    continue;
+                }
                 double d = e.position().distanceToSqr(r.pos);
                 if (d < bestD) {
                     bestD = d;
@@ -249,8 +257,8 @@ public final class TurretRocketManager {
                 continue;
             }
 
-            // 方块碰撞检查
-            var clip = sl.clip(new ClipContext(r.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+            // 方块碰撞检查（传入 shooter 避免卡住炮塔自身碰撞箱）
+            var clip = sl.clip(new ClipContext(r.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooterEnt));
             if (clip.getType() != HitResult.Type.MISS) {
                 detonateRocket(sl, state, r, clip.getLocation());
                 it.remove();
@@ -305,8 +313,13 @@ public final class TurretRocketManager {
             // 实体命中：高温火焰伤害 + 点燃
             AABB box = new AABB(t.pos, next).inflate(0.5D);
             boolean hitLiving = false;
+            Entity thermShooter = sl.getEntity(t.shooterId);
             for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, box,
                     ent -> ent.isAlive() && ent.getId() != t.shooterId)) {
+                if (thermShooter instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity turret
+                        && !turret.canAutoDamageEntity(e)) {
+                    continue;
+                }
                 e.hurt(TurretDamageTypes.highTempFire(sl), 14.0F);
                 e.setSecondsOnFire(6);
                 hitLiving = true;
@@ -342,26 +355,30 @@ public final class TurretRocketManager {
         BlockPos center = BlockPos.containing(impact);
         sl.sendParticles(ParticleTypes.LAVA, impact.x, impact.y, impact.z, 6, 0.4, 0.2, 0.4, 0.05);
 
-        // 铁块级及以下硬度破坏（iron block destroySpeed = 5.0F）
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    BlockPos p = center.offset(dx, dy, dz);
-                    BlockState bs = sl.getBlockState(p);
-                    if (bs.isAir() || bs.is(Blocks.BEDROCK) || bs.is(Blocks.OBSIDIAN)) continue;
-                    float hardness = bs.getDestroySpeed(sl, p);
-                    if (hardness >= 0.0F && hardness <= 5.0F) {
-                        sl.destroyBlock(p, false);
+        Entity thermShooter = sl.getEntity(shooterId);
+        boolean nearShooter = thermShooter != null && impact.distanceToSqr(thermShooter.position()) < 20.25D;
+        if (!nearShooter) {
+            // 铁块级及以下硬度破坏（iron block destroySpeed = 5.0F）
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        BlockPos p = center.offset(dx, dy, dz);
+                        BlockState bs = sl.getBlockState(p);
+                        if (bs.isAir() || bs.is(Blocks.BEDROCK) || bs.is(Blocks.OBSIDIAN)) continue;
+                        float hardness = bs.getDestroySpeed(sl, p);
+                        if (hardness >= 0.0F && hardness <= 5.0F) {
+                            sl.destroyBlock(p, false);
+                        }
                     }
                 }
             }
-        }
 
-        // 生成地面明火
-        for (int i = 0; i < 4; i++) {
-            BlockPos firePos = center.offset(sl.random.nextInt(3) - 1, sl.random.nextInt(2), sl.random.nextInt(3) - 1);
-            if (sl.getBlockState(firePos).isAir() && sl.getBlockState(firePos.below()).isSolid()) {
-                sl.setBlock(firePos, Blocks.FIRE.defaultBlockState(), 3);
+            // 生成地面明火
+            for (int i = 0; i < 4; i++) {
+                BlockPos firePos = center.offset(sl.random.nextInt(3) - 1, sl.random.nextInt(2), sl.random.nextInt(3) - 1);
+                if (sl.getBlockState(firePos).isAir() && sl.getBlockState(firePos.below()).isSolid()) {
+                    sl.setBlock(firePos, Blocks.FIRE.defaultBlockState(), 3);
+                }
             }
         }
 
@@ -369,6 +386,10 @@ public final class TurretRocketManager {
         AABB splash = new AABB(impact, impact).inflate(2.5D);
         for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, splash,
                 ent -> ent.isAlive() && ent.getId() != shooterId)) {
+            if (thermShooter instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity turret
+                    && !turret.canAutoDamageEntity(e)) {
+                continue;
+            }
             e.hurt(TurretDamageTypes.highTempFire(sl), 10.0F);
             e.setSecondsOnFire(6);
         }
@@ -376,8 +397,14 @@ public final class TurretRocketManager {
 
     private static void detonateStandardHe(ServerLevel sl, int shooterId, Vec3 impact) {
         Entity shooter = sl.getEntity(shooterId);
-        sl.explode(shooter, com.fib.fib.init.damage.ModDamageTypes.source(sl, com.fib.fib.init.damage.ModDamageTypes.TURRET),
-                null, impact.x, impact.y, impact.z, 3.8F, false, Level.ExplosionInteraction.BLOCK);
+        boolean nearShooter = shooter != null && impact.distanceToSqr(shooter.position()) < 20.25D;
+        // 距离炮塔 <= 4.5 格时不破坏底座/掩体方块，且传入 shooter 作为伤害归属避免炸伤自身
+        Level.ExplosionInteraction interaction = nearShooter
+                ? Level.ExplosionInteraction.NONE
+                : Level.ExplosionInteraction.BLOCK;
+        sl.explode(shooter,
+                com.fib.fib.init.damage.ModDamageTypes.source(sl, com.fib.fib.init.damage.ModDamageTypes.TURRET, shooter),
+                null, impact.x, impact.y, impact.z, 3.8F, false, interaction);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, impact.x, impact.y, impact.z, 1, 0, 0, 0, 0);
     }
 
@@ -444,7 +471,9 @@ public final class TurretRocketManager {
         Entity shooter = sl.getEntity(shooterId);
 
         // 原版爆炸伤害 + 新注册的冻结伤害
-        sl.explode(shooter, impact.x, impact.y, impact.z, explosionRadius, Level.ExplosionInteraction.NONE);
+        sl.explode(shooter,
+                com.fib.fib.init.damage.ModDamageTypes.source(sl, com.fib.fib.init.damage.ModDamageTypes.TURRET, shooter),
+                null, impact.x, impact.y, impact.z, explosionRadius, false, Level.ExplosionInteraction.NONE);
         sl.sendParticles(ParticleTypes.SNOWFLAKE, impact.x, impact.y, impact.z, 60, 2.2, 1.2, 2.2, 0.08);
         sl.playSound(null, BlockPos.containing(impact), SoundEvents.GLASS_BREAK, SoundSource.NEUTRAL, 1.4F, 0.75F);
 
@@ -452,6 +481,10 @@ public final class TurretRocketManager {
         AABB box = new AABB(impact, impact).inflate(explosionRadius + 1.0D);
         for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, box,
                 ent -> ent.isAlive() && ent.getId() != shooterId)) {
+            if (shooter instanceof com.fib.fib.init.entity.custom.AbstractTurretEntity turret
+                    && !turret.canAutoDamageEntity(e)) {
+                continue;
+            }
             double d = e.position().distanceTo(impact);
             if (d > explosionRadius + 1.0D) continue;
             float falloff = (float) Math.max(0.35D, 1.0D - d / (explosionRadius + 1.0D));
