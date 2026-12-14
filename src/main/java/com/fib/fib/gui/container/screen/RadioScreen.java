@@ -934,6 +934,9 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
         this.renderBackground(g);
         super.render(g, mx, my, partialTick);
+        if (this.viewMode == ViewMode.MASTER_LIST) {
+            this.masterTreeWidget.renderSuggestionsOverlay(g, mx, my, this.height);
+        }
         if (this.viewMode == ViewMode.RADAR && this.radar.pendingTooltip != null) {
             g.renderComponentTooltip(this.font, this.radar.pendingTooltip, mx, my);
         } else if (this.viewMode == ViewMode.MASTER_LIST && this.masterTreeWidget.pendingTooltip != null) {
@@ -1084,6 +1087,9 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
+        if (this.viewMode == ViewMode.MASTER_LIST && this.masterTreeWidget.mouseScrolledSuggestions(mx, my, delta)) {
+            return true;
+        }
         if (this.viewMode == ViewMode.NETWORK && this.networkDropdownOpen && this.latestRadar != null) {
             int total = this.latestRadar.availableNetworksTag.getList("Networks", Tag.TAG_COMPOUND).size();
             int maxScroll = Math.max(0, total - 5);

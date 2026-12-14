@@ -8,9 +8,16 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.registries.ForgeRegistries;
+
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -48,6 +55,25 @@ public final class TreeListWidget {
     @Nullable private UUID editingItemId = null;
     private String editingBuffer = "";
     private int editingCursor = 0;
+    private TurretRuleTree.MatchType editingMatchType = TurretRuleTree.MatchType.ID;
+
+    // 仿原版指令的补全/候选弹窗状态
+    private static final int MAX_VISIBLE_SUGGESTIONS = 7;
+    private static final int SUG_ROW_H = 12;
+    private record Suggestion(String value, String hint) {}
+    private final List<Suggestion> suggestions = new ArrayList<>();
+    private int suggestionIndex = 0;
+    private int suggestionScroll = 0;
+    private boolean suggestionExplicitlySelected = false;
+    private boolean editingBoxRendered = false;
+    private int editingBoxX = 0;
+    private int editingBoxY = 0;
+    private int editingBoxW = 0;
+    private int sugPopupX = 0;
+    private int sugPopupY = 0;
+    private int sugPopupW = 0;
+    private int sugPopupH = 0;
+    private boolean sugPopupVisible = false;
 
     private String lastHoverKey = "";
     private long hoverStartMs = 0L;
@@ -169,6 +195,7 @@ public final class TreeListWidget {
                        Runnable onMutated, Consumer<Runnable> confirmDelete) {
         this.hits.clear();
         this.pendingTooltip = null;
+        this.editingBoxRendered = false;
         var font = Minecraft.getInstance().font;
         boolean isWhitelist = (kind == TurretRuleTree.ListKind.WHITELIST);
 
@@ -326,6 +353,14 @@ public final class TreeListWidget {
         g.renderOutline(px, y + 3, pw, 12, isEditing ? 0xFF22D3EE : 0xFF2E3746);
         int availW = Math.max(16, pw - 16);
         if (isEditing) {
+            this.editingBoxRendered = true;
+            this.editingBoxX = px;
+            this.editingBoxY = y + 3;
+            this.editingBoxW = pw;
+            if (this.editingMatchType != item.matchType) {
+                this.editingMatchType = item.matchType;
+                rebuildSuggestions();
+            }
             String buf = this.editingBuffer;
             int cur = Math.max(0, Math.min(this.editingCursor, buf.length()));
             this.editingCursor = cur;
@@ -335,6 +370,20 @@ public final class TreeListWidget {
             }
             String visible = font.plainSubstrByWidth(buf.substring(startIdx), availW);
             g.drawString(font, visible, px + 3, y + 5, conflict ? 0xFF94A3B8 : 0xFFE2E8F0, false);
+            // 仿原版指令行内灰色补全预览（仅光标在末尾且前缀命中时显示）
+            if (cur == buf.length() && !this.suggestions.isEmpty()) {
+                Suggestion top = this.suggestions.get(Math.max(0, Math.min(this.suggestionIndex, this.suggestions.size() - 1)));
+                if (top.value().toLowerCase(Locale.ROOT).startsWith(buf.toLowerCase(Locale.ROOT))
+                        && top.value().length() > buf.length()) {
+                    String ghost = top.value().substring(buf.length());
+                    int usedW = font.width(visible);
+                    int remW = availW - usedW;
+                    if (remW > 4) {
+                        g.drawString(font, font.plainSubstrByWidth(ghost, remW),
+                                px + 3 + usedW, y + 5, 0xFF64748B, false);
+                    }
+                }
+            }
             if ((System.currentTimeMillis() / 500L) % 2L == 0L) {
                 int caretX = px + 3 + font.width(buf.substring(startIdx, cur));
                 if (caretX <= px + pw - 12) {
@@ -348,12 +397,14 @@ public final class TreeListWidget {
         boolean wrenchHover = mx >= px + pw - 11 && mx < px + pw - 1 && my >= y + 4 && my < y + 14;
         drawWrenchIcon(g, px + pw - 10, y + 4, isEditing || wrenchHover);
         this.hits.add(new HitRect(px, y + 3, pw, 12, "edit_" + item.uuid,
-                "点击编辑目标标识符（支持左右键/Home/End/Delete，回车或失焦自动保存）", HOVER_DELAY_NORMAL_MS, () -> {
+                "点击编辑（Tab 补全 / 上下键选候选项 / 左右键移光标 / 回车保存）", HOVER_DELAY_NORMAL_MS, () -> {
             if (!item.uuid.equals(this.editingItemId)) {
                 commitPendingEdit(tree, kind, onMutated);
                 this.editingItemId = item.uuid;
                 this.editingBuffer = item.pattern;
                 this.editingCursor = this.editingBuffer.length();
+                this.editingMatchType = item.matchType;
+                rebuildSuggestions();
             }
         }));
 
@@ -448,6 +499,19 @@ public final class TreeListWidget {
     public boolean mouseClicked(double mx, double my, int button,
                                 TurretRuleTree tree, TurretRuleTree.ListKind kind, Runnable onMutated) {
         if (button != 0) return false;
+        if (this.editingItemId != null && this.sugPopupVisible && !this.suggestions.isEmpty()
+                && mx >= this.sugPopupX && mx < this.sugPopupX + this.sugPopupW
+                && my >= this.sugPopupY && my < this.sugPopupY + this.sugPopupH) {
+            int relRow = (int) ((my - (this.sugPopupY + 2)) / SUG_ROW_H);
+            int idx = this.suggestionScroll + relRow;
+            if (idx >= 0 && idx < this.suggestions.size()) {
+                this.editingBuffer = this.suggestions.get(idx).value();
+                this.editingCursor = this.editingBuffer.length();
+                commitPendingEdit(tree, kind, onMutated);
+                return true;
+            }
+            return true;
+        }
         for (int i = this.hits.size() - 1; i >= 0; i--) {
             HitRect h = this.hits.get(i);
             if (h.contains(mx, my)) {
@@ -466,7 +530,45 @@ public final class TreeListWidget {
         if (this.editingItemId == null) return false;
         int len = this.editingBuffer.length();
         this.editingCursor = Math.max(0, Math.min(this.editingCursor, len));
+        if (keyCode == 258) { // Tab -> 自动补全 / 循环候选
+            if (!this.suggestions.isEmpty()) {
+                int idx = Math.max(0, Math.min(this.suggestionIndex, this.suggestions.size() - 1));
+                String chosen = this.suggestions.get(idx).value();
+                if (chosen.equalsIgnoreCase(this.editingBuffer) && this.suggestions.size() > 1) {
+                    idx = (idx + 1) % this.suggestions.size();
+                    this.suggestionIndex = idx;
+                    ensureSuggestionVisible();
+                    chosen = this.suggestions.get(idx).value();
+                }
+                this.editingBuffer = chosen;
+                this.editingCursor = this.editingBuffer.length();
+                this.suggestionExplicitlySelected = false;
+                rebuildSuggestions();
+            }
+            return true;
+        }
+        if (keyCode == 265) { // Up -> 上一个候选项
+            if (!this.suggestions.isEmpty()) {
+                this.suggestionIndex = (this.suggestionIndex - 1 + this.suggestions.size()) % this.suggestions.size();
+                this.suggestionExplicitlySelected = true;
+                ensureSuggestionVisible();
+            }
+            return true;
+        }
+        if (keyCode == 264) { // Down -> 下一个候选项
+            if (!this.suggestions.isEmpty()) {
+                this.suggestionIndex = (this.suggestionIndex + 1) % this.suggestions.size();
+                this.suggestionExplicitlySelected = true;
+                ensureSuggestionVisible();
+            }
+            return true;
+        }
         if (keyCode == 257 || keyCode == 335) { // Enter
+            if (this.suggestionExplicitlySelected && !this.suggestions.isEmpty()) {
+                int idx = Math.max(0, Math.min(this.suggestionIndex, this.suggestions.size() - 1));
+                this.editingBuffer = this.suggestions.get(idx).value();
+                this.editingCursor = this.editingBuffer.length();
+            }
             commitPendingEdit(tree, kind, onMutated);
             return true;
         }
@@ -495,6 +597,7 @@ public final class TreeListWidget {
                 this.editingBuffer = this.editingBuffer.substring(0, this.editingCursor - 1)
                         + this.editingBuffer.substring(this.editingCursor);
                 this.editingCursor--;
+                rebuildSuggestions();
             }
             return true;
         }
@@ -502,6 +605,7 @@ public final class TreeListWidget {
             if (this.editingCursor < len) {
                 this.editingBuffer = this.editingBuffer.substring(0, this.editingCursor)
                         + this.editingBuffer.substring(this.editingCursor + 1);
+                rebuildSuggestions();
             }
             return true;
         }
@@ -518,6 +622,7 @@ public final class TreeListWidget {
                     this.editingBuffer = this.editingBuffer.substring(0, this.editingCursor)
                             + ins + this.editingBuffer.substring(this.editingCursor);
                     this.editingCursor += ins.length();
+                    rebuildSuggestions();
                 }
             }
             return true;
@@ -532,6 +637,7 @@ public final class TreeListWidget {
             this.editingBuffer = this.editingBuffer.substring(0, cur)
                     + codePoint + this.editingBuffer.substring(cur);
             this.editingCursor = cur + 1;
+            rebuildSuggestions();
             return true;
         }
         return false;
@@ -542,9 +648,220 @@ public final class TreeListWidget {
         UUID targetId = this.editingItemId;
         String newPattern = this.editingBuffer.trim();
         this.editingItemId = null;
+        this.suggestions.clear();
+        this.sugPopupVisible = false;
+        this.suggestionExplicitlySelected = false;
         if (applyEditRecursive(tree.nodesOf(kind), targetId, newPattern)) {
             onMutated.run();
         }
+    }
+
+    // ==================================================================
+    // 仿原版指令的补全/候选项弹窗
+    // ==================================================================
+
+    private void ensureSuggestionVisible() {
+        int maxScroll = Math.max(0, this.suggestions.size() - MAX_VISIBLE_SUGGESTIONS);
+        if (this.suggestionIndex < this.suggestionScroll) {
+            this.suggestionScroll = this.suggestionIndex;
+        } else if (this.suggestionIndex >= this.suggestionScroll + MAX_VISIBLE_SUGGESTIONS) {
+            this.suggestionScroll = this.suggestionIndex - MAX_VISIBLE_SUGGESTIONS + 1;
+        }
+        this.suggestionScroll = Math.max(0, Math.min(this.suggestionScroll, maxScroll));
+    }
+
+    public boolean mouseScrolledSuggestions(double mx, double my, double delta) {
+        if (this.editingItemId == null || !this.sugPopupVisible || this.suggestions.size() <= MAX_VISIBLE_SUGGESTIONS) {
+            return false;
+        }
+        if (mx >= this.sugPopupX && mx < this.sugPopupX + this.sugPopupW
+                && my >= this.sugPopupY && my < this.sugPopupY + this.sugPopupH) {
+            int maxScroll = Math.max(0, this.suggestions.size() - MAX_VISIBLE_SUGGESTIONS);
+            this.suggestionScroll = Math.max(0, Math.min(maxScroll, this.suggestionScroll + (delta > 0 ? -1 : 1)));
+            return true;
+        }
+        return false;
+    }
+
+    /** 在外层 Screen 解除 scissor 裁剪后调用，确保补全弹窗不被列表滚动区域裁切。 */
+    public void renderSuggestionsOverlay(GuiGraphics g, int mx, int my, int screenHeight) {
+        this.sugPopupVisible = false;
+        if (this.editingItemId == null || !this.editingBoxRendered || this.suggestions.isEmpty()) {
+            return;
+        }
+        var font = Minecraft.getInstance().font;
+        int visibleCount = Math.min(MAX_VISIBLE_SUGGESTIONS, this.suggestions.size());
+        int popupH = visibleCount * SUG_ROW_H + 4;
+        int popupW = Math.max(this.editingBoxW + 36, 148);
+        int popupX = this.editingBoxX;
+        int popupY = this.editingBoxY + 13;
+        if (popupY + popupH > screenHeight - 6) {
+            popupY = Math.max(4, this.editingBoxY - popupH - 1);
+        }
+
+        this.sugPopupX = popupX;
+        this.sugPopupY = popupY;
+        this.sugPopupW = popupW;
+        this.sugPopupH = popupH;
+        this.sugPopupVisible = true;
+
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 300.0F);
+
+        g.fill(popupX, popupY, popupX + popupW, popupY + popupH, 0xF00B111A);
+        g.renderOutline(popupX, popupY, popupW, popupH, 0xFF22D3EE);
+
+        boolean hasScroll = this.suggestions.size() > MAX_VISIBLE_SUGGESTIONS;
+        int contentW = popupW - (hasScroll ? 10 : 6);
+        int maxScroll = Math.max(0, this.suggestions.size() - MAX_VISIBLE_SUGGESTIONS);
+        this.suggestionScroll = Math.max(0, Math.min(this.suggestionScroll, maxScroll));
+
+        for (int i = 0; i < visibleCount; i++) {
+            int idx = this.suggestionScroll + i;
+            Suggestion s = this.suggestions.get(idx);
+            int ry = popupY + 2 + i * SUG_ROW_H;
+            boolean hovered = mx >= popupX + 1 && mx < popupX + popupW - 1 && my >= ry && my < ry + SUG_ROW_H;
+            boolean selected = (idx == this.suggestionIndex);
+            if (hovered) {
+                g.fill(popupX + 1, ry, popupX + popupW - 1, ry + SUG_ROW_H, 0xFF164E63);
+            } else if (selected) {
+                g.fill(popupX + 1, ry, popupX + popupW - 1, ry + SUG_ROW_H, 0xFF1E293B);
+            }
+            String valStr = s.value();
+            String hintStr = s.hint();
+            int valColor = (selected || hovered) ? 0xFFFACC15 : 0xFFE2E8F0;
+            if (!hintStr.isEmpty() && !hintStr.equalsIgnoreCase(valStr)) {
+                int hintMaxW = Math.max(24, contentW / 3);
+                String trimHint = font.plainSubstrByWidth(hintStr, hintMaxW);
+                int hintW = font.width(trimHint);
+                int valMaxW = Math.max(30, contentW - hintW - 6);
+                String trimVal = font.plainSubstrByWidth(valStr, valMaxW);
+                g.drawString(font, trimVal, popupX + 3, ry + 2, valColor, false);
+                g.drawString(font, trimHint, popupX + 3 + contentW - hintW, ry + 2, 0xFF94A3B8, false);
+            } else {
+                g.drawString(font, font.plainSubstrByWidth(valStr, contentW), popupX + 3, ry + 2, valColor, false);
+            }
+        }
+
+        if (hasScroll) {
+            int sbX = popupX + popupW - 4;
+            int sbY = popupY + 2;
+            int sbH = popupH - 4;
+            g.fill(sbX, sbY, sbX + 2, sbY + sbH, 0xFF1E293B);
+            int thumbH = Math.max(10, (int) ((visibleCount / (float) this.suggestions.size()) * sbH));
+            int thumbY = sbY + (maxScroll > 0 ? (int) ((this.suggestionScroll / (float) maxScroll) * (sbH - thumbH)) : 0);
+            g.fill(sbX, thumbY, sbX + 2, thumbY + thumbH, 0xFF22D3EE);
+        }
+
+        g.pose().popPose();
+    }
+
+    private void rebuildSuggestions() {
+        this.suggestions.clear();
+        this.suggestionIndex = 0;
+        this.suggestionScroll = 0;
+        this.suggestionExplicitlySelected = false;
+
+        String q = this.editingBuffer == null ? "" : this.editingBuffer.trim().toLowerCase(Locale.ROOT);
+        record ScoredSug(Suggestion sug, int rank) {}
+        List<ScoredSug> matches = new ArrayList<>();
+
+        switch (this.editingMatchType) {
+            case ID -> {
+                for (var entry : ForgeRegistries.ENTITY_TYPES.getEntries()) {
+                    String id = entry.getKey().location().toString();
+                    String idLower = id.toLowerCase(Locale.ROOT);
+                    String pathLower = entry.getKey().location().getPath().toLowerCase(Locale.ROOT);
+                    String hint = "";
+                    try {
+                        hint = entry.getValue().getDescription().getString();
+                    } catch (Throwable ignored) {}
+                    String hintLower = hint.toLowerCase(Locale.ROOT);
+                    int rank = rankQuery(q, idLower, pathLower, hintLower);
+                    if (rank >= 0) {
+                        matches.add(new ScoredSug(new Suggestion(id, hint), rank));
+                    }
+                }
+            }
+            case MOD -> {
+                for (var info : ModList.get().getMods()) {
+                    String modId = info.getModId();
+                    String modLower = modId.toLowerCase(Locale.ROOT);
+                    String disp = info.getDisplayName() != null ? info.getDisplayName() : "";
+                    int rank = rankQuery(q, modLower, "", disp.toLowerCase(Locale.ROOT));
+                    if (rank >= 0) {
+                        matches.add(new ScoredSug(new Suggestion(modId, disp), rank));
+                    }
+                }
+            }
+            case PLAYER -> {
+                Set<String> names = new LinkedHashSet<>();
+                var mc = Minecraft.getInstance();
+                if (mc.getConnection() != null) {
+                    for (var pi : mc.getConnection().getOnlinePlayers()) {
+                        if (pi.getProfile() != null && pi.getProfile().getName() != null) {
+                            names.add(pi.getProfile().getName());
+                        }
+                    }
+                }
+                if (mc.player != null && mc.player.getGameProfile() != null && mc.player.getGameProfile().getName() != null) {
+                    names.add(mc.player.getGameProfile().getName());
+                }
+                for (String name : names) {
+                    int rank = rankQuery(q, name.toLowerCase(Locale.ROOT), "", "");
+                    if (rank >= 0) {
+                        matches.add(new ScoredSug(new Suggestion(name, "在线玩家"), rank));
+                    }
+                }
+            }
+            case NAME -> {
+                Set<String> seen = new LinkedHashSet<>();
+                var mc = Minecraft.getInstance();
+                if (mc.level != null) {
+                    for (var e : mc.level.entitiesForRendering()) {
+                        String n = e.getName().getString();
+                        if (n != null && !n.isBlank() && seen.add(n)) {
+                            int rank = rankQuery(q, n.toLowerCase(Locale.ROOT), "", "");
+                            if (rank >= 0) {
+                                matches.add(new ScoredSug(new Suggestion(n, "附近实体"), rank));
+                            }
+                        }
+                    }
+                }
+                for (var entry : ForgeRegistries.ENTITY_TYPES.getEntries()) {
+                    String n = "";
+                    try {
+                        n = entry.getValue().getDescription().getString();
+                    } catch (Throwable ignored) {}
+                    if (!n.isBlank() && seen.add(n)) {
+                        String idStr = entry.getKey().location().toString();
+                        int rank = rankQuery(q, n.toLowerCase(Locale.ROOT), "", idStr.toLowerCase(Locale.ROOT));
+                        if (rank >= 0) {
+                            matches.add(new ScoredSug(new Suggestion(n, idStr), rank + 1));
+                        }
+                    }
+                }
+            }
+        }
+
+        matches.sort(Comparator.comparingInt(ScoredSug::rank)
+                .thenComparing(s -> s.sug().value(), String.CASE_INSENSITIVE_ORDER));
+
+        int limit = Math.min(60, matches.size());
+        for (int i = 0; i < limit; i++) {
+            this.suggestions.add(matches.get(i).sug());
+        }
+    }
+
+    private static int rankQuery(String q, String valueLower, String pathLower, String hintLower) {
+        if (q.isEmpty()) return 5;
+        if (valueLower.equals(q)) return 0;
+        if (valueLower.startsWith(q)) return 1;
+        if (!pathLower.isEmpty() && pathLower.startsWith(q)) return 2;
+        if (!hintLower.isEmpty() && hintLower.startsWith(q)) return 3;
+        if (valueLower.contains(q)) return 4;
+        if (!hintLower.isEmpty() && hintLower.contains(q)) return 5;
+        return -1;
     }
 
     private static boolean applyEditRecursive(List<TurretRuleTree.RootNode> nodes, UUID targetId, String newPattern) {

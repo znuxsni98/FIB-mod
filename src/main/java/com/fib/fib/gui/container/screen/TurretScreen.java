@@ -226,6 +226,9 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         } else {
             this.networkDropdownOpen = false;
         }
+        if (this.activeTab == TAB_SETTINGS && this.pendingDeleteAction == null && !this.networkDropdownOpen) {
+            this.treeWidget.renderSuggestionsOverlay(g, mx, my, this.height);
+        }
         if (this.pendingDeleteAction != null) {
             renderDeleteModal(g, x + 43, y + 80, 200, 74);
         }
@@ -614,6 +617,9 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
+        if (this.activeTab == TAB_SETTINGS && this.treeWidget.mouseScrolledSuggestions(mx, my, delta)) {
+            return true;
+        }
         if (this.activeTab == TAB_SETTINGS && this.networkDropdownOpen) {
             int total = this.availableNetworksTag.getList("Networks", net.minecraft.nbt.Tag.TAG_COMPOUND).size();
             int maxScroll = Math.max(0, total - 5);
