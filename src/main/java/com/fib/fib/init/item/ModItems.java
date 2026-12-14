@@ -100,6 +100,34 @@ public class ModItems {
     public static final RegistryObject<Item> FLESH_SERUM_BELT =
             ITEMS.register("flesh_serum_belt", com.fib.fib.item.curio.FleshSerumBeltItem::new);
 
+    /** 真菌突触核心（lsobodymod 真菌共生轨道胸腔主核心）。 */
+    public static final RegistryObject<Item> FUNGAL_SYNAPSE_CORE =
+            ITEMS.register("fungal_synapse_core", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
+                    new Item.Properties().stacksTo(1),
+                    "tooltip.fib_mod.fungal_synapse_core",
+                    "tooltip.fib_mod.slot_chest_core"));
+
+    /** 菌丝肩部触须（lsobodymod 真菌共生轨道肩部精细操作器官，可替代巧手）。 */
+    public static final RegistryObject<Item> MYCELIAL_SHOULDER_TENDRIL =
+            ITEMS.register("mycelial_shoulder_tendril", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
+                    new Item.Properties().stacksTo(1),
+                    "tooltip.fib_mod.mycelial_shoulder_tendril",
+                    "tooltip.fib_mod.slot_shoulder_aux"));
+
+    /** 孢子爆裂腺体（lsobodymod 真菌共生轨道背部/腹部主动器官）。 */
+    public static final RegistryObject<Item> SPORE_BURST_GLAND =
+            ITEMS.register("spore_burst_gland", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
+                    new Item.Properties().stacksTo(1),
+                    "tooltip.fib_mod.spore_burst_gland",
+                    "tooltip.fib_mod.slot_back_abdomen"));
+
+    /** 几丁质镰爪（lsobodymod 真菌共生轨道异形战斗手义肢）。 */
+    public static final RegistryObject<Item> CHITIN_SCYTHE_CLAW =
+            ITEMS.register("chitin_scythe_claw", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
+                    new Item.Properties().stacksTo(1),
+                    "tooltip.fib_mod.chitin_scythe_claw",
+                    "tooltip.fib_mod.slot_alien_hand"));
+
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
     }

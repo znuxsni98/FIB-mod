@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "fib_mod:fungal_synapse_core",
+    "fib_mod:mycelial_shoulder_tendril",
+    "fib_mod:spore_burst_gland"
+  ]
+}

@@ -44,6 +44,11 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
                         pOutput.accept(ModItems.NUKE_CALLER.get());
                         pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
+                        // 真菌共生义体与器官（lsobodymod 软依赖拓展）
+                        pOutput.accept(ModItems.FUNGAL_SYNAPSE_CORE.get());
+                        pOutput.accept(ModItems.MYCELIAL_SHOULDER_TENDRIL.get());
+                        pOutput.accept(ModItems.SPORE_BURST_GLAND.get());
+                        pOutput.accept(ModItems.CHITIN_SCYTHE_CLAW.get());
 
                         // 模块化炮塔：本体 + 五把武器 + 模块
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.MODULAR_TURRET.get());

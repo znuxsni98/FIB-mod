@@ -332,5 +332,19 @@
   "fib_mod.interaction.container_not_empty": "请先清空容器内的物品再拆解",
   "fib_mod.interaction.failed": "操作失手！",
   "fib_mod.jei.block_interaction.title": "方块交互与拆解",
-  "fib_mod.jei.block_interaction.risk": "⚠ 失败有反噬风险"
+  "fib_mod.jei.block_interaction.risk": "⚠ 失败有反噬风险",
+  "track.fib_mod.fungal": "真菌共生",
+  "tooltip.fib_mod.fungal_track_badge": "[真菌共生轨道]",
+  "tooltip.fib_mod.slot_chest_core": "槽位：胸腔主核心",
+  "tooltip.fib_mod.slot_shoulder_aux": "槽位：肩部（提供精细操作能力）",
+  "tooltip.fib_mod.slot_back_abdomen": "槽位：背部 / 腹部",
+  "tooltip.fib_mod.slot_alien_hand": "槽位：异形战斗手",
+  "item.fib_mod.fungal_synapse_core": "真菌突触核心",
+  "tooltip.fib_mod.fungal_synapse_core": "被动缓慢再生宿主生命并减缓排异；主动技能触发 4 秒真菌肾上腺爆发（迅捷 II + 抗性提升 I）。",
+  "item.fib_mod.mycelial_shoulder_tendril": "菌丝肩部触须",
+  "tooltip.fib_mod.mycelial_shoulder_tendril": "肩部寄生菌丝微操触须，即使双装异形爪或失去双手仍可执行精细交互与合成（排异消耗 -25%）。",
+  "item.fib_mod.spore_burst_gland": "孢子爆裂腺体",
+  "tooltip.fib_mod.spore_burst_gland": "主动技能向周围 5.5 格释放剧毒孢子脉冲，使附近敌对生物陷入中毒 II 与虚弱状态。",
+  "item.fib_mod.chitin_scythe_claw": "几丁质镰爪",
+  "tooltip.fib_mod.chitin_scythe_claw": "真菌共生轨道专属异形战斗手义肢，适合高强度近战撕裂。"
 }

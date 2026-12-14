@@ -332,5 +332,19 @@
   "fib_mod.interaction.container_not_empty": "Empty the container before dismantling",
   "fib_mod.interaction.failed": "Interaction slipped!",
   "fib_mod.jei.block_interaction.title": "Block Interaction & Salvage",
-  "fib_mod.jei.block_interaction.risk": "⚠ Risk on failure"
+  "fib_mod.jei.block_interaction.risk": "⚠ Risk on failure",
+  "track.fib_mod.fungal": "Fungal Symbiosis",
+  "tooltip.fib_mod.fungal_track_badge": "[Fungal Symbiosis Track]",
+  "tooltip.fib_mod.slot_chest_core": "Slot: Chest Primary Core",
+  "tooltip.fib_mod.slot_shoulder_aux": "Slot: Shoulder (Grants Fine Manipulation)",
+  "tooltip.fib_mod.slot_back_abdomen": "Slot: Back / Abdomen",
+  "tooltip.fib_mod.slot_alien_hand": "Slot: Alien Combat Hand",
+  "item.fib_mod.fungal_synapse_core": "Fungal Synapse Core",
+  "tooltip.fib_mod.fungal_synapse_core": "Passively regenerates host tissue and slows rejection. Active skill triggers a 4s Fungal Adrenaline surge.",
+  "item.fib_mod.mycelial_shoulder_tendril": "Mycelial Shoulder Tendril",
+  "tooltip.fib_mod.mycelial_shoulder_tendril": "Prehensile mycelial tendril granting Fine Manipulation even with dual alien claws or amputated hands (-25% stability drain).",
+  "item.fib_mod.spore_burst_gland": "Spore Burst Gland",
+  "tooltip.fib_mod.spore_burst_gland": "Active skill releases a noxious spore pulse that inflicts Poison II and Weakness on nearby hostile mobs.",
+  "item.fib_mod.chitin_scythe_claw": "Chitin Scythe Claw",
+  "tooltip.fib_mod.chitin_scythe_claw": "Fungal chitinous combat hand prosthetic forged through the Fungal Symbiosis track."
 }

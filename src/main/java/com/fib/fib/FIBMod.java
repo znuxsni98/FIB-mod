@@ -95,6 +95,7 @@ public class FIBMod {
      */
     private void commonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(com.fib.fib.network.ModMessages::register);
+        event.enqueueWork(com.fib.fib.compat.lsobodymod.LsoBodyModFungalCompat::init);
         LOGGER.info("[FIBMod] 通用生命周期初始化完成 (Common Setup Finished).");
     }
 
