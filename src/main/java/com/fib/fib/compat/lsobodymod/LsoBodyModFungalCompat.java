@@ -88,7 +88,7 @@ public final class LsoBodyModFungalCompat {
                 0xFF9D4EDD,
                 0xE61F1321,
                 false,
-                true
+                false
         );
         Method registerTrack = apiCls.getMethod("registerTrack", trackCls);
         registerTrack.invoke(null, fungalTrack);
