@@ -173,6 +173,10 @@ public class TurretTracerEntity extends Entity implements
         this.owner = owner;
     }
 
+    public Entity getShooter() {
+        return this.shooter != null ? this.shooter : this.owner;
+    }
+
     /** 是否是火箭弹（客户端渲染分支用）。 */
     public boolean isRocket() {
         return this.entityData.get(DATA_ROCKET);

@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "fib_mod.refmap.json",
   "mixins": [
+    "ItemStackEmptyGuardMixin",
     "LivingEntityMixin",
     "EntityMixin",
     "StructureManagerAccessor",

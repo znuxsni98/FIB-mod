@@ -2963,7 +2963,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             int minLevel, double explosionRadius) {
         AABB box = new AABB(from, to).inflate(explosionRadius + 1.5D);
         var list = level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e.isAlive() && e != this && e != target && getFriendlyProtectionLevel(e) >= minLevel);
+                e -> e.isAlive() && (net.minecraft.world.entity.Entity) e != this && e != target && getFriendlyProtectionLevel(e) >= minLevel);
         if (list.isEmpty()) return false;
         Vec3 ab = to.subtract(from);
         double len2 = ab.lengthSqr();
