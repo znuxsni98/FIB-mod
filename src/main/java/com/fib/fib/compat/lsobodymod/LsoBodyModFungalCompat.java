@@ -98,6 +98,9 @@ public final class LsoBodyModFungalCompat {
         Enum<?> capCombatMain = Enum.valueOf(capEnumCls, "COMBAT_HAND_MAIN");
         Enum<?> capCombatOff = Enum.valueOf(capEnumCls, "COMBAT_HAND_OFF");
 
+        Set<?> mainOnly = makeEnumSet(capEnumCls, capCombatMain);
+        Set<?> offOnly = makeEnumSet(capEnumCls, capCombatOff);
+
         Method registerBehavior = apiCls.getMethod("registerPartBehavior", ResourceLocation.class, behaviorCls);
         Method registerRenderSpec = apiCls.getMethod("registerRenderSpec", ResourceLocation.class, renderSpecCls);
         Method specOf = renderSpecCls.getMethod(
@@ -107,16 +110,16 @@ public final class LsoBodyModFungalCompat {
 
         // 2. Register part behaviors
         registerBehavior.invoke(null, ID_SYNAPSE_CORE, createBehaviorProxy(behaviorCls, new FungalBehaviorHandler(
-                "SYNAPSE_CORE", Collections.emptySet(), 0.85f
+                "SYNAPSE_CORE", Collections.emptySet(), mainOnly, offOnly, 0.85f
         )));
         registerBehavior.invoke(null, ID_MYCELIAL_TENDRIL, createBehaviorProxy(behaviorCls, new FungalBehaviorHandler(
-                "MYCELIAL_TENDRIL", makeEnumSet(capEnumCls, capFineManip), 0.75f
+                "MYCELIAL_TENDRIL", makeEnumSet(capEnumCls, capFineManip), mainOnly, offOnly, 0.75f
         )));
         registerBehavior.invoke(null, ID_SPORE_GLAND, createBehaviorProxy(behaviorCls, new FungalBehaviorHandler(
-                "SPORE_GLAND", Collections.emptySet(), 1.0f
+                "SPORE_GLAND", Collections.emptySet(), mainOnly, offOnly, 1.0f
         )));
         registerBehavior.invoke(null, ID_CHITIN_CLAW, createBehaviorProxy(behaviorCls, new FungalBehaviorHandler(
-                "CHITIN_CLAW", makeEnumSet(capEnumCls, capCombatMain, capCombatOff), 1.05f
+                "CHITIN_CLAW", makeEnumSet(capEnumCls, capCombatMain, capCombatOff), mainOnly, offOnly, 1.05f
         )));
 
         // 3. Register cross-namespace GeckoLib render specs (graceful fallback if geo asset is absent)
@@ -149,22 +152,40 @@ public final class LsoBodyModFungalCompat {
     private static final class FungalBehaviorHandler implements InvocationHandler {
         private final String kind;
         private final Set<?> capabilities;
+        private final Set<?> mainHandOnly;
+        private final Set<?> offHandOnly;
         private final float stabilityMultiplier;
 
-        private FungalBehaviorHandler(String kind, Set<?> capabilities, float stabilityMultiplier) {
+        private FungalBehaviorHandler(String kind,
+                                      Set<?> capabilities,
+                                      Set<?> mainHandOnly,
+                                      Set<?> offHandOnly,
+                                      float stabilityMultiplier) {
             this.kind = kind;
             this.capabilities = capabilities;
+            this.mainHandOnly = mainHandOnly;
+            this.offHandOnly = offHandOnly;
             this.stabilityMultiplier = stabilityMultiplier;
         }
 
         @Override
-        public Object invoke(Object proxy, Method method, Object[] args) {
+        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             String name = method.getName();
             switch (name) {
                 case "getTrackId":
                     return TRACK_FUNGAL;
-                case "getProvidedCapabilities":
+                case "getProvidedCapabilities": {
+                    if ("CHITIN_CLAW".equals(kind) && args != null && args.length >= 3 && args[2] != null) {
+                        String slotName = args[2].toString();
+                        if ("RIGHT_HAND".equals(slotName)) {
+                            return mainHandOnly;
+                        }
+                        if ("LEFT_HAND".equals(slotName)) {
+                            return offHandOnly;
+                        }
+                    }
                     return capabilities;
+                }
                 case "canInstallInProstheticSlot": {
                     if ("CHITIN_CLAW".equals(kind) && args != null && args.length >= 2 && args[1] != null) {
                         String slotName = args[1].toString();
@@ -197,11 +218,21 @@ public final class LsoBodyModFungalCompat {
                 }
                 case "onActiveSkill": {
                     if (args != null && args.length >= 1 && args[0] instanceof ServerPlayer player) {
+                        boolean hasMetabolicReserve = player.isCreative() || player.getFoodData().getFoodLevel() >= 4;
+                        if (!hasMetabolicReserve) {
+                            return Boolean.FALSE;
+                        }
                         if ("SPORE_GLAND".equals(kind)) {
+                            if (!player.isCreative()) {
+                                player.causeFoodExhaustion(2.5f);
+                            }
                             triggerSporeBurst(player);
                             return Boolean.TRUE;
                         }
                         if ("SYNAPSE_CORE".equals(kind)) {
+                            if (!player.isCreative()) {
+                                player.causeFoodExhaustion(2.0f);
+                            }
                             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 1, false, false, true));
                             player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 0, false, false, true));
                             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -223,6 +254,9 @@ public final class LsoBodyModFungalCompat {
                 case "equals":
                     return args != null && args.length == 1 && proxy == args[0];
                 default:
+                    if (method.isDefault()) {
+                        return InvocationHandler.invokeDefault(proxy, method, args);
+                    }
                     return null;
             }
         }
