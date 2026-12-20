@@ -29,6 +29,9 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.SOLAR_PANEL_CONTROLLER.get());
                         pOutput.accept(ModItems.ICE_BALL.get());
                         pOutput.accept(ModItems.COAL_BALL.get());
+                        pOutput.accept(ModItems.CRYO_GRENADE.get());
+                        pOutput.accept(ModItems.CRYO_CLEANER_SPAWN_EGG.get());
+                        pOutput.accept(ModItems.FUNGAL_CULTIST_SPAWN_EGG.get());
                         pOutput.accept(ModItems.GRAPPLING_HOOK_GUN.get());
                         pOutput.accept(ModItems.BASIC_HOOK.get());
                         pOutput.accept(ModItems.DUAL_HOOK.get());
@@ -44,13 +47,11 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
                         pOutput.accept(ModItems.NUKE_CALLER.get());
                         pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
-                        // 真菌共生义体与器官（lsobodymod 软依赖拓展）
                         pOutput.accept(ModItems.FUNGAL_SYNAPSE_CORE.get());
                         pOutput.accept(ModItems.MYCELIAL_SHOULDER_TENDRIL.get());
                         pOutput.accept(ModItems.SPORE_BURST_GLAND.get());
                         pOutput.accept(ModItems.CHITIN_SCYTHE_CLAW.get());
 
-                        // 模块化炮塔：本体 + 五把武器 + 模块
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.MODULAR_TURRET.get());
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.HELLFIRE_TURRET.get());
                         for (com.fib.fib.miscellaneous.turret.TurretWeaponId wid
@@ -65,11 +66,7 @@ public class ModCreativeModeTabs {
                         }
                         pOutput.accept(ModBlocks.ICE_MAKER.get());
                         pOutput.accept(ModBlocks.RADIO_STATION.get());
-
-                        // 【炮塔供电器】v4 新增，必须在这里手动 accept，
-                        // 否则创造模式找不到（本项目是逐个手写，不是自动收录）。
                         pOutput.accept(ModBlocks.TURRET_POWER_SUPPLY.get());
-
                         pOutput.accept(ModBlocks.BOWL_BLOCK.get());
                         pOutput.accept(ModBlocks.ENGINEER_WORKBENCH.get());
                         pOutput.accept(ModBlocks.SCIENTISTS_EXPERIMENTAL_PLATFORM.get());
@@ -90,14 +87,11 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.SOLAR_PANEL.get());
                         pOutput.accept(ModBlocks.RTG.get());
 
-
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.LONG_FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), ModPotions.FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.LINGERING_POTION), ModPotions.FREEZING.get()));
 
-
-                        // 核爆产物方块
                         pOutput.accept(ModBlocks.CARBONIZED_LOG.get());
                         pOutput.accept(ModBlocks.CARBONIZED_PLANKS.get());
                         pOutput.accept(ModBlocks.CARBONIZED_STAIRS.get());
@@ -107,7 +101,6 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.CONTAMINATED_SOIL.get());
                         pOutput.accept(ModBlocks.RADIOACTIVE_DUST.get());
 
-                        // 城市建筑与功能方块
                         pOutput.accept(ModBlocks.TRAFFIC_CONE.get());
                         pOutput.accept(ModBlocks.CONCRETE_BARRIER.get());
                         pOutput.accept(ModBlocks.STREET_HYDRANT.get());

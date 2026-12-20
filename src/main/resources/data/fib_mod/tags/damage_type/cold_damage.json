@@ -3,6 +3,10 @@
   "values": [
     "minecraft:freeze",
     {
+      "id": "fib_mod:turret_freeze",
+      "required": false
+    },
+    {
       "id": "goety:direct_freeze",
       "required": false
     },

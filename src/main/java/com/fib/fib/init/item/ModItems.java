@@ -1,8 +1,11 @@
 package com.fib.fib.init.item;
 
 import com.fib.fib.FIBMod;
+import com.fib.fib.init.entity.ModEntities;
+import com.fib.fib.init.item.custom.CryoGrenadeItem;
 import com.fib.fib.init.item.custom.IceBallItem;
 import net.minecraft.world.item.Item;
+import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -27,14 +30,12 @@ public class ModItems {
     public static final RegistryObject<Item> SOLAR_PANEL_CONTROLLER =
             ITEMS.register("solar_panel_controller", () -> new Item(new Item.Properties()));
 
-    /** 双钩物品：基础双钩。 */
     public static final RegistryObject<Item> DUAL_HOOK =
             ITEMS.register("dual_hook", () -> new com.fib.fib.init.item.custom.hook.DualHookItem(
                     new Item.Properties().stacksTo(16),
                     "fib_mod.dual_hook.desc",
                     4.0f, 0.0f, true, false, false));
 
-    /** 羊毛双钩物品：一对羊毛钩爪（0 伤害，可钩方块，适合安全拉取实体/掉落物）。 */
     public static final RegistryObject<Item> WOOL_DUAL_HOOK =
             ITEMS.register("wool_dual_hook", () -> new com.fib.fib.init.item.custom.hook.DualHookItem(
                     new Item.Properties().stacksTo(16),
@@ -44,15 +45,23 @@ public class ModItems {
     public static final RegistryObject<Item> ICE_BALL =
             ITEMS.register("ice_ball", () -> new IceBallItem(new Item.Properties()));
 
-    /**
-     * 煤球弹。
-     *
-     * <p>手掷投掷物，外观像雪球但颜色是煤。命中后冒 2×2 小片烟雾，
-     * 撞击伤害 6、范围伤害 3（见 {@code CoalBallEntity}）。</p>
-     */
     public static final RegistryObject<Item> COAL_BALL =
             ITEMS.register("coal_ball", () -> new com.fib.fib.init.item.custom.CoalBallItem(
                     new Item.Properties().stacksTo(64)));
+
+    /** 冰冻手雷：清理者与玩家共用的低温抛射武器。 */
+    public static final RegistryObject<Item> CRYO_GRENADE =
+            ITEMS.register("cryo_grenade", () -> new CryoGrenadeItem(new Item.Properties().stacksTo(16)));
+
+    /** 清理者刷怪蛋（防护服黄 + 冰蓝）。 */
+    public static final RegistryObject<Item> CRYO_CLEANER_SPAWN_EGG =
+            ITEMS.register("cryo_cleaner_spawn_egg", () -> new ForgeSpawnEggItem(
+                    ModEntities.CRYO_CLEANER, 0xE5C130, 0x5CE1E6, new Item.Properties()));
+
+    /** 真菌邪教徒刷怪蛋（暗红袍 + 孢子紫）。 */
+    public static final RegistryObject<Item> FUNGAL_CULTIST_SPAWN_EGG =
+            ITEMS.register("fungal_cultist_spawn_egg", () -> new ForgeSpawnEggItem(
+                    ModEntities.FUNGAL_CULTIST, 0x5A1A26, 0xC83EE8, new Item.Properties()));
 
     public static final RegistryObject<Item> GRAPPLING_HOOK_GUN =
             ITEMS.register("grappling_hook_gun", () -> new com.fib.fib.init.item.custom.GrapplingHookGunItem(new Item.Properties().stacksTo(1)));
@@ -91,37 +100,31 @@ public class ModItems {
     public static final RegistryObject<Item> GRAPPLE_MODULE =
             ITEMS.register("grapple_module", () -> new com.fib.fib.init.item.custom.hook.GrappleModuleItem(new Item.Properties().stacksTo(1)));
 
-    /** 打击呼叫器：可重复使用、无耐久，按住右键 5 秒锁定核爆坐标。 */
     public static final RegistryObject<Item> NUKE_CALLER =
             ITEMS.register("nuke_caller", () -> new com.fib.fib.init.item.custom.NukeCallerItem(
                     new Item.Properties().stacksTo(1)));
 
-    /** 活体血清束带：Curios 腰带饰品，提供不可叠加的 +4 血液槽。 */
     public static final RegistryObject<Item> FLESH_SERUM_BELT =
             ITEMS.register("flesh_serum_belt", com.fib.fib.item.curio.FleshSerumBeltItem::new);
 
-    /** 真菌突触核心（lsobodymod 真菌共生轨道胸腔主核心）。 */
     public static final RegistryObject<Item> FUNGAL_SYNAPSE_CORE =
             ITEMS.register("fungal_synapse_core", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
                     new Item.Properties().stacksTo(1),
                     "tooltip.fib_mod.fungal_synapse_core",
                     "tooltip.fib_mod.slot_chest_core"));
 
-    /** 菌丝肩部触须（lsobodymod 真菌共生轨道肩部精细操作器官，可替代巧手）。 */
     public static final RegistryObject<Item> MYCELIAL_SHOULDER_TENDRIL =
             ITEMS.register("mycelial_shoulder_tendril", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
                     new Item.Properties().stacksTo(1),
                     "tooltip.fib_mod.mycelial_shoulder_tendril",
                     "tooltip.fib_mod.slot_shoulder_aux"));
 
-    /** 孢子爆裂腺体（lsobodymod 真菌共生轨道背部/腹部主动器官）。 */
     public static final RegistryObject<Item> SPORE_BURST_GLAND =
             ITEMS.register("spore_burst_gland", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
                     new Item.Properties().stacksTo(1),
                     "tooltip.fib_mod.spore_burst_gland",
                     "tooltip.fib_mod.slot_back_abdomen"));
 
-    /** 几丁质镰爪（lsobodymod 真菌共生轨道异形战斗手义肢）。 */
     public static final RegistryObject<Item> CHITIN_SCYTHE_CLAW =
             ITEMS.register("chitin_scythe_claw", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
                     new Item.Properties().stacksTo(1),

@@ -1,0 +1,51 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:doors",
+    "#minecraft:fence_gates",
+    "#minecraft:beds",
+    "minecraft:torch",
+    "minecraft:wall_torch",
+    "minecraft:soul_torch",
+    "minecraft:soul_wall_torch",
+    "minecraft:lantern",
+    "minecraft:soul_lantern",
+    "minecraft:farmland",
+    "minecraft:crafting_table",
+    "minecraft:furnace",
+    "minecraft:blast_furnace",
+    "minecraft:smoker",
+    "minecraft:chest",
+    "minecraft:trapped_chest",
+    "minecraft:barrel",
+    "minecraft:composter",
+    "minecraft:brewing_stand",
+    "minecraft:lectern",
+    "minecraft:smithing_table",
+    "minecraft:cartography_table",
+    "minecraft:fletching_table",
+    "minecraft:loom",
+    "minecraft:stonecutter",
+    "minecraft:grindstone",
+    {
+      "id": "fib_mod:turret_power_supply",
+      "required": false
+    },
+    {
+      "id": "fib_mod:solar_panel",
+      "required": false
+    },
+    {
+      "id": "fib_mod:ice_maker",
+      "required": false
+    },
+    {
+      "id": "fib_mod:radio_station",
+      "required": false
+    },
+    {
+      "id": "fib_mod:crate",
+      "required": false
+    }
+  ]
+}

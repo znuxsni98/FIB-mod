@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 寒冰火箭弹 Spore CDU 软依赖兼容层（参考 CDUBlockEntity#cleanInfection）。
+ * 寒冰火箭弹与清理者共用的 Spore CDU 软依赖兼容层（参考 CDUBlockEntity#cleanInfection）。
  * <p>仅在检测到 {@code spore} 模组加载时执行菌染方块转化与菌类实体净化伤害；未安装时安全跳过。</p>
  */
 public final class TurretSporeCompat {
@@ -28,7 +28,7 @@ public final class TurretSporeCompat {
     private static final TagKey<Block> REMOVABLE_FOLIAGE = TagKey.create(
             Registries.BLOCK, new ResourceLocation("spore", "removable_foliage"));
 
-    /** 不应被寒冰火箭弹误破坏的 Spore 功能型机器/容器/已冻结方块。 */
+    /** 不应被寒冰火箭弹或清理者误破坏的 Spore 功能型机器/容器/已冻结方块。 */
     private static final Set<String> PROTECTED_SPORE_BLOCKS = Set.of(
             "cdu", "zoaholic", "surgery_table", "incubator", "container",
             "cabinet", "outpost_watcher", "lab_block", "lab_block1", "lab_block2", "lab_block3",
@@ -57,11 +57,42 @@ public final class TurretSporeCompat {
     }
 
     /**
-     * 在寒冰火箭弹 1.5 倍爆炸半径内执行类 CDU 净化。
+     * 判断指定位置的方块是否为可被类 CDU 净化的 Spore 污染方块。
      */
-    public static void applyCduEffect(ServerLevel level, Vec3 center, double radius) {
+    public static boolean isPurifiableSporeBlock(ServerLevel level, BlockPos pos) {
+        if (!isSporeLoaded() || !level.isLoaded(pos)) {
+            return false;
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return false;
+        }
+        Block b = state.getBlock();
+        if (getCduBlockMap().containsKey(b)) {
+            return true;
+        }
+        if (state.is(REMOVABLE_FOLIAGE)) {
+            return true;
+        }
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(b);
+        if (id == null || !"spore".equals(id.getNamespace())) {
+            return false;
+        }
+        String path = id.getPath();
+        return !PROTECTED_SPORE_BLOCKS.contains(path)
+                && !path.startsWith("frozen_")
+                && !path.startsWith("frost_")
+                && !path.startsWith("iced_");
+    }
+
+    /**
+     * 仅在指定球形半径内执行类 CDU 的真菌方块冻结/净化（不对实体造成炮塔级伤害）。
+     *
+     * @return 实际净化/转化的方块数量
+     */
+    public static int purifyBlocksOnly(ServerLevel level, Vec3 center, double radius) {
         if (!isSporeLoaded()) {
-            return;
+            return 0;
         }
         int r = (int) Math.ceil(radius);
         double r2 = radius * radius;
@@ -73,6 +104,7 @@ public final class TurretSporeCompat {
         Block frozenDoor = getBlock("spore", "frozen_reinforced_door");
         Map<Block, Block> cduMap = getCduBlockMap();
 
+        int cleaned = 0;
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -87,12 +119,14 @@ public final class TurretSporeCompat {
                     Block mapped = cduMap.get(b);
                     if (mapped != null) {
                         level.setBlock(pos, mapped.defaultBlockState(), 3);
+                        cleaned++;
                         continue;
                     }
 
                     // 2. 标签直接清除的真菌植被
                     if (state.is(REMOVABLE_FOLIAGE)) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        cleaned++;
                         continue;
                     }
 
@@ -112,26 +146,45 @@ public final class TurretSporeCompat {
                     Block purified = purifyInfestedBlock(path);
                     if (purified != null) {
                         level.setBlock(pos, purified.defaultBlockState(), 3);
+                        cleaned++;
                     } else if ("bile".equals(path) && crustedBile != null) {
                         level.setBlock(pos, crustedBile.defaultBlockState(), 3);
+                        cleaned++;
                     } else if ("reinforced_door".equals(path) && frozenDoor != null) {
                         level.setBlock(pos, frozenDoor.defaultBlockState(), 3);
+                        cleaned++;
                     } else if (path.contains("remains") || path.contains("remnant") || path.contains("corpse")) {
                         if (frozenRemains != null) {
                             level.setBlock(pos, frozenRemains.defaultBlockState(), 3);
                         } else {
                             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
                         }
+                        cleaned++;
                     } else if (shouldClearToAir(path, state, level, pos)) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        cleaned++;
                     } else if (frostBurnedBiomass != null) {
                         level.setBlock(pos, frostBurnedBiomass.defaultBlockState(), 3);
+                        cleaned++;
                     } else if (frozenRemains != null) {
                         level.setBlock(pos, frozenRemains.defaultBlockState(), 3);
+                        cleaned++;
                     }
                 }
             }
         }
+        return cleaned;
+    }
+
+    /**
+     * 在寒冰火箭弹 1.5 倍爆炸半径内执行类 CDU 净化。
+     */
+    public static void applyCduEffect(ServerLevel level, Vec3 center, double radius) {
+        if (!isSporeLoaded()) {
+            return;
+        }
+        double r2 = radius * radius;
+        purifyBlocksOnly(level, center, radius);
 
         // 对范围内的 Spore 菌类实体造成额外冻结净化伤害
         AABB box = new AABB(center, center).inflate(radius);

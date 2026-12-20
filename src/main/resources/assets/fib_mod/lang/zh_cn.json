@@ -346,5 +346,11 @@
   "item.fib_mod.spore_burst_gland": "孢子爆裂腺体",
   "tooltip.fib_mod.spore_burst_gland": "主动技能向周围 5.5 格释放剧毒孢子脉冲，使附近敌对生物陷入中毒 II 与虚弱状态。",
   "item.fib_mod.chitin_scythe_claw": "几丁质镰爪",
-  "tooltip.fib_mod.chitin_scythe_claw": "真菌共生轨道专属异形战斗手义肢，适合高强度近战撕裂。"
+  "tooltip.fib_mod.chitin_scythe_claw": "真菌共生轨道专属异形战斗手义肢，适合高强度近战撕裂。",
+  "entity.fib_mod.cryo_cleaner": "清理者",
+  "entity.fib_mod.fungal_cultist": "真菌邪教徒",
+  "entity.fib_mod.cryo_grenade": "冰冻手雷",
+  "item.fib_mod.cryo_grenade": "冰冻手雷",
+  "item.fib_mod.cryo_cleaner_spawn_egg": "清理者刷怪蛋",
+  "item.fib_mod.fungal_cultist_spawn_egg": "真菌邪教徒刷怪蛋"
 }

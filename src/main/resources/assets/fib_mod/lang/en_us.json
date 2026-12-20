@@ -346,5 +346,11 @@
   "item.fib_mod.spore_burst_gland": "Spore Burst Gland",
   "tooltip.fib_mod.spore_burst_gland": "Active skill releases a noxious spore pulse that inflicts Poison II and Weakness on nearby hostile mobs.",
   "item.fib_mod.chitin_scythe_claw": "Chitin Scythe Claw",
-  "tooltip.fib_mod.chitin_scythe_claw": "Fungal chitinous combat hand prosthetic forged through the Fungal Symbiosis track."
+  "tooltip.fib_mod.chitin_scythe_claw": "Fungal chitinous combat hand prosthetic forged through the Fungal Symbiosis track.",
+  "entity.fib_mod.cryo_cleaner": "Cryo Cleaner",
+  "entity.fib_mod.fungal_cultist": "Fungal Cultist",
+  "entity.fib_mod.cryo_grenade": "Cryo Grenade",
+  "item.fib_mod.cryo_grenade": "Cryo Grenade",
+  "item.fib_mod.cryo_cleaner_spawn_egg": "Cryo Cleaner Spawn Egg",
+  "item.fib_mod.fungal_cultist_spawn_egg": "Fungal Cultist Spawn Egg"
 }
