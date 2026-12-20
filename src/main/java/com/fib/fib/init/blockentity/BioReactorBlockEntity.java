@@ -370,7 +370,7 @@ public class BioReactorBlockEntity extends BlockEntity implements IHaveGoggleInf
     }
 
     private void updateLitState(ServerLevel sl, boolean lit) {
-        for (int dy = 0; dy <= 2; dy++) {
+        for (int dy = 0; dy <= 3; dy++) {
             BlockPos p = worldPosition.above(dy);
             BlockState s = sl.getBlockState(p);
             if (s.getBlock() instanceof BioReactorBlock && s.getValue(BioReactorBlock.LIT) != lit) {

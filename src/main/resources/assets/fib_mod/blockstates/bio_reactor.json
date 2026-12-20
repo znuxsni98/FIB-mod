@@ -30,34 +30,64 @@
       "model": "fib_mod:block/bio_reactor_bottom",
       "y": 270
     },
-    "facing=north,lit=false,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle"
+    "facing=north,lit=false,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle"
     },
-    "facing=east,lit=false,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle",
+    "facing=east,lit=false,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle",
       "y": 90
     },
-    "facing=south,lit=false,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle",
+    "facing=south,lit=false,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle",
       "y": 180
     },
-    "facing=west,lit=false,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle",
+    "facing=west,lit=false,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle",
       "y": 270
     },
-    "facing=north,lit=true,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle_lit"
+    "facing=north,lit=true,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle_lit"
     },
-    "facing=east,lit=true,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle_lit",
+    "facing=east,lit=true,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle_lit",
       "y": 90
     },
-    "facing=south,lit=true,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle_lit",
+    "facing=south,lit=true,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle_lit",
       "y": 180
     },
-    "facing=west,lit=true,part=middle": {
-      "model": "fib_mod:block/bio_reactor_middle_lit",
+    "facing=west,lit=true,part=lower_middle": {
+      "model": "fib_mod:block/bio_reactor_lower_middle_lit",
+      "y": 270
+    },
+    "facing=north,lit=false,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle"
+    },
+    "facing=east,lit=false,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle",
+      "y": 90
+    },
+    "facing=south,lit=false,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle",
+      "y": 180
+    },
+    "facing=west,lit=false,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle",
+      "y": 270
+    },
+    "facing=north,lit=true,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle_lit"
+    },
+    "facing=east,lit=true,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle_lit",
+      "y": 90
+    },
+    "facing=south,lit=true,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle_lit",
+      "y": 180
+    },
+    "facing=west,lit=true,part=upper_middle": {
+      "model": "fib_mod:block/bio_reactor_upper_middle_lit",
       "y": 270
     },
     "facing=north,lit=false,part=top": {

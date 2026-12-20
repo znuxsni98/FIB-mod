@@ -32,7 +32,7 @@ public class BioReactorSeatEntity extends Entity {
     public BioReactorSeatEntity(Level level, BlockPos reactorPos) {
         this(ModEntities.BIO_REACTOR_SEAT.get(), level);
         this.reactorPos = reactorPos.immutable();
-        this.setPos(reactorPos.getX() + 0.5D, reactorPos.getY() + 0.85D, reactorPos.getZ() + 0.5D);
+        this.setPos(reactorPos.getX() + 0.5D, reactorPos.getY() + 1.15D, reactorPos.getZ() + 0.5D);
     }
 
     public BlockPos getReactorPos() {

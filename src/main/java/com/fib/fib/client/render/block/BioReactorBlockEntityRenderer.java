@@ -12,7 +12,7 @@ import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * 生化反应炉内舱实体渲染器：将存入的生物/女仆/村民真实悬浮渲染在玻璃培养舱中央。
+ * 生化反应炉内舱实体渲染器：将存入的生物/女仆/村民真实悬浮渲染在 2 格高玻璃培养舱中央。
  */
 public class BioReactorBlockEntityRenderer implements BlockEntityRenderer<BioReactorBlockEntity> {
 
@@ -27,15 +27,16 @@ public class BioReactorBlockEntityRenderer implements BlockEntityRenderer<BioRea
         if (entity == null || be.getLevel() == null) return;
 
         float time = be.getLevel().getGameTime() + partialTick;
-        float bob = (float) Math.sin(time * 0.08F) * 0.06F;
-        float spin = (time * 0.8F) % 360.0F;
+        float bob = (float) Math.sin(time * 0.08F) * 0.08F;
+        float spin = (time * 0.7F) % 360.0F;
 
-        // 按实体高度微调缩放，确保高至 2.5 格的生物完整优雅地悬浮于玻璃舱内
+        // 2 格高玻璃舱（y = 1.0 ~ 3.0），完整舒展悬浮而不穿模
         float height = Math.max(0.5F, entity.getBbHeight());
-        float scale = Math.min(0.75F, 1.25F / height);
+        float width = Math.max(0.4F, entity.getBbWidth());
+        float scale = Math.min(0.88F, Math.min(1.70F / height, 0.68F / width));
 
         poseStack.pushPose();
-        poseStack.translate(0.5D, 1.05D + bob, 0.5D);
+        poseStack.translate(0.5D, 1.18D + bob, 0.5D);
         poseStack.mulPose(Axis.YP.rotationDegrees(spin));
         poseStack.scale(scale, scale, scale);
 

@@ -38,15 +38,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 生化反应炉（1×3×1 柱状多方块）：致敬红警《尤里的复仇》生化反应炉。
- * <p>底座持有 {@link BioReactorBlockEntity}，中层为透明生物培养舱，顶层为紫钢生物电线圈；
+ * 生化反应炉（1×4×1 柱状多方块）：致敬红警《尤里的复仇》生化反应炉。
+ * <p>底座持有 {@link BioReactorBlockEntity}，中下/中上双格构成 2 格高透明生物培养舱，顶层为阶梯紫钢穹顶与镂空心灵线圈；
  * 每台仅容纳 1 名体型 ≤ 宽1×高2.5 的活体生物、女仆或玩家，实现无损永续发电。</p>
  */
 public class BioReactorBlock extends BaseEntityBlock {
 
     public enum Part implements StringRepresentable {
         BOTTOM("bottom"),
-        MIDDLE("middle"),
+        LOWER_MIDDLE("lower_middle"),
+        UPPER_MIDDLE("upper_middle"),
         TOP("top");
 
         private final String name;
@@ -66,7 +67,7 @@ public class BioReactorBlock extends BaseEntityBlock {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     private static final VoxelShape SHAPE_BOTTOM = Block.box(0, 0, 0, 16, 16, 16);
-    private static final VoxelShape SHAPE_MIDDLE = Block.box(1, 0, 1, 15, 16, 15);
+    private static final VoxelShape SHAPE_CHAMBER = Block.box(0.5, 0, 0.5, 15.5, 16, 15.5);
     private static final VoxelShape SHAPE_TOP = Block.box(0, 0, 0, 16, 16, 16);
 
     public BioReactorBlock(Properties properties) {
@@ -92,7 +93,7 @@ public class BioReactorBlock extends BaseEntityBlock {
                                         @NotNull BlockPos pos, @NotNull CollisionContext context) {
         return switch (state.getValue(PART)) {
             case BOTTOM -> SHAPE_BOTTOM;
-            case MIDDLE -> SHAPE_MIDDLE;
+            case LOWER_MIDDLE, UPPER_MIDDLE -> SHAPE_CHAMBER;
             case TOP -> SHAPE_TOP;
         };
     }
@@ -102,11 +103,12 @@ public class BioReactorBlock extends BaseEntityBlock {
     public BlockState getStateForPlacement(@NotNull BlockPlaceContext ctx) {
         BlockPos pos = ctx.getClickedPos();
         Level level = ctx.getLevel();
-        if (pos.getY() > level.getMaxBuildHeight() - 3) {
+        if (pos.getY() > level.getMaxBuildHeight() - 4) {
             return null;
         }
         if (!level.getBlockState(pos.above(1)).canBeReplaced(ctx)
-                || !level.getBlockState(pos.above(2)).canBeReplaced(ctx)) {
+                || !level.getBlockState(pos.above(2)).canBeReplaced(ctx)
+                || !level.getBlockState(pos.above(3)).canBeReplaced(ctx)) {
             return null;
         }
         return this.defaultBlockState()
@@ -121,8 +123,9 @@ public class BioReactorBlock extends BaseEntityBlock {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (!level.isClientSide && state.getValue(PART) == Part.BOTTOM) {
             Direction facing = state.getValue(FACING);
-            level.setBlock(pos.above(1), state.setValue(PART, Part.MIDDLE).setValue(FACING, facing), 3);
-            level.setBlock(pos.above(2), state.setValue(PART, Part.TOP).setValue(FACING, facing), 3);
+            level.setBlock(pos.above(1), state.setValue(PART, Part.LOWER_MIDDLE).setValue(FACING, facing), 3);
+            level.setBlock(pos.above(2), state.setValue(PART, Part.UPPER_MIDDLE).setValue(FACING, facing), 3);
+            level.setBlock(pos.above(3), state.setValue(PART, Part.TOP).setValue(FACING, facing), 3);
         }
     }
 
@@ -130,8 +133,9 @@ public class BioReactorBlock extends BaseEntityBlock {
         if (!(state.getBlock() instanceof BioReactorBlock)) return pos;
         return switch (state.getValue(PART)) {
             case BOTTOM -> pos;
-            case MIDDLE -> pos.below(1);
-            case TOP -> pos.below(2);
+            case LOWER_MIDDLE -> pos.below(1);
+            case UPPER_MIDDLE -> pos.below(2);
+            case TOP -> pos.below(3);
         };
     }
 
@@ -160,8 +164,7 @@ public class BioReactorBlock extends BaseEntityBlock {
             if (level.getBlockEntity(basePos) instanceof BioReactorBlockEntity be) {
                 be.releaseOccupantOnBreak();
             }
-            // 创造模式或破坏上/中段时同步清理其余部分，避免残留悬浮方块
-            for (int dy = 0; dy <= 2; dy++) {
+            for (int dy = 0; dy <= 3; dy++) {
                 BlockPos target = basePos.above(dy);
                 if (target.equals(pos)) continue;
                 BlockState s = level.getBlockState(target);
@@ -186,7 +189,7 @@ public class BioReactorBlock extends BaseEntityBlock {
                 be.releaseOccupantOnBreak();
             }
             BlockPos basePos = getBasePos(pos, state);
-            for (int dy = 0; dy <= 2; dy++) {
+            for (int dy = 0; dy <= 3; dy++) {
                 BlockPos target = basePos.above(dy);
                 if (!target.equals(pos) && level.getBlockState(target).getBlock() instanceof BioReactorBlock) {
                     level.setBlock(target, Blocks.AIR.defaultBlockState(), 35);
@@ -201,15 +204,15 @@ public class BioReactorBlock extends BaseEntityBlock {
                             @NotNull RandomSource random) {
         if (!state.getValue(LIT)) return;
         Part part = state.getValue(PART);
-        if (part == Part.MIDDLE && random.nextInt(2) == 0) {
+        if ((part == Part.LOWER_MIDDLE || part == Part.UPPER_MIDDLE) && random.nextInt(3) == 0) {
             double x = pos.getX() + 0.25D + random.nextDouble() * 0.5D;
-            double y = pos.getY() + 0.1D + random.nextDouble() * 0.7D;
+            double y = pos.getY() + 0.1D + random.nextDouble() * 0.8D;
             double z = pos.getZ() + 0.25D + random.nextDouble() * 0.5D;
-            level.addParticle(ParticleTypes.HAPPY_VILLAGER, x, y, z, 0.0D, 0.04D, 0.0D);
-        } else if (part == Part.TOP && random.nextInt(3) == 0) {
-            double x = pos.getX() + 0.35D + random.nextDouble() * 0.3D;
-            double y = pos.getY() + 0.95D;
-            double z = pos.getZ() + 0.35D + random.nextDouble() * 0.3D;
+            level.addParticle(ParticleTypes.HAPPY_VILLAGER, x, y, z, 0.0D, 0.05D, 0.0D);
+        } else if (part == Part.TOP && random.nextInt(2) == 0) {
+            double x = pos.getX() + 0.30D + random.nextDouble() * 0.4D;
+            double y = pos.getY() + 0.82D + random.nextDouble() * 0.25D;
+            double z = pos.getZ() + 0.30D + random.nextDouble() * 0.4D;
             level.addParticle(ParticleTypes.WITCH, x, y, z,
                     (random.nextDouble() - 0.5D) * 0.06D, 0.05D, (random.nextDouble() - 0.5D) * 0.06D);
         }

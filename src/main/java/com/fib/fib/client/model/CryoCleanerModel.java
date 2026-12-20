@@ -88,12 +88,12 @@ public class CryoCleanerModel extends EntityModel<CryoCleanerEntity> {
                 PartPose.offset(-5.0F, 2.0F, 0.0F));
         rightArm.addOrReplaceChild("cryo_thrower",
                 CubeListBuilder.create()
-                        .texOffs(40, 56).addBox(-2.6F, 7.0F, -6.5F, 4.0F, 4.0F, 6.0F, CubeDeformation.NONE)
-                        .texOffs(64, 56).addBox(-1.6F, 5.2F, -5.5F, 2.0F, 2.0F, 4.0F, CubeDeformation.NONE)
-                        .texOffs(40, 72).addBox(-2.1F, 7.2F, -11.5F, 3.0F, 3.0F, 5.0F, CubeDeformation.NONE)
-                        .texOffs(60, 72).addBox(-1.6F, 10.2F, -10.2F, 2.0F, 2.0F, 4.0F, CubeDeformation.NONE)
-                        .texOffs(76, 72).addBox(-1.6F, 11.0F, -5.2F, 2.0F, 3.0F, 2.0F, CubeDeformation.NONE),
-                PartPose.ZERO);
+                        .texOffs(40, 56).addBox(-2.0F, -2.0F, -5.5F, 4.0F, 4.0F, 6.0F, CubeDeformation.NONE)
+                        .texOffs(64, 56).addBox(-1.0F, -3.8F, -4.5F, 2.0F, 2.0F, 4.0F, CubeDeformation.NONE)
+                        .texOffs(40, 72).addBox(-1.5F, -1.5F, -10.5F, 3.0F, 3.0F, 5.0F, CubeDeformation.NONE)
+                        .texOffs(60, 72).addBox(-1.0F, 1.5F, -9.2F, 2.0F, 2.0F, 4.0F, CubeDeformation.NONE)
+                        .texOffs(76, 72).addBox(-1.0F, 2.0F, -4.2F, 2.0F, 3.0F, 2.0F, CubeDeformation.NONE),
+                PartPose.offsetAndRotation(-1.0F, 9.5F, -1.5F, 0.95F, 0.0F, 0.0F));
 
         // 左臂
         root.addOrReplaceChild("left_arm",
