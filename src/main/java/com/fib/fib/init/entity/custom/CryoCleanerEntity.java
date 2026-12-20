@@ -308,15 +308,20 @@ public class CryoCleanerEntity extends PathfinderMob {
     }
 
     /**
-     * 低温喷射器锥形冰冻攻击判定（服务端每 4 tick 调用）。
+     * 低温喷射器锥形冰冻攻击判定（服务端每 10 tick 调用，匹配受击无敌帧避免伤害被吞）。
      */
     void performCryoSprayAttack(ServerLevel level) {
-        Vec3 origin = this.getEyePosition().add(0.0D, -0.2D, 0.0D);
-        Vec3 dir = this.getLookAngle().normalize();
-        double range = 9.5D;
-        double minDot = Math.cos(Math.toRadians(28.0D));
+        LivingEntity primaryTarget = this.getTarget();
+        Vec3 origin = this.getEyePosition().add(0.0D, -0.25D, 0.0D);
+        Vec3 dir = this.getLookAngle();
+        if (dir.lengthSqr() < 1.0E-4D) {
+            dir = Vec3.directionFromRotation(this.getXRot(), this.yHeadRot);
+        }
+        dir = dir.normalize();
+        double range = 10.0D;
+        double minDot = Math.cos(Math.toRadians(45.0D));
 
-        AABB box = this.getBoundingBox().expandTowards(dir.scale(range)).inflate(2.2D);
+        AABB box = this.getBoundingBox().inflate(range, 3.5D, range);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
             if (target == this || target instanceof CryoCleanerEntity
                     || target instanceof AbstractVillager || target instanceof IronGolem) {
@@ -327,24 +332,28 @@ public class CryoCleanerEntity extends PathfinderMob {
             }
             Vec3 toTarget = target.getBoundingBox().getCenter().subtract(origin);
             double dist = toTarget.length();
-            if (dist > range || dist < 0.1D) continue;
-            if (toTarget.normalize().dot(dir) < minDot) continue;
+            if (dist > range || dist < 0.05D) continue;
+            // 主目标只要在射程且有视线即保底命中；其余目标按 45° 扇面溅射
+            boolean isPrimary = (target == primaryTarget);
+            if (!isPrimary && toTarget.normalize().dot(dir) < minDot) continue;
             if (!this.hasLineOfSight(target)) continue;
 
-            float dmg = SporeHierarchy.isSporeMob(target) ? 3.5F : 2.5F;
-            target.hurt(TurretDamageTypes.freeze(level, this), dmg);
-            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 80, target.getTicksFrozen() + 60));
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 100, 0));
+            float dmg = SporeHierarchy.isSporeMob(target) ? 7.0F : 5.0F;
+            boolean hit = target.hurt(TurretDamageTypes.freeze(level, this), dmg);
+            if (!hit && target.invulnerableTime <= 10) {
+                // 若自定义低温伤害类型被目标免疫或未注册，则回退为生物常规近战伤害保底造成伤害
+                target.hurt(this.damageSources().mobAttack(this), dmg);
+            }
+            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + 70));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 120, 0));
             if (SporeHierarchy.isSporeMob(target)) {
                 SporeColdManager.applyCryoRocketFrostbite(target);
             }
         }
 
-        if (this.tickCount % 8 == 0) {
-            level.playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.POWDER_SNOW_STEP, this.getSoundSource(), 0.9F, 1.4F);
-        }
+        level.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.POWDER_SNOW_STEP, this.getSoundSource(), 0.9F, 1.4F);
     }
 
     void throwCryoGrenadeAt(LivingEntity target) {
@@ -472,17 +481,18 @@ public class CryoCleanerEntity extends PathfinderMob {
                 mob.getNavigation().stop();
             }
 
-            // 3. 中近距离（<= 9 格）持续喷射低温雾流
-            boolean shouldSpray = canSee && distSqr <= 81.0D;
+            // 3. 中近距离（<= 9.5 格）持续喷射低温雾流（每 10 tick 结算一次完整伤害）
+            boolean shouldSpray = canSee && distSqr <= 90.25D;
             mob.setSpraying(shouldSpray);
             if (shouldSpray && mob.level() instanceof ServerLevel sl) {
+                mob.yBodyRot = mob.yHeadRot;
                 sprayTickCounter++;
-                if (sprayTickCounter >= 4) {
+                if (sprayTickCounter >= 10) {
                     sprayTickCounter = 0;
                     mob.performCryoSprayAttack(sl);
                 }
             } else {
-                sprayTickCounter = 0;
+                sprayTickCounter = 6; // 接近目标后很快打出第一段喷射伤害
             }
         }
     }
