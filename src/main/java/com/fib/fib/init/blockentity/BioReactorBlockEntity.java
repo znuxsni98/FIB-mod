@@ -4,7 +4,6 @@ import com.fib.fib.FIBMod;
 import com.fib.fib.fungified.SporeHierarchy;
 import com.fib.fib.init.ModBlockEntities;
 import com.fib.fib.init.block.custom.BioReactorBlock;
-import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import com.fib.fib.init.entity.custom.BioReactorSeatEntity;
 import com.fib.fib.init.entity.custom.CryoCleanerEntity;
 import com.fib.fib.init.entity.custom.FungalCultistEntity;
@@ -405,7 +404,6 @@ public class BioReactorBlockEntity extends BlockEntity implements IHaveGoggleInf
     }
 
     public static boolean isAllowedEntityType(LivingEntity entity) {
-        if (entity instanceof AbstractTurretEntity) return false;
         if (entity.getType().is(Tags.EntityTypes.BOSSES)) return false;
         return true;
     }
