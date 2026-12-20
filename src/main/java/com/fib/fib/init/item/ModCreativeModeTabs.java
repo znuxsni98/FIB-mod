@@ -86,6 +86,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.ROTATING_WARNING_LIGHT.get());
                         pOutput.accept(ModBlocks.SOLAR_PANEL.get());
                         pOutput.accept(ModBlocks.RTG.get());
+                        pOutput.accept(ModBlocks.BIO_REACTOR.get());
 
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.LONG_FREEZING.get()));

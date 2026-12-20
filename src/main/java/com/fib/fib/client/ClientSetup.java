@@ -69,6 +69,11 @@ public class ClientSetup {
                 ctx -> new com.fib.fib.client.render.block.CharredWoodPileRenderer()
         );
 
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.BIO_REACTOR_BE.get(),
+                com.fib.fib.client.render.block.BioReactorBlockEntityRenderer::new
+        );
+
         event.registerEntityRenderer(
                 ModEntities.ICE_BALL.get(),
                 IceBallRenderer::new
@@ -82,6 +87,11 @@ public class ClientSetup {
         event.registerEntityRenderer(
                 ModEntities.CRYO_GRENADE.get(),
                 net.minecraft.client.renderer.entity.ThrownItemRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.BIO_REACTOR_SEAT.get(),
+                net.minecraft.client.renderer.entity.NoopRenderer::new
         );
 
         event.registerEntityRenderer(

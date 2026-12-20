@@ -132,6 +132,17 @@ public class ModEntities {
                             .build("cryo_grenade")
             );
 
+    /** 生化反应炉玩家舱内隐形座椅实体。 */
+    public static final RegistryObject<EntityType<BioReactorSeatEntity>> BIO_REACTOR_SEAT =
+            ENTITIES.register("bio_reactor_seat", () ->
+                    EntityType.Builder.<BioReactorSeatEntity>of(BioReactorSeatEntity::new, MobCategory.MISC)
+                            .sized(0.01F, 0.01F)
+                            .clientTrackingRange(16)
+                            .updateInterval(4)
+                            .fireImmune()
+                            .build("bio_reactor_seat")
+            );
+
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
     }

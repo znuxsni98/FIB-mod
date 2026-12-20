@@ -429,6 +429,17 @@ public class ModBlocks {
 
 
 
+    /** 生化反应炉（1×3×1 多方块）：放入生物、女仆或玩家无损永续发电。 */
+    public static final RegistryObject<Block> BIO_REACTOR =
+            registryBlock("bio_reactor", () -> new BioReactorBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_PURPLE)
+                            .strength(4.0F, 8.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BioReactorBlock.LIT) ? 12 : 2)));
+
     private static <T extends Block> void registerBlockItems(String name, RegistryObject<T> block) {
         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }

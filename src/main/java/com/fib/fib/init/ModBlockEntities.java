@@ -174,6 +174,16 @@ public class ModBlockEntities {
             );
 
 
+    /** 生化反应炉方块实体。 */
+    public static final RegistryObject<BlockEntityType<BioReactorBlockEntity>>
+            BIO_REACTOR_BE =
+            BLOCK_ENTITIES.register("bio_reactor_be", () ->
+                    BlockEntityType.Builder.of(
+                            BioReactorBlockEntity::new,
+                            ModBlocks.BIO_REACTOR.get()
+                    ).build(null)
+            );
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

@@ -352,5 +352,20 @@
   "entity.fib_mod.cryo_grenade": "冰冻手雷",
   "item.fib_mod.cryo_grenade": "冰冻手雷",
   "item.fib_mod.cryo_cleaner_spawn_egg": "清理者刷怪蛋",
-  "item.fib_mod.fungal_cultist_spawn_egg": "真菌邪教徒刷怪蛋"
+  "item.fib_mod.fungal_cultist_spawn_egg": "真菌邪教徒刷怪蛋",
+  "block.fib_mod.bio_reactor": "生化反应炉",
+  "entity.fib_mod.bio_reactor_seat": "生化反应炉舱位",
+  "advancements.fib_mod.bio_reactor_grid.title": "并入电网",
+  "advancements.fib_mod.bio_reactor_grid.description": "将一名活体生物、女仆或玩家本人接入生化反应炉并开始发电",
+  "fib_mod.gui.goggles.bio_reactor.stats": "生化反应炉状态：",
+  "fib_mod.gui.goggles.bio_reactor.occupant": "并网生物：",
+  "fib_mod.gui.goggles.bio_reactor.empty": "空载",
+  "message.fib_mod.bio_reactor.inserted": "已将 %s 并入电网（+%s FE/t）",
+  "message.fib_mod.bio_reactor.player_connected": "你已并入生化反应炉电网（+%s FE/t），按潜行键退出",
+  "message.fib_mod.bio_reactor.released": "已安全释放舱内生物",
+  "message.fib_mod.bio_reactor.status": "舱内生物：%s（+%s FE/t）| 潜行空手右键可取出",
+  "message.fib_mod.bio_reactor.occupied_player": "玩家 %s 正在舱内并网发电（+%s FE/t）",
+  "message.fib_mod.bio_reactor.too_large": "目标体型过大（宽 %s × 高 %s），反应炉仅支持宽≤1.0且高≤2.5的生物",
+  "message.fib_mod.bio_reactor.invalid_entity": "该目标无法接入生化反应炉",
+  "message.fib_mod.bio_reactor.no_mob_nearby": "反应炉周围 3 格内未发现可装入的生物（也可用栓绳牵引右键装入）"
 }

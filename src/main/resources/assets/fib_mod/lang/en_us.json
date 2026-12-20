@@ -352,5 +352,20 @@
   "entity.fib_mod.cryo_grenade": "Cryo Grenade",
   "item.fib_mod.cryo_grenade": "Cryo Grenade",
   "item.fib_mod.cryo_cleaner_spawn_egg": "Cryo Cleaner Spawn Egg",
-  "item.fib_mod.fungal_cultist_spawn_egg": "Fungal Cultist Spawn Egg"
+  "item.fib_mod.fungal_cultist_spawn_egg": "Fungal Cultist Spawn Egg",
+  "block.fib_mod.bio_reactor": "Bio-Reactor",
+  "entity.fib_mod.bio_reactor_seat": "Bio-Reactor Chamber",
+  "advancements.fib_mod.bio_reactor_grid.title": "Connected to the Grid",
+  "advancements.fib_mod.bio_reactor_grid.description": "Connect a living creature, maid, or yourself into a Bio-Reactor to generate power",
+  "fib_mod.gui.goggles.bio_reactor.stats": "Bio-Reactor Status:",
+  "fib_mod.gui.goggles.bio_reactor.occupant": "Occupant:",
+  "fib_mod.gui.goggles.bio_reactor.empty": "Empty",
+  "message.fib_mod.bio_reactor.inserted": "Connected %s to the grid (+%s FE/t)",
+  "message.fib_mod.bio_reactor.player_connected": "You are connected to the Bio-Reactor (+%s FE/t). Sneak to exit.",
+  "message.fib_mod.bio_reactor.released": "Safely released the occupant",
+  "message.fib_mod.bio_reactor.status": "Occupant: %s (+%s FE/t) | Shift + empty hand to release",
+  "message.fib_mod.bio_reactor.occupied_player": "Player %s is generating power inside (+%s FE/t)",
+  "message.fib_mod.bio_reactor.too_large": "Target too large (W %s x H %s). Max allowed size is 1.0 x 2.5.",
+  "message.fib_mod.bio_reactor.invalid_entity": "This target cannot be connected to the Bio-Reactor",
+  "message.fib_mod.bio_reactor.no_mob_nearby": "No valid mob within 3 blocks (or lead a mob and right-click)"
 }
