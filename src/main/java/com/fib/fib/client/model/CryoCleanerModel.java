@@ -2,169 +2,110 @@ package com.fib.fib.client.model;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.entity.custom.CryoCleanerEntity;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.geom.ModelLayerLocation;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.jetbrains.annotations.NotNull;
+import software.bernie.geckolib.constant.DataTickets;
+import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.model.data.EntityModelData;
 
 /**
- * 清理者 3D 模型（重制版：还原黄色生化防护服、立体护目镜框+透明面罩、双侧滤毒罐、
- * 背部双液氮罐+顶阀+侧软管、腰间发光冰冻手雷、立体护膝与双手平举低温喷射器）。
+ * 清理者 GeckoLib 模型（.geo.json 高精多方块结构 + 512x512 混合 64x 贴图 + 程序化战斗/持枪骨骼动画）。
  */
-public class CryoCleanerModel extends EntityModel<CryoCleanerEntity> {
+public class CryoCleanerModel extends GeoModel<CryoCleanerEntity> {
 
-    public static final ModelLayerLocation LAYER_LOCATION =
-            new ModelLayerLocation(new ResourceLocation(FIBMod.MOD_ID, "cryo_cleaner"), "main");
+    private static final ResourceLocation MODEL =
+            new ResourceLocation(FIBMod.MOD_ID, "geo/entity/cryo_cleaner.geo.json");
+    private static final ResourceLocation TEXTURE =
+            new ResourceLocation(FIBMod.MOD_ID, "textures/entity/custom/cryo_cleaner.png");
+    private static final ResourceLocation ANIMATION =
+            new ResourceLocation(FIBMod.MOD_ID, "animations/entity/cryo_cleaner.animation.json");
 
-    private final ModelPart head;
-    private final ModelPart body;
-    private final ModelPart rightArm;
-    private final ModelPart leftArm;
-    private final ModelPart rightLeg;
-    private final ModelPart leftLeg;
-
-    public CryoCleanerModel(ModelPart root) {
-        this.head = root.getChild("head");
-        this.body = root.getChild("body");
-        this.rightArm = root.getChild("right_arm");
-        this.leftArm = root.getChild("left_arm");
-        this.rightLeg = root.getChild("right_leg");
-        this.leftLeg = root.getChild("left_leg");
-    }
-
-    public static LayerDefinition createBodyLayer() {
-        MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-
-        // 头部（村民比例 8x10x8 + 立体护目镜框 + 防毒面具主鼻 + 双侧滤毒罐）
-        PartDefinition head = root.addOrReplaceChild("head",
-                CubeListBuilder.create()
-                        .texOffs(0, 0).addBox(-4.0F, -10.0F, -4.0F, 8.0F, 10.0F, 8.0F, CubeDeformation.NONE),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
-        head.addOrReplaceChild("visor_frame",
-                CubeListBuilder.create()
-                        .texOffs(32, 0).addBox(-4.0F, -7.2F, -5.2F, 8.0F, 4.0F, 2.0F, new CubeDeformation(0.25F)),
-                PartPose.ZERO);
-        head.addOrReplaceChild("respirator",
-                CubeListBuilder.create()
-                        .texOffs(56, 0).addBox(-2.0F, -4.0F, -6.6F, 4.0F, 4.0F, 3.0F, CubeDeformation.NONE)
-                        .texOffs(72, 0).addBox(-4.2F, -3.5F, -5.8F, 2.0F, 3.0F, 3.0F, CubeDeformation.NONE)
-                        .texOffs(72, 0).mirror().addBox(2.2F, -3.5F, -5.8F, 2.0F, 3.0F, 3.0F, CubeDeformation.NONE),
-                PartPose.ZERO);
-
-        // 躯干 + 背部双液氮罐 + 顶部阀门 + 侧导气管 + 腰间双发光冰冻手雷
-        PartDefinition body = root.addOrReplaceChild("body",
-                CubeListBuilder.create()
-                        .texOffs(0, 20).addBox(-4.0F, 0.0F, -3.0F, 8.0F, 12.0F, 6.0F, CubeDeformation.NONE),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
-        body.addOrReplaceChild("cryo_tanks",
-                CubeListBuilder.create()
-                        .texOffs(32, 20).addBox(-3.6F, 0.8F, 3.0F, 3.0F, 10.0F, 3.0F, CubeDeformation.NONE)
-                        .texOffs(32, 20).addBox(0.6F, 0.8F, 3.0F, 3.0F, 10.0F, 3.0F, CubeDeformation.NONE)
-                        .texOffs(48, 20).addBox(-3.0F, -1.2F, 3.5F, 6.0F, 2.0F, 2.0F, CubeDeformation.NONE)
-                        .texOffs(48, 28).addBox(-4.8F, 7.5F, 2.0F, 2.0F, 4.0F, 2.0F, CubeDeformation.NONE)
-                        .texOffs(48, 28).mirror().addBox(2.8F, 7.5F, 2.0F, 2.0F, 4.0F, 2.0F, CubeDeformation.NONE),
-                PartPose.ZERO);
-        body.addOrReplaceChild("belt_grenades",
-                CubeListBuilder.create()
-                        .texOffs(66, 20).addBox(1.8F, 8.8F, -4.4F, 2.0F, 3.0F, 2.0F, CubeDeformation.NONE)
-                        .texOffs(66, 20).addBox(-3.8F, 8.8F, -4.4F, 2.0F, 3.0F, 2.0F, CubeDeformation.NONE),
-                PartPose.ZERO);
-
-        // 右臂 + 工业低温喷射器（主体黄壳 + 提手 + 结霜方口枪管 + 副管 + 下握把）
-        PartDefinition rightArm = root.addOrReplaceChild("right_arm",
-                CubeListBuilder.create()
-                        .texOffs(0, 40).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F, CubeDeformation.NONE),
-                PartPose.offset(-5.0F, 2.0F, 0.0F));
-        rightArm.addOrReplaceChild("cryo_thrower",
-                CubeListBuilder.create()
-                        .texOffs(40, 56).addBox(-2.0F, -2.0F, -5.5F, 4.0F, 4.0F, 6.0F, CubeDeformation.NONE)
-                        .texOffs(64, 56).addBox(-1.0F, -3.8F, -4.5F, 2.0F, 2.0F, 4.0F, CubeDeformation.NONE)
-                        .texOffs(40, 72).addBox(-1.5F, -1.5F, -10.5F, 3.0F, 3.0F, 5.0F, CubeDeformation.NONE)
-                        .texOffs(60, 72).addBox(-1.0F, 1.5F, -9.2F, 2.0F, 2.0F, 4.0F, CubeDeformation.NONE)
-                        .texOffs(76, 72).addBox(-1.0F, 2.0F, -4.2F, 2.0F, 3.0F, 2.0F, CubeDeformation.NONE),
-                PartPose.offsetAndRotation(-1.0F, 9.5F, -1.5F, 0.95F, 0.0F, 0.0F));
-
-        // 左臂
-        root.addOrReplaceChild("left_arm",
-                CubeListBuilder.create()
-                        .texOffs(0, 40).mirror().addBox(-1.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F, CubeDeformation.NONE),
-                PartPose.offset(5.0F, 2.0F, 0.0F));
-
-        // 双腿 + 立体护膝
-        PartDefinition rightLeg = root.addOrReplaceChild("right_leg",
-                CubeListBuilder.create()
-                        .texOffs(18, 40).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 12.0F, 4.0F, CubeDeformation.NONE),
-                PartPose.offset(-2.0F, 12.0F, 0.0F));
-        rightLeg.addOrReplaceChild("right_kneepad",
-                CubeListBuilder.create()
-                        .texOffs(36, 40).addBox(-2.0F, 3.8F, -2.8F, 4.0F, 3.0F, 1.0F, new CubeDeformation(0.15F)),
-                PartPose.ZERO);
-
-        PartDefinition leftLeg = root.addOrReplaceChild("left_leg",
-                CubeListBuilder.create()
-                        .texOffs(18, 40).mirror().addBox(-2.0F, 0.0F, -2.0F, 4.0F, 12.0F, 4.0F, CubeDeformation.NONE),
-                PartPose.offset(2.0F, 12.0F, 0.0F));
-        leftLeg.addOrReplaceChild("left_kneepad",
-                CubeListBuilder.create()
-                        .texOffs(36, 40).mirror().addBox(-2.0F, 3.8F, -2.8F, 4.0F, 3.0F, 1.0F, new CubeDeformation(0.15F)),
-                PartPose.ZERO);
-
-        return LayerDefinition.create(mesh, 128, 128);
+    @Override
+    public ResourceLocation getModelResource(CryoCleanerEntity animatable) {
+        return MODEL;
     }
 
     @Override
-    public void setupAnim(@NotNull CryoCleanerEntity entity, float limbSwing, float limbSwingAmount,
-                          float ageInTicks, float netHeadYaw, float headPitch) {
-        this.head.yRot = netHeadYaw * ((float) Math.PI / 180.0F);
-        this.head.xRot = headPitch * ((float) Math.PI / 180.0F);
+    public ResourceLocation getTextureResource(CryoCleanerEntity animatable) {
+        return TEXTURE;
+    }
 
-        this.rightLeg.xRot = Mth.cos(limbSwing * 0.6662F) * 1.05F * limbSwingAmount;
-        this.leftLeg.xRot = Mth.cos(limbSwing * 0.6662F + (float) Math.PI) * 1.05F * limbSwingAmount;
+    @Override
+    public ResourceLocation getAnimationResource(CryoCleanerEntity animatable) {
+        return ANIMATION;
+    }
+
+    @Override
+    public void setCustomAnimations(CryoCleanerEntity entity, long instanceId,
+                                    AnimationState<CryoCleanerEntity> state) {
+        super.setCustomAnimations(entity, instanceId, state);
+
+        EntityModelData modelData = state.getData(DataTickets.ENTITY_MODEL_DATA);
+        float headYawRad = modelData != null ? modelData.netHeadYaw() * Mth.DEG_TO_RAD : 0.0F;
+        float headPitchRad = modelData != null ? modelData.headPitch() * Mth.DEG_TO_RAD : 0.0F;
+
+        CoreGeoBone head = getAnimationProcessor().getBone("head");
+        if (head != null) {
+            head.setRotY(headYawRad);
+            head.setRotX(headPitchRad);
+        }
+
+        float partialTick = state.getPartialTick();
+        float limbSwing = entity.walkAnimation.position(partialTick);
+        float limbSwingAmount = entity.walkAnimation.speed(partialTick);
+        float ageInTicks = entity.tickCount + partialTick;
+
+        CoreGeoBone rightLeg = getAnimationProcessor().getBone("right_leg");
+        CoreGeoBone leftLeg = getAnimationProcessor().getBone("left_leg");
+        if (rightLeg != null) {
+            rightLeg.setRotX(Mth.cos(limbSwing * 0.6662F) * 1.0F * limbSwingAmount);
+        }
+        if (leftLeg != null) {
+            leftLeg.setRotX(Mth.cos(limbSwing * 0.6662F + Mth.PI) * 1.0F * limbSwingAmount);
+        }
+
+        CoreGeoBone rightArm = getAnimationProcessor().getBone("right_arm");
+        CoreGeoBone leftArm = getAnimationProcessor().getBone("left_arm");
+        CoreGeoBone gun = getAnimationProcessor().getBone("cryo_thrower");
 
         boolean aiming = entity.isSpraying() || entity.isCleaning();
+        float rightArmX;
         if (aiming) {
-            // 双手持枪平举瞄准，附带喷射震动
             float shake = Mth.sin(ageInTicks * 1.6F) * 0.03F;
-            this.rightArm.xRot = -1.35F + head.xRot * 0.55F + shake;
-            this.rightArm.yRot = 0.12F;
-            this.leftArm.xRot = -1.20F + head.xRot * 0.55F - shake;
-            this.leftArm.yRot = -0.38F;
+            rightArmX = 1.15F + headPitchRad * 0.55F + shake;
+            if (rightArm != null) {
+                rightArm.setRotX(rightArmX);
+                rightArm.setRotY(-0.14F);
+            }
+            if (leftArm != null) {
+                leftArm.setRotX(1.02F + headPitchRad * 0.55F - shake);
+                leftArm.setRotY(0.38F);
+            }
         } else {
-            // 待机/行进时保持双手托枪戒备姿态（不再垂向地面）
             float bob = Mth.cos(limbSwing * 0.6662F) * 0.14F * limbSwingAmount;
-            this.rightArm.xRot = -0.95F + bob;
-            this.rightArm.yRot = 0.14F;
-            this.leftArm.xRot = -0.82F - bob;
-            this.leftArm.yRot = -0.36F;
+            rightArmX = 0.90F + bob;
+            if (rightArm != null) {
+                rightArm.setRotX(rightArmX);
+                rightArm.setRotY(-0.14F);
+            }
+            if (leftArm != null) {
+                leftArm.setRotX(0.80F - bob);
+                leftArm.setRotY(0.38F);
+            }
+        }
+
+        // 反向抵消右臂前举倾角，使低温喷射器枪管始终保持水平正对目标
+        if (gun != null) {
+            gun.setRotX(-rightArmX + (aiming ? headPitchRad * 0.45F : 0.0F));
         }
 
         int throwTicks = entity.getThrowTicks();
-        if (throwTicks > 0) {
+        if (throwTicks > 0 && leftArm != null) {
             float progress = 1.0F - (throwTicks / 12.0F);
-            this.leftArm.xRot = -2.2F + progress * 1.6F;
-            this.leftArm.yRot = 0.0F;
+            leftArm.setRotX(2.1F - progress * 1.6F);
+            leftArm.setRotY(0.0F);
         }
-    }
-
-    @Override
-    public void renderToBuffer(@NotNull PoseStack poseStack, @NotNull VertexConsumer buffer,
-                               int packedLight, int packedOverlay, float r, float g, float b, float a) {
-        this.head.render(poseStack, buffer, packedLight, packedOverlay, r, g, b, a);
-        this.body.render(poseStack, buffer, packedLight, packedOverlay, r, g, b, a);
-        this.rightArm.render(poseStack, buffer, packedLight, packedOverlay, r, g, b, a);
-        this.leftArm.render(poseStack, buffer, packedLight, packedOverlay, r, g, b, a);
-        this.rightLeg.render(poseStack, buffer, packedLight, packedOverlay, r, g, b, a);
-        this.leftLeg.render(poseStack, buffer, packedLight, packedOverlay, r, g, b, a);
     }
 }

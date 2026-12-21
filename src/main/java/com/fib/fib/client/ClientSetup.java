@@ -1,8 +1,6 @@
 package com.fib.fib.client;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.client.model.CryoCleanerModel;
-import com.fib.fib.client.model.FungalCultistModel;
 import com.fib.fib.client.render.block.RuMengDollBlockEntityRenderer;
 import com.fib.fib.client.render.curio.FleshSerumBeltCurioRenderer;
 import com.fib.fib.client.render.custom.nuke.NukeCallerOverlay;
@@ -49,12 +47,6 @@ public class ClientSetup {
                     FleshSerumBeltCurioRenderer::new
             );
         });
-    }
-
-    @SubscribeEvent
-    public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(CryoCleanerModel.LAYER_LOCATION, CryoCleanerModel::createBodyLayer);
-        event.registerLayerDefinition(FungalCultistModel.LAYER_LOCATION, FungalCultistModel::createBodyLayer);
     }
 
     @SubscribeEvent

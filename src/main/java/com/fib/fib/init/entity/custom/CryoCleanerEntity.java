@@ -48,6 +48,12 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -65,7 +71,9 @@ import java.util.UUID;
  *   <li>默认对玩家中立，单名个体累计受到同一玩家 >= 5.0 点伤害时反击并呼叫 16 格内同类群攻。</li>
  * </ul>
  */
-public class CryoCleanerEntity extends PathfinderMob {
+public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
+
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
     private static final EntityDataAccessor<Boolean> DATA_SPRAYING =
             SynchedEntityData.defineId(CryoCleanerEntity.class, EntityDataSerializers.BOOLEAN);
@@ -102,6 +110,18 @@ public class CryoCleanerEntity extends PathfinderMob {
                 .add(Attributes.MOVEMENT_SPEED, 0.30D)
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
                 .add(Attributes.FOLLOW_RANGE, 28.0D);
+    }
+
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "idle_controller", 4, event ->
+                event.setAndContinue(RawAnimation.begin().thenLoop("idle"))));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.geoCache;
     }
 
     @Override

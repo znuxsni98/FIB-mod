@@ -48,6 +48,12 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -62,7 +68,9 @@ import java.util.List;
  *   <li>死亡时变异为 Spore 真菌进化体（被冰冻/寒冷伤害击杀时抑制变异）。</li>
  * </ul>
  */
-public class FungalCultistEntity extends Monster {
+public class FungalCultistEntity extends Monster implements GeoEntity {
+
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
     public static final TagKey<Block> SABOTAGE_TARGETS = TagKey.create(
             Registries.BLOCK, new ResourceLocation(FIBMod.MOD_ID, "cultist_sabotage_targets"));
@@ -103,6 +111,18 @@ public class FungalCultistEntity extends Monster {
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.33D)
                 .add(Attributes.FOLLOW_RANGE, 28.0D);
+    }
+
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "idle_controller", 4, event ->
+                event.setAndContinue(RawAnimation.begin().thenLoop("idle"))));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.geoCache;
     }
 
     @Override
