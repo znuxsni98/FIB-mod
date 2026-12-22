@@ -367,5 +367,19 @@
   "message.fib_mod.bio_reactor.occupied_player": "玩家 %s 正在舱内并网发电（+%s FE/t）",
   "message.fib_mod.bio_reactor.too_large": "目标体型过大（宽 %s × 高 %s），反应炉仅支持宽≤1.0且高≤2.5的生物",
   "message.fib_mod.bio_reactor.invalid_entity": "该目标无法接入生化反应炉",
-  "message.fib_mod.bio_reactor.no_mob_nearby": "反应炉周围 3 格内未发现可装入的生物（也可用栓绳牵引右键装入）"
+  "message.fib_mod.bio_reactor.no_mob_nearby": "反应炉周围 3 格内未发现可装入的生物（也可用栓绳牵引右键装入）",
+  "block.fib_mod.cryo_bomb": "冰冻炸弹",
+  "entity.fib_mod.cryo_shrapnel": "冰冻破片",
+  "container.fib_mod.cryo_bomb": "冰冻炸弹控制终端",
+  "gui.fib_mod.cryo_bomb.status_standby": "[待机]",
+  "gui.fib_mod.cryo_bomb.status_armed": "[已武装]",
+  "gui.fib_mod.cryo_bomb.arm": "启动引信",
+  "gui.fib_mod.cryo_bomb.abort": "中止倒计时",
+  "gui.fib_mod.cryo_bomb.detonate_now": "立即引爆",
+  "gui.fib_mod.cryo_bomb.detonate_confirm": "确认引爆!",
+  "gui.fib_mod.cryo_bomb.redstone_on": "红石触发: 开",
+  "gui.fib_mod.cryo_bomb.redstone_off": "红石触发: 关",
+  "gui.fib_mod.cryo_bomb.spec_blast": "冰封: 16格 | 降雪: 32格 | 破片: 16枚(15心)",
+  "gui.fib_mod.cryo_bomb.spec_temp1": "核心 0-8格: -60°C  |  靠中心 8-16格: -40°C",
+  "gui.fib_mod.cryo_bomb.spec_temp2": "靠里 16-24格: -20°C |  边缘 24-32格: +5°C"
 }

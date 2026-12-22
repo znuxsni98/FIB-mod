@@ -1,0 +1,540 @@
+package com.fib.fib.init.blockentity;
+
+import com.fib.fib.compat.sporecold.CryoBombColdZoneManager;
+import com.fib.fib.compat.sporecold.SporeColdManager;
+import com.fib.fib.gui.container.menu.CryoBombMenu;
+import com.fib.fib.init.ModBlockEntities;
+import com.fib.fib.init.block.custom.CryoBombBlock;
+import com.fib.fib.init.effect.ModEffects;
+import com.fib.fib.init.entity.custom.CryoShrapnelEntity;
+import com.fib.fib.miscellaneous.turret.TurretSporeCompat;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * 冰冻炸弹方块实体。
+ * <p>核心引爆效果：</p>
+ * <ul>
+ *   <li>破坏威力等同于闪电苦力怕（{@code 6.0F}）；</li>
+ *   <li>爆心 1 个区块（16 格）内深度冰封 + 净化 Spore 真菌方块；</li>
+ *   <li>半径 2 个区块（32 格）内产生渐薄积雪并冻结水面；</li>
+ *   <li>向四周抛射 16 枚高速冰冻破片（每枚命中造成 30.0F / 15 颗心伤害）；</li>
+ *   <li>按距离分 4 档施加递减冰冻伤害与冰冻 Buff 时长；</li>
+ *   <li>登记 5 分钟 LSO 环境低温场（室温 20°C 基准下：中心 -60°C / 靠中心 -40°C / 靠里 -20°C / 边缘 +5°C）。</li>
+ * </ul>
+ */
+public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
+
+    public static final int DATA_COUNT = 4;
+    public static final int DATA_COUNTDOWN_SECONDS = 0;
+    public static final int DATA_ARMED = 1;
+    public static final int DATA_REMAINING_TICKS = 2;
+    public static final int DATA_REDSTONE_ENABLED = 3;
+
+    public static final int MIN_COUNTDOWN_SECONDS = 3;
+    public static final int MAX_COUNTDOWN_SECONDS = 120;
+
+    /** 与原版闪电苦力怕一致的爆炸威力（3 * 2 = 6.0F）。 */
+    public static final float BLAST_POWER = 6.0F;
+    /** 深度冰封半径（1 个区块 = 16 格）。 */
+    public static final int FREEZE_RADIUS = 16;
+    /** 降雪与低温场半径（2 个区块 = 32 格）。 */
+    public static final int SNOW_RADIUS = 32;
+    /** 破片数量。 */
+    public static final int SHRAPNEL_COUNT = 16;
+
+    private int countdownSeconds = 10;
+    private boolean armed = false;
+    private int remainingTicks = 0;
+    private boolean redstoneEnabled = true;
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case DATA_COUNTDOWN_SECONDS -> countdownSeconds;
+                case DATA_ARMED -> armed ? 1 : 0;
+                case DATA_REMAINING_TICKS -> remainingTicks;
+                case DATA_REDSTONE_ENABLED -> redstoneEnabled ? 1 : 0;
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {
+            switch (index) {
+                case DATA_COUNTDOWN_SECONDS -> countdownSeconds = Mth.clamp(value, MIN_COUNTDOWN_SECONDS, MAX_COUNTDOWN_SECONDS);
+                case DATA_ARMED -> armed = value != 0;
+                case DATA_REMAINING_TICKS -> remainingTicks = Math.max(0, value);
+                case DATA_REDSTONE_ENABLED -> redstoneEnabled = value != 0;
+                default -> {
+                }
+            }
+        }
+
+        @Override
+        public int getCount() {
+            return DATA_COUNT;
+        }
+    };
+
+    public CryoBombBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.CRYO_BOMB_BE.get(), pos, state);
+    }
+
+    public ContainerData getData() {
+        return data;
+    }
+
+    public boolean isArmed() {
+        return armed;
+    }
+
+    public boolean isRedstoneEnabled() {
+        return redstoneEnabled;
+    }
+
+    public void setCountdownSeconds(int seconds) {
+        if (armed) return;
+        this.countdownSeconds = Mth.clamp(seconds, MIN_COUNTDOWN_SECONDS, MAX_COUNTDOWN_SECONDS);
+        setChanged();
+    }
+
+    public void adjustCountdownSeconds(int delta) {
+        setCountdownSeconds(this.countdownSeconds + delta);
+    }
+
+    public void toggleRedstoneEnabled() {
+        this.redstoneEnabled = !this.redstoneEnabled;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(),
+                    SoundSource.BLOCKS, 0.6F, redstoneEnabled ? 1.2F : 0.85F);
+        }
+    }
+
+    public void arm(@Nullable Player player) {
+        if (armed || level == null || level.isClientSide) return;
+        this.armed = true;
+        this.remainingTicks = this.countdownSeconds * 20;
+        syncArmedBlockState(true);
+        setChanged();
+        level.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE,
+                SoundSource.BLOCKS, 1.1F, 1.35F);
+    }
+
+    public void disarm() {
+        if (!armed || level == null || level.isClientSide) return;
+        this.armed = false;
+        this.remainingTicks = 0;
+        syncArmedBlockState(false);
+        setChanged();
+        level.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE,
+                SoundSource.BLOCKS, 1.0F, 0.9F);
+    }
+
+    public void detonateNow() {
+        if (level instanceof ServerLevel sl) {
+            this.armed = false;
+            this.remainingTicks = 0;
+            executeDetonation(sl, worldPosition);
+        }
+    }
+
+    private void syncArmedBlockState(boolean isArmed) {
+        if (level == null) return;
+        BlockState state = getBlockState();
+        if (state.hasProperty(CryoBombBlock.ARMED) && state.getValue(CryoBombBlock.ARMED) != isArmed) {
+            level.setBlock(worldPosition, state.setValue(CryoBombBlock.ARMED, isArmed), Block.UPDATE_ALL);
+        }
+    }
+
+    // ==================== 服务端倒计时 Tick ====================
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, CryoBombBlockEntity be) {
+        if (level.isClientSide || !be.armed) return;
+
+        be.remainingTicks--;
+
+        // 随剩余时间加快的战术警报蜂鸣与液氮泄压粒子
+        int interval = be.remainingTicks > 100 ? 20 : (be.remainingTicks > 40 ? 10 : 4);
+        if (be.remainingTicks > 0 && be.remainingTicks % interval == 0) {
+            float pitch = be.remainingTicks > 100 ? 1.0F : (be.remainingTicks > 40 ? 1.4F : 1.85F);
+            level.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(),
+                    SoundSource.BLOCKS, 1.2F, pitch);
+            if (level instanceof ServerLevel sl) {
+                int count = be.remainingTicks <= 40 ? 12 : 5;
+                sl.sendParticles(ParticleTypes.SNOWFLAKE,
+                        pos.getX() + 0.5, pos.getY() + 0.75, pos.getZ() + 0.5,
+                        count, 0.35, 0.25, 0.35, 0.04);
+                if (be.remainingTicks <= 40) {
+                    sl.sendParticles(ParticleTypes.CLOUD,
+                            pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5,
+                            6, 0.4, 0.2, 0.4, 0.03);
+                }
+            }
+        }
+
+        if (be.remainingTicks <= 0) {
+            be.armed = false;
+            if (level instanceof ServerLevel sl) {
+                executeDetonation(sl, pos);
+            }
+        }
+    }
+
+    // ==================== 核心引爆逻辑 ====================
+
+    public static void executeDetonation(ServerLevel level, BlockPos pos) {
+        // 先移除自身，避免爆炸连锁回调死循环
+        if (level.getBlockState(pos).getBlock() instanceof CryoBombBlock) {
+            level.removeBlock(pos, false);
+        }
+
+        double cx = pos.getX() + 0.5D;
+        double cy = pos.getY() + 0.5D;
+        double cz = pos.getZ() + 0.5D;
+        Vec3 center = new Vec3(cx, cy, cz);
+
+        // 1. 闪电苦力怕级别方块破坏爆炸（6.0F）
+        level.explode(null, cx, cy, cz, BLAST_POWER, Level.ExplosionInteraction.TNT);
+
+        // 2. 半径 1 个区块（16 格）内深度冰封 + 净化 Spore 真菌方块
+        freezeCoreZone(level, pos);
+        TurretSporeCompat.purifyBlocksOnly(level, center, FREEZE_RADIUS);
+
+        // 3. 半径 2 个区块（32 格）内产生渐薄积雪与冻结露天水面
+        generateOuterSnowZone(level, pos);
+
+        // 4. 按距离施加分级冰冻伤害与冰冻 Buff 时长
+        applyDistanceGradedFreezeDamage(level, center);
+
+        // 5. 向四周高速抛射 16 枚冰冻破片（单枚约 15 颗心伤害）
+        spawnCryoShrapnel(level, cx, cy + 0.35D, cz);
+
+        // 6. 登记 5 分钟 LSO 环境低温场（中心 -60°C / 靠中心 -40°C / 靠里 -20°C / 边缘 +5°C）
+        CryoBombColdZoneManager.registerZone(level, pos, CryoBombColdZoneManager.DEFAULT_DURATION_TICKS);
+
+        // 7. 声效与爆发寒潮粒子
+        spawnDetonationEffects(level, cx, cy, cz);
+    }
+
+    /**
+     * 爆心 1 个区块（16 格）内深度冰封：冻结水/岩浆、扑灭火焰、地表凝冰覆厚雪。
+     */
+    private static void freezeCoreZone(ServerLevel level, BlockPos origin) {
+        RandomSource rand = level.getRandom();
+        int r = FREEZE_RADIUS;
+        int r2 = r * r;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int horiz2 = dx * dx + dz * dz;
+                if (horiz2 > r2) continue;
+
+                for (int dy = -10; dy <= 12; dy++) {
+                    int dist2 = horiz2 + dy * dy;
+                    if (dist2 > r2) continue;
+
+                    cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                    if (!level.isLoaded(cursor)) continue;
+
+                    BlockState state = level.getBlockState(cursor);
+                    if (state.isAir()) continue;
+
+                    double dist = Math.sqrt(dist2);
+
+                    if (state.is(Blocks.WATER)) {
+                        Block iceType = dist <= 6.0D ? Blocks.BLUE_ICE
+                                : (dist <= 11.0D ? Blocks.PACKED_ICE : Blocks.ICE);
+                        level.setBlock(cursor, iceType.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    } else if (state.is(Blocks.LAVA)) {
+                        Block cooled = state.getFluidState().isSource() ? Blocks.OBSIDIAN : Blocks.COBBLESTONE;
+                        level.setBlock(cursor, cooled.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    } else if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) {
+                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    } else if (state.is(Blocks.MAGMA_BLOCK)) {
+                        level.setBlock(cursor, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    } else if (state.is(BlockTags.FLOWERS) || state.is(Blocks.GRASS)
+                            || state.is(Blocks.TALL_GRASS) || state.is(Blocks.FERN)
+                            || state.is(Blocks.LARGE_FERN)) {
+                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    } else if (state.isSolidRender(level, cursor)) {
+                        BlockPos above = cursor.above();
+                        BlockState aboveState = level.getBlockState(above);
+                        if (aboveState.isAir() || aboveState.is(Blocks.SNOW)) {
+                            // 内核地表部分凝结成浮冰/雪块
+                            if (dist <= 10.0D && (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT)
+                                    || state.is(Blocks.MYCELIUM) || state.is(Blocks.PODZOL)
+                                    || state.is(Blocks.SAND))) {
+                                float iceChance = dist <= 6.0D ? 0.45F : 0.20F;
+                                if (rand.nextFloat() < iceChance) {
+                                    Block crust = rand.nextFloat() < 0.55F ? Blocks.PACKED_ICE : Blocks.SNOW_BLOCK;
+                                    level.setBlock(cursor, crust.defaultBlockState(), Block.UPDATE_CLIENTS);
+                                }
+                            }
+
+                            // 表面堆积厚雪层
+                            if (Blocks.SNOW.defaultBlockState().canSurvive(level, above)) {
+                                int layers = dist <= 6.0D ? (3 + rand.nextInt(4))
+                                        : (dist <= 12.0D ? (2 + rand.nextInt(3)) : (1 + rand.nextInt(2)));
+                                if (aboveState.is(Blocks.SNOW)) {
+                                    layers = Math.max(layers, aboveState.getValue(SnowLayerBlock.LAYERS));
+                                }
+                                level.setBlock(above, Blocks.SNOW.defaultBlockState()
+                                        .setValue(SnowLayerBlock.LAYERS, Mth.clamp(layers, 1, 8)), Block.UPDATE_CLIENTS);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 半径 2 个区块（32 格）内产生雪层与水面结冰（16–32 格渐薄过渡）。
+     */
+    private static void generateOuterSnowZone(ServerLevel level, BlockPos origin) {
+        RandomSource rand = level.getRandom();
+        int outerR = SNOW_RADIUS;
+        int outerR2 = outerR * outerR;
+        int innerR2 = FREEZE_RADIUS * FREEZE_RADIUS;
+
+        for (int dx = -outerR; dx <= outerR; dx++) {
+            for (int dz = -outerR; dz <= outerR; dz++) {
+                int horiz2 = dx * dx + dz * dz;
+                if (horiz2 > outerR2 || horiz2 <= innerR2) continue;
+
+                double dist = Math.sqrt(horiz2);
+                // 最外圈 28–32 格自然羽化过渡
+                if (dist > 28.0D && rand.nextFloat() > 0.72F) continue;
+
+                int wx = origin.getX() + dx;
+                int wz = origin.getZ() + dz;
+                if (!level.isLoaded(new BlockPos(wx, origin.getY(), wz))) continue;
+
+                // 优先取地表高度，同时兼顾爆心附近高度层（室内/洞穴也能落雪）
+                int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz);
+                BlockPos targetSurface = null;
+                if (Math.abs(topY - origin.getY()) <= 20) {
+                    targetSurface = new BlockPos(wx, topY, wz);
+                } else {
+                    for (int dy = 10; dy >= -10; dy--) {
+                        BlockPos check = new BlockPos(wx, origin.getY() + dy, wz);
+                        BlockState st = level.getBlockState(check);
+                        BlockState below = level.getBlockState(check.below());
+                        if ((st.isAir() || st.is(Blocks.SNOW)) && !below.isAir()) {
+                            targetSurface = check;
+                            break;
+                        }
+                    }
+                }
+
+                if (targetSurface == null) continue;
+
+                BlockPos belowPos = targetSurface.below();
+                BlockState belowState = level.getBlockState(belowPos);
+                if (belowState.is(Blocks.WATER)) {
+                    level.setBlock(belowPos, Blocks.ICE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    continue;
+                }
+
+                BlockState surfState = level.getBlockState(targetSurface);
+                if (surfState.is(Blocks.FIRE) || surfState.is(Blocks.SOUL_FIRE)) {
+                    level.setBlock(targetSurface, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    surfState = Blocks.AIR.defaultBlockState();
+                }
+
+                if ((surfState.isAir() || surfState.is(Blocks.SNOW))
+                        && Blocks.SNOW.defaultBlockState().canSurvive(level, targetSurface)) {
+                    int layers = dist <= 22.0D ? (1 + rand.nextInt(3))
+                            : (dist <= 28.0D ? (1 + rand.nextInt(2)) : 1);
+                    if (surfState.is(Blocks.SNOW)) {
+                        layers = Math.max(layers, surfState.getValue(SnowLayerBlock.LAYERS));
+                    }
+                    level.setBlock(targetSurface, Blocks.SNOW.defaultBlockState()
+                            .setValue(SnowLayerBlock.LAYERS, Mth.clamp(layers, 1, 8)), Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+    }
+
+    /**
+     * 按距离分 4 档施加递减冰冻伤害与冰冻 Buff 时长。
+     */
+    private static void applyDistanceGradedFreezeDamage(ServerLevel level, Vec3 center) {
+        AABB box = new AABB(center, center).inflate(SNOW_RADIUS);
+        List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
+
+        for (LivingEntity entity : entities) {
+            double dist = entity.position().distanceTo(center);
+            if (dist > SNOW_RADIUS) continue;
+
+            float freezeDamage;
+            int freezingTicks;
+            int freezingAmp;
+            int slowTicks;
+            int slowAmp;
+            int frozenTicksAdd;
+            int sporeStacks;
+
+            if (dist <= 8.0D) {
+                // 核心区（-60°C）
+                freezeDamage = 24.0F;
+                freezingTicks = 600; // 30s
+                freezingAmp = 2;
+                slowTicks = 400;
+                slowAmp = 2;
+                frozenTicksAdd = 420;
+                sporeStacks = 2;
+            } else if (dist <= 16.0D) {
+                // 靠中心区（-40°C）
+                freezeDamage = 16.0F;
+                freezingTicks = 400; // 20s
+                freezingAmp = 1;
+                slowTicks = 300;
+                slowAmp = 1;
+                frozenTicksAdd = 300;
+                sporeStacks = 1;
+            } else if (dist <= 24.0D) {
+                // 靠里区（-20°C）
+                freezeDamage = 8.0F;
+                freezingTicks = 240; // 12s
+                freezingAmp = 0;
+                slowTicks = 200;
+                slowAmp = 0;
+                frozenTicksAdd = 180;
+                sporeStacks = 1;
+            } else {
+                // 边缘区（+5°C）
+                freezeDamage = 3.0F;
+                freezingTicks = 120; // 6s
+                freezingAmp = 0;
+                slowTicks = 100;
+                slowAmp = 0;
+                frozenTicksAdd = 100;
+                sporeStacks = 0;
+            }
+
+            // 先清零短暂无敌帧，确保爆炸之后的极寒冲击伤害完整结算
+            entity.invulnerableTime = 0;
+            entity.hurt(level.damageSources().freeze(), freezeDamage);
+            entity.setTicksFrozen(Math.min(entity.getTicksRequiredToFreeze() + 450,
+                    entity.getTicksFrozen() + frozenTicksAdd));
+            entity.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), freezingTicks, freezingAmp));
+            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slowTicks, slowAmp));
+
+            for (int s = 0; s < sporeStacks; s++) {
+                SporeColdManager.applyCryoRocketFrostbite(entity);
+            }
+        }
+    }
+
+    /**
+     * 径向抛射 16 枚高速冰冻破片（双仰角环：10 枚平射 + 6 枚高抛）。
+     */
+    private static void spawnCryoShrapnel(ServerLevel level, double cx, double cy, double cz) {
+        RandomSource rand = level.getRandom();
+        int lowRing = 10;
+        int highRing = SHRAPNEL_COUNT - lowRing;
+
+        for (int i = 0; i < lowRing; i++) {
+            double yaw = (Math.PI * 2.0D * i) / lowRing + (rand.nextDouble() - 0.5D) * 0.25D;
+            double pitch = 0.08D + rand.nextDouble() * 0.22D;
+            double speed = 1.25D + rand.nextDouble() * 0.40D;
+            spawnOneShrapnel(level, cx, cy, cz, yaw, pitch, speed);
+        }
+
+        for (int i = 0; i < highRing; i++) {
+            double yaw = (Math.PI * 2.0D * i) / highRing + 0.32D + (rand.nextDouble() - 0.5D) * 0.28D;
+            double pitch = 0.34D + rand.nextDouble() * 0.28D;
+            double speed = 1.10D + rand.nextDouble() * 0.35D;
+            spawnOneShrapnel(level, cx, cy + 0.2D, cz, yaw, pitch, speed);
+        }
+    }
+
+    private static void spawnOneShrapnel(ServerLevel level, double cx, double cy, double cz,
+                                         double yaw, double pitch, double speed) {
+        double vx = Math.cos(yaw) * Math.cos(pitch);
+        double vy = Math.sin(pitch);
+        double vz = Math.sin(yaw) * Math.cos(pitch);
+
+        CryoShrapnelEntity shrapnel = new CryoShrapnelEntity(
+                level, cx + vx * 0.75D, cy + vy * 0.4D, cz + vz * 0.75D);
+        shrapnel.setDeltaMovement(vx * speed, vy * speed, vz * speed);
+        level.addFreshEntity(shrapnel);
+    }
+
+    private static void spawnDetonationEffects(ServerLevel level, double cx, double cy, double cz) {
+        level.playSound(null, cx, cy, cz, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4.0F, 0.75F);
+        level.playSound(null, cx, cy, cz, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 3.5F, 0.6F);
+        level.playSound(null, cx, cy, cz, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.BLOCKS, 3.0F, 0.55F);
+
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy + 0.5, cz, 3, 1.5, 1.0, 1.5, 0.0);
+        level.sendParticles(ParticleTypes.SNOWFLAKE, cx, cy + 1.0, cz, 260, 8.0, 4.0, 8.0, 0.22);
+        level.sendParticles(ParticleTypes.CLOUD, cx, cy + 1.0, cz, 140, 7.0, 3.0, 7.0, 0.16);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy + 0.8, cz, 60, 4.0, 2.0, 4.0, 0.25);
+    }
+
+    // ==================== NBT & MenuProvider ====================
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putInt("CountdownSeconds", countdownSeconds);
+        tag.putBoolean("Armed", armed);
+        tag.putInt("RemainingTicks", remainingTicks);
+        tag.putBoolean("RedstoneEnabled", redstoneEnabled);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("CountdownSeconds")) {
+            countdownSeconds = Mth.clamp(tag.getInt("CountdownSeconds"), MIN_COUNTDOWN_SECONDS, MAX_COUNTDOWN_SECONDS);
+        }
+        armed = tag.getBoolean("Armed");
+        remainingTicks = Math.max(0, tag.getInt("RemainingTicks"));
+        redstoneEnabled = !tag.contains("RedstoneEnabled") || tag.getBoolean("RedstoneEnabled");
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("container.fib_mod.cryo_bomb");
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory inv, Player player) {
+        return new CryoBombMenu(id, inv, this, this.data);
+    }
+}

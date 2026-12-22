@@ -460,11 +460,9 @@ public final class SporeColdManager {
 
     private static double getCryoZoneTempDelta(Level level, Vec3 pos) {
         List<CryoZone> zones = CRYO_ZONES.get(level.dimension());
-        if (zones == null || zones.isEmpty()) {
-            return 0.0D;
-        }
         long now = level.getGameTime();
         double totalDelta = 0.0D;
+        if (zones != null && !zones.isEmpty())
         for (CryoZone zone : zones) {
             if (now >= zone.expireTick) continue;
             double distSqr = pos.distanceToSqr(zone.center);
@@ -477,8 +475,12 @@ public final class SporeColdManager {
             double smoothTime = Math.min(1.0D, timeFactor * 1.5D);
             totalDelta += zone.peakTempDrop * distFactor * smoothTime;
         }
+        // 若未启用 LSO 动态温度代理，则将冰冻炸弹低温场同步折算给 Spore 真菌低温判定
+        if (!CryoBombColdZoneManager.isLsoProxyInstalled()) {
+            totalDelta += CryoBombColdZoneManager.getTemperatureDelta(level, BlockPos.containing(pos));
+        }
         // 多发叠加设合理下限，防止极端溢出
-        return Math.max(-45.0D, totalDelta);
+        return Math.max(-90.0D, totalDelta);
     }
 
     /**

@@ -17,6 +17,7 @@
     "fib_mod:rtg",
     "fib_mod:solar_panel",
     "fib_mod:rotating_warning_light",
-    "fib_mod:chain_link_fence"
+    "fib_mod:chain_link_fence",
+    "fib_mod:cryo_bomb"
   ]
 }

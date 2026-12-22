@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "armed=false,facing=north": {
+      "model": "fib_mod:block/cryo_bomb"
+    },
+    "armed=true,facing=north": {
+      "model": "fib_mod:block/cryo_bomb_armed"
+    },
+    "armed=false,facing=east": {
+      "model": "fib_mod:block/cryo_bomb",
+      "y": 90
+    },
+    "armed=true,facing=east": {
+      "model": "fib_mod:block/cryo_bomb_armed",
+      "y": 90
+    },
+    "armed=false,facing=south": {
+      "model": "fib_mod:block/cryo_bomb",
+      "y": 180
+    },
+    "armed=true,facing=south": {
+      "model": "fib_mod:block/cryo_bomb_armed",
+      "y": 180
+    },
+    "armed=false,facing=west": {
+      "model": "fib_mod:block/cryo_bomb",
+      "y": 270
+    },
+    "armed=true,facing=west": {
+      "model": "fib_mod:block/cryo_bomb_armed",
+      "y": 270
+    }
+  }
+}

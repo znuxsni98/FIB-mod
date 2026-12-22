@@ -82,6 +82,11 @@ public class ClientSetup {
         );
 
         event.registerEntityRenderer(
+                ModEntities.CRYO_SHRAPNEL.get(),
+                com.fib.fib.client.render.entity.CryoShrapnelRenderer::new
+        );
+
+        event.registerEntityRenderer(
                 ModEntities.BIO_REACTOR_SEAT.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new
         );
@@ -167,5 +172,7 @@ public class ClientSetup {
                 com.fib.fib.gui.container.screen.TurretScreen::new);
         MenuScreens.register(ModMenuTypes.RADIO_MENU.get(),
                 com.fib.fib.gui.container.screen.RadioScreen::new);
+        MenuScreens.register(ModMenuTypes.CRYO_BOMB_MENU.get(),
+                com.fib.fib.gui.container.screen.CryoBombScreen::new);
     }
 }

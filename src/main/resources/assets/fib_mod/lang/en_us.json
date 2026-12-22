@@ -367,5 +367,19 @@
   "message.fib_mod.bio_reactor.occupied_player": "Player %s is generating power inside (+%s FE/t)",
   "message.fib_mod.bio_reactor.too_large": "Target too large (W %s x H %s). Max allowed size is 1.0 x 2.5.",
   "message.fib_mod.bio_reactor.invalid_entity": "This target cannot be connected to the Bio-Reactor",
-  "message.fib_mod.bio_reactor.no_mob_nearby": "No valid mob within 3 blocks (or lead a mob and right-click)"
+  "message.fib_mod.bio_reactor.no_mob_nearby": "No valid mob within 3 blocks (or lead a mob and right-click)",
+  "block.fib_mod.cryo_bomb": "Cryo Bomb",
+  "entity.fib_mod.cryo_shrapnel": "Cryo Shrapnel",
+  "container.fib_mod.cryo_bomb": "Cryo Bomb Terminal",
+  "gui.fib_mod.cryo_bomb.status_standby": "[STANDBY]",
+  "gui.fib_mod.cryo_bomb.status_armed": "[ARMED]",
+  "gui.fib_mod.cryo_bomb.arm": "Arm Fuse",
+  "gui.fib_mod.cryo_bomb.abort": "Abort Countdown",
+  "gui.fib_mod.cryo_bomb.detonate_now": "Detonate Now",
+  "gui.fib_mod.cryo_bomb.detonate_confirm": "CONFIRM BLAST!",
+  "gui.fib_mod.cryo_bomb.redstone_on": "Redstone: ON",
+  "gui.fib_mod.cryo_bomb.redstone_off": "Redstone: OFF",
+  "gui.fib_mod.cryo_bomb.spec_blast": "Freeze: 16m | Snow: 32m | Shrapnel: 16x (15♥)",
+  "gui.fib_mod.cryo_bomb.spec_temp1": "Core 0-8m: -60°C | Inner 8-16m: -40°C",
+  "gui.fib_mod.cryo_bomb.spec_temp2": "Mid 16-24m: -20°C | Edge 24-32m: +5°C"
 }

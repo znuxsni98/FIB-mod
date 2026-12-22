@@ -143,6 +143,18 @@ public class ModEntities {
                             .build("bio_reactor_seat")
             );
 
+    /** 冰冻炸弹高速冰钢破片（单枚 15 颗心伤害）。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.CryoShrapnelEntity>> CRYO_SHRAPNEL =
+            ENTITIES.register("cryo_shrapnel", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.CryoShrapnelEntity>of(
+                                    com.fib.fib.init.entity.custom.CryoShrapnelEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.3F, 0.3F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .build("cryo_shrapnel")
+            );
+
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
     }

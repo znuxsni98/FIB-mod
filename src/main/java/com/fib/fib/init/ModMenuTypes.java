@@ -89,6 +89,14 @@ public class ModMenuTypes {
                     com.fib.fib.gui.container.menu.RadioMenu::new
             );
 
+    /** 冰冻炸弹战术控制终端界面。 */
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.CryoBombMenu>>
+            CRYO_BOMB_MENU =
+            registerMenuType(
+                    "cryo_bomb_menu",
+                    com.fib.fib.gui.container.menu.CryoBombMenu::new
+            );
+
     //endregion
 
     /**

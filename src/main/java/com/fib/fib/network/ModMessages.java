@@ -264,6 +264,13 @@ public class ModMessages {
                 .encoder(com.fib.fib.interaction.network.BlockInteractionStateS2CPacket::encode)
                 .consumerMainThread(com.fib.fib.interaction.network.BlockInteractionStateS2CPacket::handle)
                 .add();
+
+        // ---------- 冰冻炸弹控制终端 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.CryoBombActionPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.CryoBombActionPacket::new)
+                .encoder(com.fib.fib.network.packet.CryoBombActionPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.CryoBombActionPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

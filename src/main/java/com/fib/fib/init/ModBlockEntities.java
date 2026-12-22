@@ -184,6 +184,16 @@ public class ModBlockEntities {
                     ).build(null)
             );
 
+    /** 冰冻炸弹方块实体。 */
+    public static final RegistryObject<BlockEntityType<CryoBombBlockEntity>>
+            CRYO_BOMB_BE =
+            BLOCK_ENTITIES.register("cryo_bomb_be", () ->
+                    BlockEntityType.Builder.of(
+                            CryoBombBlockEntity::new,
+                            ModBlocks.CRYO_BOMB.get()
+                    ).build(null)
+            );
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

@@ -440,6 +440,17 @@ public class ModBlocks {
                             .noOcclusion()
                             .lightLevel(state -> state.getValue(BioReactorBlock.LIT) ? 12 : 2)));
 
+    /** 冰冻炸弹：右键打开战术终端配置倒计时，引爆后冰封 16 格、降雪 32 格、抛射 16 枚破片并生成 LSO 低温场。 */
+    public static final RegistryObject<Block> CRYO_BOMB =
+            registryBlock("cryo_bomb", () -> new com.fib.fib.init.block.custom.CryoBombBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.ICE)
+                            .strength(3.0F, 4.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.CryoBombBlock.ARMED) ? 10 : 3)));
+
     private static <T extends Block> void registerBlockItems(String name, RegistryObject<T> block) {
         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }
