@@ -137,7 +137,7 @@ public final class MindControlManager {
         boolean isGolem = target instanceof IronGolem || target instanceof SnowGolem;
         if (!isGolem) {
             // 模组炮塔与机械单位免疫
-            if (target instanceof AbstractTurretEntity) {
+            if ((Entity) target instanceof AbstractTurretEntity) {
                 return false;
             }
             if (target instanceof ArmorStand) {
