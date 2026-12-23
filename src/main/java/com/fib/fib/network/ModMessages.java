@@ -271,6 +271,19 @@ public class ModMessages {
                 .encoder(com.fib.fib.network.packet.CryoBombActionPacket::toBytes)
                 .consumerMainThread(com.fib.fib.network.packet.CryoBombActionPacket::handle)
                 .add();
+
+        // ---------- 心灵控制仪 ----------
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.SyncMindControlStatePacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.network.packet.SyncMindControlStatePacket::new)
+                .encoder(com.fib.fib.network.packet.SyncMindControlStatePacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.SyncMindControlStatePacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.network.packet.MindControlActionPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.network.packet.MindControlActionPacket::new)
+                .encoder(com.fib.fib.network.packet.MindControlActionPacket::toBytes)
+                .consumerMainThread(com.fib.fib.network.packet.MindControlActionPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

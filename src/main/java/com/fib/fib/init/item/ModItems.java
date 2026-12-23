@@ -53,6 +53,11 @@ public class ModItems {
     public static final RegistryObject<Item> CRYO_GRENADE =
             ITEMS.register("cryo_grenade", () -> new CryoGrenadeItem(new Item.Properties().stacksTo(16)));
 
+    /** 红警尤里的复仇：心灵控制仪（手持物品形态）。 */
+    public static final RegistryObject<Item> PSYCHIC_DOMINATOR =
+            ITEMS.register("psychic_dominator", () -> new com.fib.fib.init.item.custom.PsychicDominatorItem(
+                    new Item.Properties().stacksTo(1)));
+
     /** 清理者刷怪蛋（防护服黄 + 冰蓝）。 */
     public static final RegistryObject<Item> CRYO_CLEANER_SPAWN_EGG =
             ITEMS.register("cryo_cleaner_spawn_egg", () -> new ForgeSpawnEggItem(

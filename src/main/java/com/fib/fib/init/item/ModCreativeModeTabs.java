@@ -30,6 +30,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.ICE_BALL.get());
                         pOutput.accept(ModItems.COAL_BALL.get());
                         pOutput.accept(ModItems.CRYO_GRENADE.get());
+                        pOutput.accept(ModItems.PSYCHIC_DOMINATOR.get());
                         pOutput.accept(ModItems.CRYO_CLEANER_SPAWN_EGG.get());
                         pOutput.accept(ModItems.FUNGAL_CULTIST_SPAWN_EGG.get());
                         pOutput.accept(ModItems.GRAPPLING_HOOK_GUN.get());
