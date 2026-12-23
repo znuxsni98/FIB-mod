@@ -25,10 +25,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.SnowGolem;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -141,9 +138,6 @@ public final class MindControlManager {
         if (!isGolem) {
             // 模组炮塔与机械单位免疫
             if (target instanceof AbstractTurretEntity) {
-                return false;
-            }
-            if (target instanceof EnderDragon || target instanceof WitherBoss || target instanceof Warden) {
                 return false;
             }
             if (target instanceof ArmorStand) {
