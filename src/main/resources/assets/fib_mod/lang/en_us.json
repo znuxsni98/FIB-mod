@@ -424,5 +424,18 @@
   "tooltip.fib_mod.tripwire.desc2": "Powers attached blocks with redstone & detonates linked mines",
   "message.fib_mod.tripwire.first_set": "First tripwire anchor placed. Throw/bind a second to link.",
   "message.fib_mod.tripwire.linked": "Tripwire linked (%s m)",
-  "message.fib_mod.tripwire.too_far": "Too far (max %d m) to link tripwire"
+  "message.fib_mod.tripwire.too_far": "Too far (max %d m) to link tripwire",
+  "item.fib_mod.cryo_sprayer": "Cryo Sprayer",
+  "tooltip.fib_mod.cryo_sprayer.fuel": "Cryo Fuel: %s / %s",
+  "tooltip.fib_mod.cryo_sprayer.desc1": "Create-style pressurized cryo sprayer. Hold right-click to spray freezing mist.",
+  "tooltip.fib_mod.cryo_sprayer.desc2": "Requires a Create Backtank with compressed air.",
+  "tooltip.fib_mod.cryo_sprayer.desc3": "Right-click with a Spore Ice Canister in inventory (or sneak-use with offhand) to refill.",
+  "message.fib_mod.cryo_sprayer.no_fuel": "Cryo Sprayer is out of cryo fuel! Refill with an Ice Canister.",
+  "message.fib_mod.cryo_sprayer.no_air": "Out of compressed air! Equip a pressurized Create Backtank.",
+  "message.fib_mod.cryo_sprayer.refilled": "Cryo fuel refilled (%s / %s)",
+  "message.fib_mod.cryo_sprayer.full": "Cryo Sprayer fuel tank is already full",
+  "item.fib_mod.thermal_suit": "Thermal Suit",
+  "tooltip.fib_mod.thermal_suit.energy": "Energy: %s / %s FE (Runtime %s)",
+  "tooltip.fib_mod.thermal_suit.desc1": "Equip in the Curios Body slot to slowly warm your Legendary Survival body temperature.",
+  "tooltip.fib_mod.thermal_suit.desc2": "Full charge (5 FE) lasts 10 real-world minutes; pauses automatically at 20°C."
 }

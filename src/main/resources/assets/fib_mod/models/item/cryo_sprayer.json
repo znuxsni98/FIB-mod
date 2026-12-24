@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "fib_mod:item/cryo_sprayer"
+  }
+}

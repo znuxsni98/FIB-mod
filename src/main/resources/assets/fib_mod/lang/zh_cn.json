@@ -424,5 +424,18 @@
   "tooltip.fib_mod.tripwire.desc2": "生物碰线后向两端方块输出红石充能并引爆连接炸弹",
   "message.fib_mod.tripwire.first_set": "已布设第 1 个绊线锚点，再次右键布设第 2 个完成连线",
   "message.fib_mod.tripwire.linked": "绊线已连接（长度 %s 格）",
-  "message.fib_mod.tripwire.too_far": "超出最大连线距离（%d 格），未能成组"
+  "message.fib_mod.tripwire.too_far": "超出最大连线距离（%d 格），未能成组",
+  "item.fib_mod.cryo_sprayer": "冰冻喷射器",
+  "tooltip.fib_mod.cryo_sprayer.fuel": "制冷剂储量: %s / %s",
+  "tooltip.fib_mod.cryo_sprayer.desc1": "机械动力高压低温喷射装置，长按右键喷射寒流。",
+  "tooltip.fib_mod.cryo_sprayer.desc2": "需要佩戴/携带机械动力压缩空气背罐提供气压。",
+  "tooltip.fib_mod.cryo_sprayer.desc3": "在背包中用真菌模组冰罐右键本物品（或潜行副手装填）以补充制冷剂。",
+  "message.fib_mod.cryo_sprayer.no_fuel": "冰冻喷射器缺少制冷剂，请用冰罐补充！",
+  "message.fib_mod.cryo_sprayer.no_air": "缺少压缩空气，请佩戴充气的机械动力背罐！",
+  "message.fib_mod.cryo_sprayer.refilled": "已补充制冷剂 (%s / %s)",
+  "message.fib_mod.cryo_sprayer.full": "冰冻喷射器制冷剂已满",
+  "item.fib_mod.thermal_suit": "保暖服",
+  "tooltip.fib_mod.thermal_suit.energy": "电量: %s / %s FE (剩余工作时间 %s)",
+  "tooltip.fib_mod.thermal_suit.desc1": "佩戴于 Curios 胸部饰品栏，缓慢提高传说生存玩家体温。",
+  "tooltip.fib_mod.thermal_suit.desc2": "满电（5 FE）可持续工作 10 分钟；体温达到 20°C 后自动停止工作。"
 }

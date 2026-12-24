@@ -52,6 +52,20 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.MINING_MODULE.get());
                         pOutput.accept(ModItems.GRAPPLE_MODULE.get());
                         pOutput.accept(ModItems.NUKE_CALLER.get());
+                        pOutput.accept(ModItems.CRYO_SPRAYER.get());
+                        {
+                            ItemStack fullSprayer = new ItemStack(ModItems.CRYO_SPRAYER.get());
+                            com.fib.fib.init.item.custom.CryoSprayerItem.setCryoFuel(
+                                    fullSprayer, com.fib.fib.init.item.custom.CryoSprayerItem.MAX_CRYO_FUEL);
+                            pOutput.accept(fullSprayer);
+                        }
+                        pOutput.accept(ModItems.THERMAL_SUIT.get());
+                        {
+                            ItemStack chargedSuit = new ItemStack(ModItems.THERMAL_SUIT.get());
+                            com.fib.fib.item.curio.ThermalSuitItem.setEnergy(
+                                    chargedSuit, com.fib.fib.item.curio.ThermalSuitItem.MAX_ENERGY);
+                            pOutput.accept(chargedSuit);
+                        }
                         pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
                         pOutput.accept(ModItems.FUNGAL_SYNAPSE_CORE.get());
                         pOutput.accept(ModItems.MYCELIAL_SHOULDER_TENDRIL.get());

@@ -169,6 +169,12 @@ public class ModItems {
                     "tooltip.fib_mod.chitin_scythe_claw",
                     "tooltip.fib_mod.slot_alien_hand"));
 
+    public static final RegistryObject<Item> CRYO_SPRAYER =
+            ITEMS.register("cryo_sprayer", com.fib.fib.init.item.custom.CryoSprayerItem::new);
+
+    public static final RegistryObject<Item> THERMAL_SUIT =
+            ITEMS.register("thermal_suit", com.fib.fib.item.curio.ThermalSuitItem::new);
+
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
     }
