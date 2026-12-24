@@ -451,6 +451,15 @@ public class ModBlocks {
                             .noOcclusion()
                             .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.CryoBombBlock.ARMED) ? 10 : 3)));
 
+    /** 绊线触发用的隐形临时红石脉冲方块（无物品形态，20 tick 自动清除）。 */
+    public static final RegistryObject<Block> TRIPWIRE_PULSE =
+            BLOCKS.register("tripwire_pulse", () -> new com.fib.fib.init.block.custom.TripwireRedstonePulseBlock(
+                    BlockBehaviour.Properties.of()
+                            .replaceable()
+                            .noCollission()
+                            .noLootTable()
+                            .air()));
+
     private static <T extends Block> void registerBlockItems(String name, RegistryObject<T> block) {
         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }

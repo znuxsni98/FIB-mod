@@ -58,6 +58,39 @@ public class ModItems {
             ITEMS.register("psychic_dominator", () -> new com.fib.fib.init.item.custom.PsychicDominatorItem(
                     new Item.Properties().stacksTo(1)));
 
+    /** 反坦克地雷。 */
+    public static final RegistryObject<Item> ANTI_TANK_MINE =
+            ITEMS.register("anti_tank_mine", () -> new com.fib.fib.init.item.custom.LandmineItem(
+                    new Item.Properties().stacksTo(8),
+                    com.fib.fib.init.entity.custom.AntiTankMineEntity::new,
+                    "tooltip.fib_mod.anti_tank_mine"));
+
+    /** 标准地雷。 */
+    public static final RegistryObject<Item> LANDMINE =
+            ITEMS.register("landmine", () -> new com.fib.fib.init.item.custom.LandmineItem(
+                    new Item.Properties().stacksTo(16),
+                    com.fib.fib.init.entity.custom.LandmineEntity::new,
+                    "tooltip.fib_mod.landmine"));
+
+    /** 跳雷。 */
+    public static final RegistryObject<Item> BOUNCING_MINE =
+            ITEMS.register("bouncing_mine", () -> new com.fib.fib.init.item.custom.LandmineItem(
+                    new Item.Properties().stacksTo(16),
+                    com.fib.fib.init.entity.custom.BouncingMineEntity::new,
+                    "tooltip.fib_mod.bouncing_mine"));
+
+    /** 冰冻地雷。 */
+    public static final RegistryObject<Item> CRYO_MINE =
+            ITEMS.register("cryo_mine", () -> new com.fib.fib.init.item.custom.LandmineItem(
+                    new Item.Properties().stacksTo(16),
+                    com.fib.fib.init.entity.custom.CryoMineEntity::new,
+                    "tooltip.fib_mod.cryo_mine"));
+
+    /** 绊线（2 个为一组，最长 16 格）。 */
+    public static final RegistryObject<Item> TRIPWIRE =
+            ITEMS.register("tripwire", () -> new com.fib.fib.init.item.custom.TripwireItem(
+                    new Item.Properties().stacksTo(32)));
+
     /** 清理者刷怪蛋（防护服黄 + 冰蓝）。 */
     public static final RegistryObject<Item> CRYO_CLEANER_SPAWN_EGG =
             ITEMS.register("cryo_cleaner_spawn_egg", () -> new ForgeSpawnEggItem(

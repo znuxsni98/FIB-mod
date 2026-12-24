@@ -155,6 +155,78 @@ public class ModEntities {
                             .build("cryo_shrapnel")
             );
 
+    /** 地雷炽热金属破片（20-30 伤害，受部位盔甲与弹射物保护大幅减伤）。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.MineShrapnelEntity>> MINE_SHRAPNEL =
+            ENTITIES.register("mine_shrapnel", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.MineShrapnelEntity>of(
+                                    com.fib.fib.init.entity.custom.MineShrapnelEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.25F, 0.25F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .build("mine_shrapnel")
+            );
+
+    /** 反坦克地雷实体。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.AntiTankMineEntity>> ANTI_TANK_MINE =
+            ENTITIES.register("anti_tank_mine", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.AntiTankMineEntity>of(
+                                    com.fib.fib.init.entity.custom.AntiTankMineEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.72F, 0.22F)
+                            .clientTrackingRange(48)
+                            .updateInterval(4)
+                            .build("anti_tank_mine")
+            );
+
+    /** 标准地雷实体。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.LandmineEntity>> LANDMINE =
+            ENTITIES.register("landmine", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.LandmineEntity>of(
+                                    com.fib.fib.init.entity.custom.LandmineEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.45F, 0.16F)
+                            .clientTrackingRange(48)
+                            .updateInterval(4)
+                            .build("landmine")
+            );
+
+    /** 跳雷实体。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.BouncingMineEntity>> BOUNCING_MINE =
+            ENTITIES.register("bouncing_mine", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.BouncingMineEntity>of(
+                                    com.fib.fib.init.entity.custom.BouncingMineEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.38F, 0.26F)
+                            .clientTrackingRange(48)
+                            .updateInterval(2)
+                            .build("bouncing_mine")
+            );
+
+    /** 冰冻地雷实体。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.CryoMineEntity>> CRYO_MINE =
+            ENTITIES.register("cryo_mine", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.CryoMineEntity>of(
+                                    com.fib.fib.init.entity.custom.CryoMineEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.48F, 0.18F)
+                            .clientTrackingRange(48)
+                            .updateInterval(4)
+                            .build("cryo_mine")
+            );
+
+    /** 绊线锚点实体。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.TripwireAnchorEntity>> TRIPWIRE_ANCHOR =
+            ENTITIES.register("tripwire_anchor", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.TripwireAnchorEntity>of(
+                                    com.fib.fib.init.entity.custom.TripwireAnchorEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.2F, 0.2F)
+                            .clientTrackingRange(64)
+                            .updateInterval(4)
+                            .build("tripwire_anchor")
+            );
+
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
     }

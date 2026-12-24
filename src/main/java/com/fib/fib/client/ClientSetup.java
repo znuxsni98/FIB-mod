@@ -87,6 +87,36 @@ public class ClientSetup {
         );
 
         event.registerEntityRenderer(
+                ModEntities.MINE_SHRAPNEL.get(),
+                com.fib.fib.client.render.entity.MineShrapnelRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.ANTI_TANK_MINE.get(),
+                com.fib.fib.client.render.entity.LandmineRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.LANDMINE.get(),
+                com.fib.fib.client.render.entity.LandmineRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.BOUNCING_MINE.get(),
+                com.fib.fib.client.render.entity.LandmineRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.CRYO_MINE.get(),
+                com.fib.fib.client.render.entity.LandmineRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.TRIPWIRE_ANCHOR.get(),
+                com.fib.fib.client.render.entity.TripwireAnchorRenderer::new
+        );
+
+        event.registerEntityRenderer(
                 ModEntities.BIO_REACTOR_SEAT.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new
         );
