@@ -388,7 +388,7 @@
   "item.fib_mod.psychic_dominator.mode.attack": "Focus Attack",
   "item.fib_mod.psychic_dominator.mode.follow": "Follow Guard",
   "tooltip.fib_mod.psychic_dominator.mode": "Mode: %s",
-  "tooltip.fib_mod.psychic_dominator.usage1": "Right-Click: Use Mode | Shift+Right-Click: Cycle Mode",
+  "tooltip.fib_mod.psychic_dominator.usage1": "Right-Click: Use Mode | R Key: Cycle Mode",
   "tooltip.fib_mod.psychic_dominator.usage2": "Shift+Left-Click: Release All Controlled Units",
   "tooltip.fib_mod.psychic_dominator.usage3": "Immune: Turrets & Machines (Iron Golems can be controlled)",
   "message.fib_mod.psychic_dominator.mode_switch": "Psychic Dominator Mode: %s",
@@ -437,5 +437,7 @@
   "item.fib_mod.thermal_suit": "Thermal Suit",
   "tooltip.fib_mod.thermal_suit.energy": "Energy: %s / %s FE (Runtime %s)",
   "tooltip.fib_mod.thermal_suit.desc1": "Equip in the Curios Body slot to slowly warm your Legendary Survival body temperature.",
-  "tooltip.fib_mod.thermal_suit.desc2": "Full charge (5 FE) lasts 10 real-world minutes; pauses automatically at 20°C."
+  "tooltip.fib_mod.thermal_suit.desc2": "Full charge (5 FE) lasts 10 real-world minutes; pauses automatically at 20°C.",
+  "key.fib_mod.psychic_mode_switch": "Psychic Dominator Cycle Mode",
+  "effect.fib_mod.frozen_solid": "Frozen Solid"
 }

@@ -21,7 +21,9 @@
     "CameraMixin",
     "InputMixin",
     "fungified.GameRendererAccessor",
-    "fungified.PostChainAccessor"
+    "fungified.PostChainAccessor",
+    "client.LivingEntityRendererFrozenMixin",
+    "client.GeoEntityRendererFrozenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -32,7 +32,7 @@ import java.util.List;
 /**
  * 红警尤里的复仇：心灵控制仪（手持物品形态）。
  * <ul>
- *   <li>Shift + 右键：切换模式（脉冲控制 / 移动驻守 / 集火攻击 / 跟随护卫）</li>
+ *   <li>R 键：切换模式（脉冲控制 / 移动驻守 / 集火攻击 / 跟随护卫）</li>
  *   <li>右键：执行当前模式指令</li>
  *   <li>Shift + 左键挥空：一键释放全部受控单位</li>
  * </ul>
@@ -82,24 +82,23 @@ public class PsychicDominatorItem extends Item {
         stack.getOrCreateTag().putInt(TAG_MODE, mode.ordinal());
     }
 
+    /**
+     * 服务端切换模式（由客户端按 R 键发包触发）。
+     */
+    public static void cycleMode(ServerPlayer player, ItemStack stack) {
+        Mode next = getMode(stack).next();
+        setMode(stack, next);
+        player.displayClientMessage(
+                Component.translatable("message.fib_mod.psychic_dominator.mode_switch",
+                        Component.translatable(next.langKey).withStyle(next.color)),
+                true);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.7F, 1.3F);
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-
-        // Shift + 右键切换模式
-        if (player.isShiftKeyDown()) {
-            if (!level.isClientSide) {
-                Mode next = getMode(stack).next();
-                setMode(stack, next);
-                player.displayClientMessage(
-                        Component.translatable("message.fib_mod.psychic_dominator.mode_switch",
-                                Component.translatable(next.langKey).withStyle(next.color)),
-                        true);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.7F, 1.3F);
-            }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
-        }
 
         Mode mode = getMode(stack);
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
@@ -141,7 +140,7 @@ public class PsychicDominatorItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Player player = ctx.getPlayer();
-        if (player == null || player.isShiftKeyDown()) {
+        if (player == null) {
             return InteractionResult.PASS;
         }
         Mode mode = getMode(ctx.getItemInHand());
@@ -156,7 +155,6 @@ public class PsychicDominatorItem extends Item {
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player,
                                                   LivingEntity target, InteractionHand hand) {
-        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         Mode mode = getMode(stack);
         if (mode == Mode.ATTACK && !player.level().isClientSide && player instanceof ServerPlayer sp) {
             MindControlManager.issueAttackOrder(sp, target);

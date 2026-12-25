@@ -1,6 +1,8 @@
 package com.fib.fib.init.item.custom;
 
+import com.fib.fib.compat.sporecold.CryoFreezeManager;
 import com.fib.fib.compat.sporecold.SporeColdManager;
+import com.fib.fib.fungified.SporeHierarchy;
 import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.miscellaneous.turret.TurretSporeCompat;
 import com.simibubi.create.content.equipment.armor.BacktankUtil;
@@ -350,12 +352,15 @@ public class CryoSprayerItem extends Item {
                 target.clearFire();
             }
 
-            // 冰冻伤害与控制效果
-            target.hurt(level.damageSources().freeze(), 4.0F);
+            // 冰冻伤害与控制效果（增强伤害 + 虚弱 + 持续喷射 8s 封冻 3s）
+            float dmg = SporeHierarchy.isSporeMob(target) ? 8.5F : 6.5F;
+            target.hurt(level.damageSources().freeze(), dmg);
             target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 140, target.getTicksFrozen() + 60));
             target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 120, 0));
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
             SporeColdManager.applyCryoRocketFrostbite(target);
+            CryoFreezeManager.onCryoSprayHit(target, 6);
         }
     }
 

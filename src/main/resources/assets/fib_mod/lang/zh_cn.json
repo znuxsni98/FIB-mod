@@ -388,7 +388,7 @@
   "item.fib_mod.psychic_dominator.mode.attack": "集火攻击",
   "item.fib_mod.psychic_dominator.mode.follow": "跟随护卫",
   "tooltip.fib_mod.psychic_dominator.mode": "当前模式: %s",
-  "tooltip.fib_mod.psychic_dominator.usage1": "右键: 执行当前指令 | Shift+右键: 切换模式",
+  "tooltip.fib_mod.psychic_dominator.usage1": "右键: 执行当前指令 | R 键: 切换模式",
   "tooltip.fib_mod.psychic_dominator.usage2": "Shift+左键: 一键释放全部受控单位",
   "tooltip.fib_mod.psychic_dominator.usage3": "对炮塔等机械单位无效（铁傀儡可被控制）",
   "message.fib_mod.psychic_dominator.mode_switch": "心灵控制仪模式: %s",
@@ -437,5 +437,7 @@
   "item.fib_mod.thermal_suit": "保暖服",
   "tooltip.fib_mod.thermal_suit.energy": "电量: %s / %s FE (剩余工作时间 %s)",
   "tooltip.fib_mod.thermal_suit.desc1": "佩戴于 Curios 胸部饰品栏，缓慢提高传说生存玩家体温。",
-  "tooltip.fib_mod.thermal_suit.desc2": "满电（5 FE）可持续工作 10 分钟；体温达到 20°C 后自动停止工作。"
+  "tooltip.fib_mod.thermal_suit.desc2": "满电（5 FE）可持续工作 10 分钟；体温达到 20°C 后自动停止工作。",
+  "key.fib_mod.psychic_mode_switch": "心灵控制仪切换模式",
+  "effect.fib_mod.frozen_solid": "寒冰封冻"
 }

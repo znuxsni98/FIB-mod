@@ -2,6 +2,8 @@ package com.fib.fib.client;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.item.custom.GrapplingHookGunItem;
+import com.fib.fib.init.item.custom.PsychicDominatorItem;
+import com.fib.fib.network.packet.MindControlActionPacket;
 import com.fib.fib.network.ModMessages;
 import com.fib.fib.network.packet.HookClimbPacket;
 import com.fib.fib.network.packet.HookMiningTogglePacket;
@@ -65,6 +67,28 @@ public class KeyBindings {
             KEY_CATEGORY
     );
 
+    /** 心灵控制仪专属按键上下文：仅在主手或副手持握心灵控制仪且未打开界面时生效 */
+    public static final IKeyConflictContext HOLDING_PSYCHIC_DOMINATOR_CONTEXT = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player != null && mc.screen == null && isHoldingPsychicDominator(mc.player);
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this;
+        }
+    };
+
+    public static final KeyMapping KEY_PSYCHIC_MODE_SWITCH = new KeyMapping(
+            "key.fib_mod.psychic_mode_switch",
+            HOLDING_PSYCHIC_DOMINATOR_CONTEXT,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            KEY_CATEGORY
+    );
+
     public static final KeyMapping KEY_OPEN_GUI = new KeyMapping(
             "key.fib_mod.hook_open_gui",
             HOLDING_HOOK_CONTEXT,
@@ -72,6 +96,12 @@ public class KeyBindings {
             GLFW.GLFW_KEY_H,
             KEY_CATEGORY
     );
+
+    public static boolean isHoldingPsychicDominator(@Nullable Player player) {
+        if (player == null) return false;
+        return player.getMainHandItem().getItem() instanceof PsychicDominatorItem
+                || player.getOffhandItem().getItem() instanceof PsychicDominatorItem;
+    }
 
     /** 供 KubeJS 路由与其它情境上下文查询当前是否手持钩爪枪。 */
     public static boolean isHoldingHook(@Nullable Player player) {
@@ -96,6 +126,7 @@ public class KeyBindings {
             event.register(KEY_MINING_TOGGLE);
             event.register(KEY_CLIMB);
             event.register(KEY_OPEN_GUI);
+            event.register(KEY_PSYCHIC_MODE_SWITCH);
         }
     }
 
@@ -108,6 +139,13 @@ public class KeyBindings {
             Minecraft mc = Minecraft.getInstance();
             Player player = mc.player;
             if (player == null || mc.screen != null) return;
+
+            // 心灵控制仪 R 键切换模式
+            if (isHoldingPsychicDominator(player)) {
+                while (KEY_PSYCHIC_MODE_SWITCH.consumeClick()) {
+                    ModMessages.sendToServer(new MindControlActionPacket(MindControlActionPacket.ACTION_CYCLE_MODE));
+                }
+            }
 
             // 主手优先、副手兜底
             ItemStack stack = getHeldGun(player);

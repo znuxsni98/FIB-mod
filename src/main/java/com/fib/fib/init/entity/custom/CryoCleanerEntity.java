@@ -1,5 +1,6 @@
 package com.fib.fib.init.entity.custom;
 
+import com.fib.fib.compat.sporecold.CryoFreezeManager;
 import com.fib.fib.compat.sporecold.SporeColdManager;
 import com.fib.fib.fungified.SporeHierarchy;
 import com.fib.fib.init.effect.ModEffects;
@@ -41,6 +42,7 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
@@ -93,6 +95,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
     @Nullable
     private UUID hostilePlayerUuid;
     private int hostilePlayerTicks;
+    private int projectileDodgeCooldown;
 
     public CryoCleanerEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -284,6 +287,11 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
         super.aiStep();
 
         if (!level().isClientSide) {
+            if (projectileDodgeCooldown > 0) {
+                projectileDodgeCooldown--;
+            } else if (this.tickCount % 2 == 0) {
+                tryDodgeIncomingProjectiles();
+            }
             if (getThrowTicks() > 0) {
                 setThrowTicks(getThrowTicks() - 1);
             }
@@ -310,6 +318,77 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
         } else if (isSpraying() || isCleaning()) {
             spawnClientSprayParticles();
         }
+    }
+
+
+    /**
+     * 感知并侧向闪避朝自己飞来的弹射物。
+     */
+    private void tryDodgeIncomingProjectiles() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        if (!this.onGround() && !this.isInWater()) return;
+        if (this.hasEffect(ModEffects.FROZEN_SOLID.get())) return;
+
+        Vec3 selfCenter = this.getBoundingBox().getCenter();
+        AABB scanBox = this.getBoundingBox().inflate(9.0D, 4.0D, 9.0D);
+        List<Projectile> projectiles = sl.getEntitiesOfClass(Projectile.class, scanBox,
+                p -> p.isAlive() && !p.onGround() && p.getOwner() != this
+                        && !(p.getOwner() instanceof CryoCleanerEntity));
+        if (projectiles.isEmpty()) return;
+
+        for (Projectile proj : projectiles) {
+            Vec3 vel = proj.getDeltaMovement();
+            double speedSqr = vel.lengthSqr();
+            if (speedSqr < 0.04D) continue;
+
+            Vec3 toSelf = selfCenter.subtract(proj.position());
+            double dist = toSelf.length();
+            if (dist < 0.4D || dist > 9.5D) continue;
+
+            Vec3 velDir = vel.normalize();
+            double alignment = velDir.dot(toSelf.normalize());
+            if (alignment < 0.78D) continue;
+
+            // 计算弹道距自身中心的垂直偏移，确认有命中威胁
+            Vec3 projected = proj.position().add(velDir.scale(dist));
+            if (projected.distanceToSqr(selfCenter) > 3.24D) continue;
+
+            // 计算水平垂直于弹道的左右侧闪方向
+            Vec3 horizVel = new Vec3(vel.x, 0.0D, vel.z);
+            Vec3 rightDir = horizVel.lengthSqr() > 1.0E-4D
+                    ? new Vec3(-horizVel.z, 0.0D, horizVel.x).normalize()
+                    : new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 leftDir = rightDir.scale(-1.0D);
+
+            boolean rightClear = isDodgeSpotSafe(sl, rightDir);
+            boolean leftClear = isDodgeSpotSafe(sl, leftDir);
+            Vec3 dodgeDir;
+            if (rightClear && leftClear) {
+                dodgeDir = this.random.nextBoolean() ? rightDir : leftDir;
+            } else if (rightClear) {
+                dodgeDir = rightDir;
+            } else if (leftClear) {
+                dodgeDir = leftDir;
+            } else {
+                // 两侧受阻则顺势斜后撤
+                dodgeDir = new Vec3(velDir.x, 0.0D, velDir.z).normalize();
+            }
+
+            this.setDeltaMovement(dodgeDir.x * 0.68D, 0.24D, dodgeDir.z * 0.68D);
+            this.hurtMarked = true;
+            this.projectileDodgeCooldown = 28;
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.PLAYER_ATTACK_SWEEP, this.getSoundSource(), 0.5F, 1.45F);
+            sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2D, this.getZ(),
+                    6, 0.25D, 0.1D, 0.25D, 0.04D);
+            break;
+        }
+    }
+
+    private boolean isDodgeSpotSafe(ServerLevel level, Vec3 dir) {
+        BlockPos dest = BlockPos.containing(this.getX() + dir.x * 1.8D, this.getY(), this.getZ() + dir.z * 1.8D);
+        return level.getBlockState(dest).getCollisionShape(level, dest).isEmpty()
+                && level.getBlockState(dest.above()).getCollisionShape(level, dest.above()).isEmpty();
     }
 
     private void spawnClientSprayParticles() {
@@ -358,7 +437,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
             if (!isPrimary && toTarget.normalize().dot(dir) < minDot) continue;
             if (!this.hasLineOfSight(target)) continue;
 
-            float dmg = SporeHierarchy.isSporeMob(target) ? 7.0F : 5.0F;
+            float dmg = SporeHierarchy.isSporeMob(target) ? 11.0F : 8.0F;
             boolean hit = target.hurt(TurretDamageTypes.freeze(level, this), dmg);
             if (!hit && target.invulnerableTime <= 10) {
                 // 若自定义低温伤害类型被目标免疫或未注册，则回退为生物常规近战伤害保底造成伤害
@@ -366,10 +445,12 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
             }
             target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + 70));
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
             target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 120, 0));
             if (SporeHierarchy.isSporeMob(target)) {
                 SporeColdManager.applyCryoRocketFrostbite(target);
             }
+            CryoFreezeManager.onCryoSprayHit(target, 10);
         }
 
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
