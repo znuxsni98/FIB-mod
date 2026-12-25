@@ -55,8 +55,8 @@ public enum TurretWeaponId {
      * 再额外附加点燃。</p>
      */
     FLAME("flame", "mt_flame",
-            20, 16, 30, 12, 0,
-            32.5F, 52.5F,
+            26, 28, 38, 22, 0,
+            35.0F, 55.0F,
             "tacz:aa12", "tacz:12g");
 
     /** 数据表文件名（不含 .json）。 */

@@ -530,7 +530,7 @@ public final class TurretBallistics {
                                         @javax.annotation.Nullable net.minecraft.server.level.ServerPlayer operator) {
         if (dir == null || dir.lengthSqr() < 1.0E-6D) return;
         Vec3 forward = dir.normalize();
-        double maxRange = 14.0D;
+        double maxRange = 22.0D;
         Vec3 rawEnd = from.add(forward.scale(maxRange));
 
         var blockClip = level.clip(new net.minecraft.world.level.ClipContext(
@@ -543,51 +543,79 @@ public final class TurretBallistics {
                 : rawEnd;
         double jetLen = Math.max(1.0D, from.distanceTo(end));
 
-        // 1. 构建垂直于喷射方向的正交基，用于锥形粒子散布
+        // 1. 构建垂直于喷射方向的正交基，用于宽锥形高压火柱散布
         Vec3 refUp = Math.abs(forward.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
         Vec3 right = forward.cross(refUp).normalize();
         Vec3 up = right.cross(forward).normalize();
         var rand = level.getRandom();
 
-        // 2. 沿喷流轴线分层喷射火焰/火星/黑烟粒子
-        int steps = Math.max(4, Math.min(14, (int) Math.ceil(jetLen * 1.05D)));
+        // 2. 三段式高压定向火焰喷流视觉：近端炽蓝/白焰射流 -> 中段翻滚烈焰与飞溅凝胶 -> 远端爆燃火球与热浪黑烟
+        // 2a. 喷口定向高速射流（count=0 以精确向量速度向前喷出）
+        for (int j = 0; j < 6; j++) {
+            double jx = (rand.nextDouble() - 0.5D) * 0.22D;
+            double jy = (rand.nextDouble() - 0.5D) * 0.22D;
+            Vec3 jetDir = forward.add(right.scale(jx)).add(up.scale(jy)).normalize();
+            double velSpeed = 0.65D + rand.nextDouble() * 0.45D;
+            level.sendParticles(j < 2
+                            ? net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME
+                            : net.minecraft.core.particles.ParticleTypes.FLAME,
+                    from.x, from.y, from.z, 0, jetDir.x, jetDir.y, jetDir.z, velSpeed);
+        }
+
+        // 2b. 沿喷流轴线分层展开宽阔烈焰柱
+        int steps = Math.max(6, Math.min(20, (int) Math.ceil(jetLen * 0.95D)));
         for (int i = 1; i <= steps; i++) {
             double frac = (double) i / steps;
             double dist = frac * jetLen;
-            double spread = 0.14D + frac * 1.15D;
+            double spread = 0.18D + frac * 1.85D;
             double ox = (rand.nextDouble() - 0.5D) * 2.0D * spread;
             double oy = (rand.nextDouble() - 0.5D) * 2.0D * spread;
             Vec3 pt = from.add(forward.scale(dist))
                     .add(right.scale(ox))
                     .add(up.scale(oy));
 
-            // 主体火焰喷流
+            // 主体翻腾烈焰（定向前推 + 扩散）
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
-                    pt.x, pt.y, pt.z, 2, spread * 0.28D, spread * 0.28D, spread * 0.28D, 0.06D);
-            if (i <= steps / 2) {
-                // 近端核心高亮小火焰
+                    pt.x, pt.y, pt.z, 0,
+                    forward.x * 0.45D + (rand.nextDouble() - 0.5D) * 0.12D,
+                    forward.y * 0.45D + 0.04D,
+                    forward.z * 0.45D + (rand.nextDouble() - 0.5D) * 0.12D,
+                    0.55D + frac * 0.35D);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                    pt.x, pt.y, pt.z, 2, spread * 0.32D, spread * 0.28D, spread * 0.32D, 0.05D);
+
+            if (i <= steps / 3) {
+                // 近端核心高亮小火焰与白炽火星
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME,
-                        pt.x, pt.y, pt.z, 1, 0.08D, 0.08D, 0.08D, 0.04D);
+                        pt.x, pt.y, pt.z, 2, 0.10D, 0.10D, 0.10D, 0.05D);
             }
-            if (i >= steps - 3 && rand.nextFloat() < 0.65F) {
-                // 末端滚滚浓烟
+            if (i >= steps - 4 && rand.nextFloat() < 0.75F) {
+                // 末端爆燃热浪黑烟
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
-                        pt.x, pt.y + 0.15D, pt.z, 1, spread * 0.35D, 0.15D, spread * 0.35D, 0.02D);
+                        pt.x, pt.y + 0.2D, pt.z, 1, spread * 0.4D, 0.2D, spread * 0.4D, 0.03D);
             }
-            if (rand.nextFloat() < 0.22F) {
+            if (rand.nextFloat() < 0.30F) {
+                // 燃烧凝固汽油/铁水飞沫
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA,
-                        pt.x, pt.y, pt.z, 1, 0.1D, 0.1D, 0.1D, 0.03D);
+                        pt.x, pt.y, pt.z, 1, 0.18D, 0.12D, 0.18D, 0.05D);
             }
         }
+        // 2c. 命中墙面或地面时向四周溅射回火火团
+        if (blockClip.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                    end.x, end.y + 0.15D, end.z, 10, 0.85D, 0.45D, 0.85D, 0.08D);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA,
+                    end.x, end.y + 0.15D, end.z, 4, 0.6D, 0.35D, 0.6D, 0.08D);
+        }
 
-        // 3. 锥形范围伤害（命中锥内所有合法生物）
-        AABB coneBox = new AABB(from, end).inflate(2.8D);
+        // 3. 宽锥形范围伤害（22 格射程，24° 半角，末端 3.4 格宽幅灼烧）
+        AABB coneBox = new AABB(from, end).inflate(3.8D);
         var candidates = level.getEntitiesOfClass(LivingEntity.class, coneBox,
                 e -> e.isAlive() && e != shooter && e != operator);
 
-        float baseDmg = 4.8F * (ammo != null ? ammo.damageMultiplier : 1.0F);
-        int burnSeconds = (ammo != null && ammo.incendiary) ? 8 : 6;
-        double cosHalfCone = Math.cos(Math.toRadians(19.0D));
+        float baseDmg = 5.8F * (ammo != null ? ammo.damageMultiplier : 1.0F);
+        int burnSeconds = (ammo != null && ammo.incendiary) ? 10 : 7;
+        double cosHalfCone = Math.cos(Math.toRadians(24.0D));
         DamageSource src = ModDamageTypes.source(level, ModDamageTypes.TURRET);
         boolean anyHit = false;
 
@@ -600,11 +628,11 @@ public final class TurretBallistics {
             Vec3 center = e.getBoundingBox().getCenter();
             Vec3 rel = center.subtract(from);
             double along = rel.dot(forward);
-            if (along < 0.3D || along > jetLen + 0.9D) continue;
+            if (along < 0.3D || along > jetLen + 1.2D) continue;
             double dist = rel.length();
             if (dist < 1.0E-4D) continue;
             double perpDist = rel.subtract(forward.scale(along)).length();
-            double coneRadius = 0.55D + (along / maxRange) * 2.4D + e.getBbWidth() * 0.45D;
+            double coneRadius = 0.70D + (along / maxRange) * 3.4D + e.getBbWidth() * 0.50D;
             if (rel.dot(forward) / dist < cosHalfCone && perpDist > coneRadius) {
                 continue;
             }
@@ -619,10 +647,10 @@ public final class TurretBallistics {
                 continue;
             }
 
-            float falloff = (float) Math.max(0.60D, 1.0D - (along / maxRange) * 0.40D);
+            float falloff = (float) Math.max(0.65D, 1.0D - (along / maxRange) * 0.35D);
             float dmg = baseDmg * falloff;
             if (com.fib.fib.fungified.SporeHierarchy.isSporeMob(e)) {
-                dmg *= 1.5F;
+                dmg *= 1.6F;
             }
             e.invulnerableTime = Math.min(e.invulnerableTime, 3);
             e.hurt(src, dmg);

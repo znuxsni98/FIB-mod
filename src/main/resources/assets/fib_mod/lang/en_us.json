@@ -439,5 +439,14 @@
   "tooltip.fib_mod.thermal_suit.desc1": "Equip in the Curios Body slot to slowly warm your Legendary Survival body temperature.",
   "tooltip.fib_mod.thermal_suit.desc2": "Full charge (5 FE) lasts 10 real-world minutes; pauses automatically at 20°C.",
   "key.fib_mod.psychic_mode_switch": "Psychic Dominator Cycle Mode",
-  "effect.fib_mod.frozen_solid": "Frozen Solid"
+  "effect.fib_mod.frozen_solid": "Frozen Solid",
+  "item.fib_mod.hellfire_rocket": "Hellfire Thermite Rocket",
+  "tooltip.fib_mod.hellfire_rocket.desc1": "Turret Specialty Rocket: Splits into white-hot thermite submunitions burning for 7s.",
+  "tooltip.fib_mod.hellfire_rocket.desc2": "Melts through cover layer-by-layer, shreds armor, triggers steam bursts in water.",
+  "item.fib_mod.flare_rocket": "Parachute Flare Rocket",
+  "tooltip.fib_mod.flare_rocket.desc1": "Turret Specialty Rocket: Deploys a parachute flare for 120s of even daylight illumination.",
+  "tooltip.fib_mod.flare_rocket.desc2": "Highlights hostile mobs with Glowing and strips Invisibility in the illuminated zone.",
+  "item.fib_mod.cryo_rocket": "Cryo Freeze Rocket",
+  "tooltip.fib_mod.cryo_rocket.desc1": "Turret Specialty Rocket: Freezes water, piles snow, and inflicts deep frost damage.",
+  "tooltip.fib_mod.cryo_rocket.desc2": "Purifies nearby fungal infection like a CDU and leaves a temporary cold zone."
 }

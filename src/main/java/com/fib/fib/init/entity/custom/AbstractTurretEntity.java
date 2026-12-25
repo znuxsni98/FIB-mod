@@ -3789,6 +3789,8 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     @javax.annotation.Nullable
     public static com.fib.fib.miscellaneous.turret.TurretRocketKind classifyRocketItem(ItemStack s) {
         if (s.isEmpty()) return null;
+        var directRocket = TurretItems.rocketKindOf(s);
+        if (directRocket != null) return directRocket;
         // 1. 优先识别 TACZ 弹药盒 / TACZ 散装弹药的 NBT AmmoId
         String ammoId = null;
         if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(s)) {
@@ -3814,21 +3816,25 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         if (TurretItems.isAmmoFor(s, TurretWeaponId.ROCKET)) {
             return com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE;
         }
-        // 2. 回落按物品注册 ID 分类
+        // 0. 优先精准识别本模组独立特种火箭弹物品
+        var directKind = TurretItems.rocketKindOf(s);
+        if (directKind != null) {
+            return directKind;
+        }
+        // 2. 回落按物品注册 ID 分类（不再误把原版火把/萤石/火焰弹/雪球当作特种火箭弹）
         var key = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(s.getItem());
         if (key == null) return null;
         String path = key.getPath().toLowerCase(java.util.Locale.ROOT);
-        String full = key.toString().toLowerCase(java.util.Locale.ROOT);
-        if (path.contains("flare") || path.contains("firework") || path.contains("glowstone") || path.contains("torch")) {
+        if (path.equals("flare_rocket")) {
             return com.fib.fib.miscellaneous.turret.TurretRocketKind.FLARE;
         }
-        if (path.contains("cryo") || path.contains("ice") || path.contains("freeze") || path.contains("snow")) {
+        if (path.equals("cryo_rocket")) {
             return com.fib.fib.miscellaneous.turret.TurretRocketKind.CRYO;
         }
-        if (path.contains("hellfire") || path.contains("thermite") || full.equals("minecraft:fire_charge")) {
+        if (path.equals("hellfire_rocket")) {
             return com.fib.fib.miscellaneous.turret.TurretRocketKind.HELLFIRE;
         }
-        if (path.contains("rpg_rocket") || path.contains("rocket")) {
+        if (path.contains("rpg_rocket") || path.equals("rocket")) {
             return com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE;
         }
         return null;
@@ -3872,9 +3878,9 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         }
         String fallbackId = switch (kind) {
             case STANDARD_HE -> "tacz:rpg_rocket";
-            case HELLFIRE -> "minecraft:fire_charge";
-            case FLARE -> "minecraft:firework_rocket";
-            case CRYO -> "fib_mod:ice_ball";
+            case HELLFIRE -> "fib_mod:hellfire_rocket";
+            case FLARE -> "fib_mod:flare_rocket";
+            case CRYO -> "fib_mod:cryo_rocket";
         };
         var rl = net.minecraft.resources.ResourceLocation.tryParse(fallbackId);
         if (rl != null && net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(rl)) {

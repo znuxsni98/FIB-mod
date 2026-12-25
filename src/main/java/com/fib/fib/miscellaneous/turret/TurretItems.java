@@ -29,6 +29,21 @@ public final class TurretItems {
             ITEMS.register("hellfire_turret",
                     () -> new ModularTurretItem(new Item.Properties().stacksTo(1), true));
 
+    /** 独立特种火箭弹：地狱火铝热火箭弹。 */
+    public static final RegistryObject<Item> HELLFIRE_ROCKET =
+            ITEMS.register("hellfire_rocket",
+                    () -> new TurretRocketItem(TurretRocketKind.HELLFIRE, new Item.Properties().stacksTo(16)));
+
+    /** 独立特种火箭弹：伞降照明火箭弹。 */
+    public static final RegistryObject<Item> FLARE_ROCKET =
+            ITEMS.register("flare_rocket",
+                    () -> new TurretRocketItem(TurretRocketKind.FLARE, new Item.Properties().stacksTo(16)));
+
+    /** 独立特种火箭弹：寒冰低温火箭弹。 */
+    public static final RegistryObject<Item> CRYO_ROCKET =
+            ITEMS.register("cryo_rocket",
+                    () -> new TurretRocketItem(TurretRocketKind.CRYO, new Item.Properties().stacksTo(16)));
+
     /** 五把武器物品。 */
     private static final Map<TurretWeaponId, RegistryObject<Item>> WEAPONS =
             new EnumMap<>(TurretWeaponId.class);
@@ -51,6 +66,23 @@ public final class TurretItems {
     }
 
     private TurretItems() {
+    }
+
+    public static RegistryObject<Item> rocketItem(TurretRocketKind kind) {
+        return switch (kind) {
+            case HELLFIRE -> HELLFIRE_ROCKET;
+            case FLARE -> FLARE_ROCKET;
+            case CRYO -> CRYO_ROCKET;
+            default -> HELLFIRE_ROCKET;
+        };
+    }
+
+    @javax.annotation.Nullable
+    public static TurretRocketKind rocketKindOf(ItemStack stack) {
+        if (!stack.isEmpty() && stack.getItem() instanceof TurretRocketItem item) {
+            return item.getKind();
+        }
+        return null;
     }
 
     public static RegistryObject<Item> weaponItem(TurretWeaponId id) {
@@ -141,6 +173,9 @@ public final class TurretItems {
             return false;
         }
         if (isCoalBall(stack)) {
+            return true;
+        }
+        if (weapon == TurretWeaponId.ROCKET && stack.getItem() instanceof TurretRocketItem) {
             return true;
         }
         net.minecraft.resources.ResourceLocation want = weapon.getTaczAmmoId();

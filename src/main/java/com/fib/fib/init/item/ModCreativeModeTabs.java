@@ -74,6 +74,9 @@ public class ModCreativeModeTabs {
 
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.MODULAR_TURRET.get());
                         pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.HELLFIRE_TURRET.get());
+                        pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.HELLFIRE_ROCKET.get());
+                        pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.FLARE_ROCKET.get());
+                        pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems.CRYO_ROCKET.get());
                         for (com.fib.fib.miscellaneous.turret.TurretWeaponId wid
                                 : com.fib.fib.miscellaneous.turret.TurretWeaponId.values()) {
                             pOutput.accept(com.fib.fib.miscellaneous.turret.TurretItems
