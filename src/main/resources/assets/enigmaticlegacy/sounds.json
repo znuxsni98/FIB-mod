@@ -1,0 +1,170 @@
+{
+  "quote.fib_eye_01_bind": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_01_bind",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_03_bleeding": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_03_bleeding",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_04_temp": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_04_temp",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_05_medkit": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_05_medkit",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_06_first_death": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_06_first_death",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_07_inf_mobs": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_07_inf_mobs",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_08_gas_mask": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_08_gas_mask",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_09_day10": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_09_day10",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_10_brass": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_10_brass",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_11_cradle": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_11_cradle",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_12_soul_scroll": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_12_soul_scroll",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_13_bionic": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_13_bionic",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_14_frozen_city": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_14_frozen_city",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_15_flesh_hijack": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_15_flesh_hijack",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_16_deep_flesh": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_16_deep_flesh",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_17_fungified": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_17_fungified",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_18_takeover": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_18_takeover",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_19_end_threshold": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_19_end_threshold",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_19b_matriarch": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_19b_matriarch",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_20_reveal": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_20_reveal",
+        "stream": true
+      }
+    ]
+  },
+  "quote.fib_eye_21_apollyon_pre": {
+    "sounds": [
+      {
+        "name": "fib:eye/eye_21_apollyon_pre",
+        "stream": true
+      }
+    ]
+  }
+}
