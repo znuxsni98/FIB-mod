@@ -55,7 +55,9 @@ public class RadioCommandPacket {
         SET_TURRET_MANUAL_MODE,
         // v5 雷达右键战术指令
         TACTICAL_ATTACK,
-        TACTICAL_ROCKET_STRIKE
+        TACTICAL_ROCKET_STRIKE,
+        // 兼容 Create: Sentry Mechanical Arm 一键扫描入网
+        SCAN_SENTRY_ARMS
     }
 
     private final Command command;
@@ -172,6 +174,14 @@ public class RadioCommandPacket {
                         data.removeMemberFromAllNetworks(turret.getUUID());
                         turret.setNetworkId("");
                         com.fib.fib.network.ModMessages.sendToPlayer(turret.buildSyncDetailPacket(player), player);
+                    } else if (net != null && net.canManageDevices(player.getUUID())) {
+                        var snap = net.members.get(this.turretUuid);
+                        if (com.fib.fib.compat.sentryarm.SentryArmRadioCompat.isSentrySnapshot(snap)) {
+                            data.removeMemberFromAllNetworks(this.turretUuid);
+                            TurretFireLease.releaseManual(this.turretUuid);
+                            com.fib.fib.compat.sentryarm.SentryArmRadioCompat.clearImmediateTarget(sl, snap.pos);
+                            player.sendSystemMessage(Component.literal("§e已将哨戒动力臂移出网络「" + net.displayName + "」"));
+                        }
                     }
                 }
                 case DELETE_NETWORK -> {
@@ -288,6 +298,12 @@ public class RadioCommandPacket {
                 case UNASSIGN_TURRET -> {
                     if (this.turretUuid != null) {
                         TurretFireLease.releaseManual(this.turretUuid);
+                        if (net != null) {
+                            var snap = net.members.get(this.turretUuid);
+                            if (com.fib.fib.compat.sentryarm.SentryArmRadioCompat.isSentrySnapshot(snap)) {
+                                com.fib.fib.compat.sentryarm.SentryArmRadioCompat.clearImmediateTarget(sl, snap.pos);
+                            }
+                        }
                     }
                 }
                 case ASSIGN_NETWORK_ALL -> {
@@ -315,6 +331,7 @@ public class RadioCommandPacket {
                     if (net != null) {
                         net.globalCeasefire = !net.globalCeasefire;
                         data.setDirty();
+                        com.fib.fib.compat.sentryarm.SentryArmRadioCompat.applyImmediateCeasefire(sl, net);
                     }
                 }
                 case MARK_TARGET -> {
@@ -359,18 +376,48 @@ public class RadioCommandPacket {
                     java.util.List<AbstractTurretEntity> candidates = resolveCandidateTurrets(
                             sl, net, turretUuids,
                             targets.isEmpty() ? player.position() : targets.get(0).position());
+                    java.util.List<TurretNetworkSavedData.MemberSnapshot> sentryCandidates = new java.util.ArrayList<>();
+                    if (!turretUuids.isEmpty()) {
+                        for (UUID uid : turretUuids) {
+                            var snap = net.members.get(uid);
+                            if (com.fib.fib.compat.sentryarm.SentryArmRadioCompat.isSentrySnapshot(snap)) {
+                                sentryCandidates.add(snap);
+                            }
+                        }
+                    } else {
+                        for (var snap : net.members.values()) {
+                            if (com.fib.fib.compat.sentryarm.SentryArmRadioCompat.isSentrySnapshot(snap)) {
+                                sentryCandidates.add(snap);
+                            }
+                        }
+                    }
                     int accepted = 0;
                     for (int i = 0; i < candidates.size(); i++) {
                         AbstractTurretEntity turret = candidates.get(i);
                         if (!turret.isAlive() || turret.isRemoved() || targets.isEmpty()) continue;
                         LivingEntity tgt = targets.get(i % targets.size());
                         if (turret.position().distanceTo(tgt.position()) <= Math.max(48.0D, turret.getWeaponId().damageRange + 16.0D)) {
-                            TurretFireLease.assignManual(turret.getUUID(), tgt.getUUID(), 1200L);
+                            TurretFireLease.assignManual(sl, turret.getUUID(), tgt.getUUID(), 1200);
+                            accepted++;
+                        }
+                    }
+                    for (int i = 0; i < sentryCandidates.size(); i++) {
+                        if (targets.isEmpty()) break;
+                        var snap = sentryCandidates.get(i);
+                        LivingEntity tgt = targets.get((candidates.size() + i) % targets.size());
+                        if (com.fib.fib.compat.sentryarm.SentryArmRadioCompat.applyImmediateTarget(sl, snap.pos, tgt)) {
+                            TurretFireLease.assignManual(sl, snap.turretUuid, tgt.getUUID(), 1200);
                             accepted++;
                         }
                     }
                     com.fib.fib.network.ModMessages.sendToPlayer(
-                            new RadioCommandResultPacket(accepted, candidates.size()), player);
+                            new RadioCommandResultPacket(accepted, candidates.size() + sentryCandidates.size()), player);
+                }
+                case SCAN_SENTRY_ARMS -> {
+                    if (net != null) {
+                        com.fib.fib.compat.sentryarm.SentryArmRadioCompat.scanAndEnrollNearby(
+                                sl, this.radioPos, net, data, player);
+                    }
                 }
                 case TACTICAL_ROCKET_STRIKE -> {
                     if (net == null || this.nbtArg == null) return;

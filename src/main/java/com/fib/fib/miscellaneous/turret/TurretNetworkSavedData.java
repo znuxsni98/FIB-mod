@@ -461,6 +461,10 @@ public final class TurretNetworkSavedData extends SavedData {
         return new ArrayList<>(this.networks.keySet());
     }
 
+    public java.util.Collection<NetworkEntry> listAllNetworks() {
+        return this.networks.values();
+    }
+
     /** 列出指定玩家已加入的所有网络（1 名玩家可加入多个网络）。 */
     public List<NetworkEntry> listPlayerNetworks(UUID playerUuid) {
         List<NetworkEntry> out = new ArrayList<>();

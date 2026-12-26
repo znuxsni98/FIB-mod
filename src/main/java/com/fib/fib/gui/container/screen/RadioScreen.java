@@ -376,6 +376,8 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         g.fill(lx, ly, lx + lw, ly + lh, 0xFF191E26);
         g.renderOutline(lx, ly, lw, lh, 0xFF334155);
 
+        boolean sentryModLoaded = com.fib.fib.compat.sentryarm.SentryArmRadioCompat.isModLoaded();
+        int listBottom = (sentryModLoaded && !netId.isBlank()) ? (ly + lh - 20) : (ly + lh);
         RadioRadarDataPacket.RadarTurretEntry selected = null;
         if (this.latestRadar != null) {
             int cy = ly + 4;
@@ -403,8 +405,19 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
                                 net.minecraft.core.BlockPos.containing(turretRef.x(), turretRef.y(), turretRef.z()),
                                 turretRef.entityId()), "loc_" + t.uuid(), Component.literal("高亮定位炮塔位置"));
                 cy += 27;
-                if (cy + 24 > ly + lh) break;
+                if (cy + 24 > listBottom) break;
             }
+        }
+        if (sentryModLoaded && !netId.isBlank()) {
+            int sby = ly + lh - 17;
+            g.fill(lx + 4, sby, lx + lw - 4, sby + 14, 0xFF16322A);
+            g.renderOutline(lx + 4, sby, lw - 8, 14, 0xFF22C55E);
+            drawCentered(g, "+ 扫描周边哨戒动力臂", lx + 4, sby, lw - 8, 14, 0xFF4ADE80);
+            addHit(lx + 4, sby, lw - 8, 14, () ->
+                    ModMessages.sendToServer(new RadioCommandPacket(
+                            RadioCommandPacket.Command.SCAN_SENTRY_ARMS, netId, null, null, 0,
+                            "", this.menu.getRadioPos(), null)),
+                    "scan_sentry", Component.literal("扫描周边 256 格已加载的哨戒动力臂并接入当前网络（也可手持战术电台右键单个绑定）"));
         }
 
         int rx = x + 176, rw = 112;
@@ -412,7 +425,13 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
         g.renderOutline(rx, ly, rw, 104, 0xFF334155);
         if (selected != null) {
             g.drawString(this.font, this.font.plainSubstrByWidth(selected.name(), rw - 10), rx + 5, ly + 5, 0xFFE8EAED, false);
-            g.drawString(this.font, String.format("HP %.0f/%.0f · 电%d%%", selected.hp(), selected.maxHp(), selected.energyPct()), rx + 5, ly + 18, 0xFF22C55E, false);
+            final int tid = selected.entityId();
+            if (tid >= 0) {
+                g.drawString(this.font, String.format("HP %.0f/%.0f · 电%d%%", selected.hp(), selected.maxHp(), selected.energyPct()), rx + 5, ly + 18, 0xFF22C55E, false);
+            } else {
+                g.drawString(this.font, this.font.plainSubstrByWidth(
+                        "动力" + selected.energyPct() + "% · 弹" + selected.ammoSummary(), rw - 10), rx + 5, ly + 18, 0xFF22D3EE, false);
+            }
 
             var pols = TurretNetworkSavedData.ListPolicy.values();
             var curPol = pols[Math.max(0, Math.min(4, selected.listPolicyOrdinal()))];
@@ -426,23 +445,35 @@ public class RadioScreen extends AbstractContainerScreen<RadioMenu> {
                             RadioCommandPacket.Command.SET_TURRET_POLICY, netId, selUuid, null, nextOrd)),
                     "pol", Component.literal("点击切换 5 档名单仲裁策略"));
 
-            final int tid = selected.entityId();
-            g.fill(rx + 5, ly + 52, rx + rw - 5, ly + 68, 0xFF3F2316);
-            g.renderOutline(rx + 5, ly + 52, rw - 10, 16, 0xFFF97316);
-            drawCentered(g, "接管炮塔 (HUD)", rx + 5, ly + 52, rw - 10, 16, 0xFFFDBA74);
-            addHit(rx + 5, ly + 52, rw - 10, 16, () -> {
-                ModMessages.sendToServer(new RadioCommandPacket(
-                        RadioCommandPacket.Command.SET_TURRET_MANUAL_MODE, netId, selUuid, null, 1));
-                com.fib.fib.client.render.custom.turret.TurretManualClientHandler.enterManual(tid, true);
-                this.onClose();
-            }, "takeover", Component.literal("进入第一人称手动炮手视角"));
+            if (tid >= 0) {
+                g.fill(rx + 5, ly + 52, rx + rw - 5, ly + 68, 0xFF3F2316);
+                g.renderOutline(rx + 5, ly + 52, rw - 10, 16, 0xFFF97316);
+                drawCentered(g, "接管炮塔 (HUD)", rx + 5, ly + 52, rw - 10, 16, 0xFFFDBA74);
+                addHit(rx + 5, ly + 52, rw - 10, 16, () -> {
+                    ModMessages.sendToServer(new RadioCommandPacket(
+                            RadioCommandPacket.Command.SET_TURRET_MANUAL_MODE, netId, selUuid, null, 1));
+                    com.fib.fib.client.render.custom.turret.TurretManualClientHandler.enterManual(tid, true);
+                    this.onClose();
+                }, "takeover", Component.literal("进入第一人称手动炮手视角"));
 
-            g.fill(rx + 5, ly + 74, rx + rw - 5, ly + 92, 0xFF0E4A62);
-            g.renderOutline(rx + 5, ly + 74, rw - 10, 18, 0xFF22D3EE);
-            drawCentered(g, "远程炮塔设置", rx + 5, ly + 74, rw - 10, 18, 0xFFE2E8F0);
-            addHit(rx + 5, ly + 74, rw - 10, 18, () ->
-                    ModMessages.sendToServer(new OpenRemoteTurretSettingsPacket(tid, this.menu.getRadioPos())),
-                    "remote_cfg", Component.literal("打开远程设置（禁切物品栏）"));
+                g.fill(rx + 5, ly + 74, rx + rw - 5, ly + 92, 0xFF0E4A62);
+                g.renderOutline(rx + 5, ly + 74, rw - 10, 18, 0xFF22D3EE);
+                drawCentered(g, "远程炮塔设置", rx + 5, ly + 74, rw - 10, 18, 0xFFE2E8F0);
+                addHit(rx + 5, ly + 74, rw - 10, 18, () ->
+                        ModMessages.sendToServer(new OpenRemoteTurretSettingsPacket(tid, this.menu.getRadioPos())),
+                        "remote_cfg", Component.literal("打开远程设置（禁切物品栏）"));
+            } else {
+                g.drawString(this.font, this.font.plainSubstrByWidth(
+                        "状态: " + selected.statusReason(), rw - 10), rx + 5, ly + 56, 0xFF94A3B8, false);
+                g.fill(rx + 5, ly + 74, rx + rw - 5, ly + 92, 0xFF3B1D1D);
+                g.renderOutline(rx + 5, ly + 74, rw - 10, 18, 0xFFEF4444);
+                drawCentered(g, "移出网络", rx + 5, ly + 74, rw - 10, 18, 0xFFFCA5A5);
+                addHit(rx + 5, ly + 74, rw - 10, 18, () -> {
+                    ModMessages.sendToServer(new RadioCommandPacket(
+                            RadioCommandPacket.Command.LEAVE_TURRET_NETWORK, netId, selUuid, null, 0));
+                    this.selectedTurretUuid = null;
+                }, "leave_sentry", Component.literal("将该哨戒动力臂移出当前电台网络"));
+            }
         } else if (canMaster) {
             g.fill(rx + 5, ly + 8, rx + rw - 5, ly + 24, 0xFF0E4A62);
             g.drawString(this.font, "+邀请玩家", rx + 10, ly + 12, 0xFF22D3EE, false);
