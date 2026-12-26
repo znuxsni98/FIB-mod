@@ -3,7 +3,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_01_bind",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -11,7 +12,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_03_bleeding",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -19,7 +21,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_04_temp",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -27,7 +30,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_05_medkit",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -35,7 +39,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_06_first_death",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -43,7 +48,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_07_inf_mobs",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -51,7 +57,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_08_gas_mask",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -59,7 +66,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_09_day10",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -67,7 +75,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_10_brass",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -75,7 +84,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_11_cradle",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -83,7 +93,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_12_soul_scroll",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -91,7 +102,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_13_bionic",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -99,7 +111,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_14_frozen_city",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -107,7 +120,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_15_flesh_hijack",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -115,7 +129,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_16_deep_flesh",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -123,7 +138,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_17_fungified",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -131,7 +147,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_18_takeover",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -139,7 +156,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_19_end_threshold",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -147,7 +165,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_19b_matriarch",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -155,7 +174,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_20_reveal",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   },
@@ -163,7 +183,8 @@
     "sounds": [
       {
         "name": "fib:eye/eye_21_apollyon_pre",
-        "stream": true
+        "stream": true,
+        "volume": 1.5
       }
     ]
   }

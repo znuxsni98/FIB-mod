@@ -98,15 +98,15 @@ public final class FibEyeQuotes {
             Constructor<?> quoteCtor = quoteClass.getConstructor(String.class);
             Method addSubtitlesMethod = quoteClass.getMethod("addSubtitles", subtitlesClass);
             Constructor<?> subtitlesCtor = subtitlesClass.getConstructor(double.class);
-            Method subtitlesAddMethod = subtitlesClass.getMethod("add", double.class);
             quotePlayMethod = quoteClass.getMethod("play", ServerPlayer.class, int.class);
 
             for (Map.Entry<String, Double> entry : QUOTE_SPECS.entrySet()) {
                 String id = entry.getKey();
                 String quoteName = "fib_" + id;
                 Object quote = quoteCtor.newInstance(quoteName);
+                // new Subtitles(duration) 已自动在 0.0s 注册 PLACEHOLDER_LINE1 -> quote.fib_<id>_1，
+                // 切勿再调用 add(0.0)，否则会覆盖成 PLACEHOLDER_LINE2。
                 Object subtitles = subtitlesCtor.newInstance(entry.getValue());
-                subtitlesAddMethod.invoke(subtitles, 0.0D);
                 addSubtitlesMethod.invoke(quote, subtitles);
                 QUOTES.put(id, quote);
             }

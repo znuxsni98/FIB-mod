@@ -3,15 +3,21 @@ package com.fib.fib.compat.enigmaticeye;
 import com.fib.fib.FIBMod;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.AdvancementEvent;
@@ -20,6 +26,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.event.CurioChangeEvent;
+import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
+import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
 import java.util.Map;
 
@@ -55,8 +64,61 @@ public final class FibEyeQuoteEvents {
     );
 
     private static final ResourceLocation GAS_MASK_ID = new ResourceLocation("spore", "gas_mask");
+    private static final ResourceLocation ENIGMATIC_EYE_ID = new ResourceLocation("enigmaticlegacy", "enigmatic_eye");
+    private static final String NBT_EYE_CURSED_NOTIFIED = "fib_eye_bind_notified";
 
     private FibEyeQuoteEvents() {
+    }
+
+    /** 即时监听 Curios 穿戴变更：佩戴莫测之眼立即附加绑定诅咒并触发 eye_01_bind */
+    @SubscribeEvent
+    public static void onCurioChange(CurioChangeEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        checkAndBindEquippedEyes(player);
+    }
+
+    /**
+     * 检查并锁定玩家 Curios 槽位中佩戴的莫测之眼（生存不可摘下）。
+     * 通过持久化标记防止因其他模组或 Curios 同步延迟导致聊天栏刷屏。
+     */
+    private static void checkAndBindEquippedEyes(ServerPlayer player) {
+        try {
+            CuriosApi.getCuriosInventory(player).ifPresent(curios -> {
+                for (ICurioStacksHandler handler : curios.getCurios().values()) {
+                    IDynamicStackHandler stacks = handler.getStacks();
+                    for (int i = 0; i < stacks.getSlots(); i++) {
+                        ItemStack stack = stacks.getStackInSlot(i);
+                        if (stack.isEmpty()) continue;
+                        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                        if (!ENIGMATIC_EYE_ID.equals(id)) continue;
+
+                        if (!EnchantmentHelper.hasBindingCurse(stack)) {
+                            ItemStack copy = stack.copy();
+                            copy.enchant(Enchantments.BINDING_CURSE, 1);
+                            stacks.setStackInSlot(i, copy);
+                            onEyeBoundFirstTime(player);
+                        } else if (!FibEyeQuotes.hasPlayed(player, "eye_01_bind")) {
+                            onEyeBoundFirstTime(player);
+                        }
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void onEyeBoundFirstTime(ServerPlayer player) {
+        var root = player.getPersistentData();
+        var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
+        if (!persisted.getBoolean(NBT_EYE_CURSED_NOTIFIED)) {
+            persisted.putBoolean(NBT_EYE_CURSED_NOTIFIED, true);
+            root.put(Player.PERSISTED_NBT_TAG, persisted);
+            player.level().playSound(null, player.blockPosition(),
+                    SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.MASTER, 0.6F, 0.5F);
+            player.sendSystemMessage(Component.literal("§5[莫测之眼] §d它已与你的魂魄紧锁……你无法再将其摘下。")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        FibEyeQuotes.play(player, "eye_01_bind", 25, false);
     }
 
     @SubscribeEvent
@@ -90,6 +152,9 @@ public final class FibEyeQuoteEvents {
         if (!(event.player instanceof ServerPlayer player)) return;
         if (player.tickCount % 20 != 0) return;
         if (!FibEyeQuotes.isWearingEye(player)) return;
+
+        // 0. 兜底检查：为旧存档或重载后已佩戴莫测之眼的玩家附加绑定诅咒并触发 eye_01_bind
+        checkAndBindEquippedEyes(player);
 
         // 1. 检测背包内关键道具首次获得
         Inventory inv = player.getInventory();
