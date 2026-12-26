@@ -90,6 +90,10 @@ public final class FibEyeQuoteEvents {
                         ItemStack stack = stacks.getStackInSlot(i);
                         if (stack.isEmpty()) continue;
                         ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                        if (BlasphemousEyeEvents.BLASPHEMOUS_EYE_ID.equals(id)) {
+                            BlasphemousEyeEvents.syncBlasphemousEyeBinding(player, stacks, i, stack);
+                            continue;
+                        }
                         if (!ENIGMATIC_EYE_ID.equals(id)) continue;
 
                         if (!EnchantmentHelper.hasBindingCurse(stack)) {

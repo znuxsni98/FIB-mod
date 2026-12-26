@@ -46,6 +46,10 @@ public class ClientSetup {
                     com.fib.fib.init.item.ModItems.FLESH_SERUM_BELT.get(),
                     FleshSerumBeltCurioRenderer::new
             );
+            top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
+                    com.fib.fib.init.item.ModItems.BLASPHEMOUS_EYE.get(),
+                    com.fib.fib.client.render.curio.BlasphemousEyeHaloRenderer::new
+            );
         });
     }
 

@@ -67,6 +67,7 @@ public class ModCreativeModeTabs {
                             pOutput.accept(chargedSuit);
                         }
                         pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
+                        pOutput.accept(ModItems.BLASPHEMOUS_EYE.get());
                         pOutput.accept(ModItems.FUNGAL_SYNAPSE_CORE.get());
                         pOutput.accept(ModItems.MYCELIAL_SHOULDER_TENDRIL.get());
                         pOutput.accept(ModItems.SPORE_BURST_GLAND.get());

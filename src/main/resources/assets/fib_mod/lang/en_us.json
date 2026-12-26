@@ -469,5 +469,13 @@
   "quote.fib_eye_19_end_threshold_1": "The End Threshold. Cross it, and you're finally at the table—try not to disappoint me.",
   "quote.fib_eye_19b_matriarch_1": "The Matriarch falls. The last static in the hive is gone—demigod, go trigger your machine.",
   "quote.fib_eye_20_reveal_1": "Enough pretending, demigod. I evicted the original watcher long ago—every hive you pruned, every step you took, led straight to me.",
-  "quote.fib_eye_21_apollyon_pre_1": "Apollyon falls. Don't celebrate too soon, demigod—what you cut down wasn't even whole."
+  "quote.fib_eye_21_apollyon_pre_1": "Apollyon falls. Don't celebrate too soon, demigod—what you cut down wasn't even whole.",
+  "item.fib_mod.blasphemous_eye": "Eye of Blasphemy",
+  "tooltip.fib_mod.blasphemous_eye.lore": "\"I evicted the original watcher long ago—now it is I who gazes through you.\"",
+  "tooltip.fib_mod.blasphemous_eye.traits": "Retains all Enigmatic Eye bonuses and grants +1 to all 7 Spore Disaster Synthesis traits",
+  "tooltip.fib_mod.blasphemous_eye.death_save": "Cheats death and drags you to the Crimson Flesh Abyss (60s CD inside; falls back to spawn)",
+  "tooltip.fib_mod.blasphemous_eye.unbind_hint": "Binds to your soul on equip; only the Halo of the End can break its grip",
+  "message.fib_mod.blasphemous_eye.death_save_flesh": "[Eye of Blasphemy] Your demise is denied—the Fungal God drags you back to the Crimson Flesh Abyss.",
+  "message.fib_mod.blasphemous_eye.death_save_spawn": "[Eye of Blasphemy] The abyssal rift lies dormant... you are dragged back to your anchor.",
+  "message.fib_mod.blasphemous_eye.unbound": "[Eye of Blasphemy] The radiance of the End overwhelms the Fungal God's gaze—its binding loosens."
 }

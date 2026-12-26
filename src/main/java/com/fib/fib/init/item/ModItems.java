@@ -175,6 +175,9 @@ public class ModItems {
     public static final RegistryObject<Item> THERMAL_SUIT =
             ITEMS.register("thermal_suit", com.fib.fib.item.curio.ThermalSuitItem::new);
 
+    public static final RegistryObject<Item> BLASPHEMOUS_EYE =
+            ITEMS.register("blasphemous_eye", com.fib.fib.item.curio.BlasphemousEyeItem::new);
+
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);
     }

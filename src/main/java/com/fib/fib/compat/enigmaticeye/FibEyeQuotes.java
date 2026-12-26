@@ -38,7 +38,8 @@ public final class FibEyeQuotes {
     private static final String EL_MOD_ID = "enigmaticlegacy";
     private static final String NBT_PLAYED_KEY = "fib_eye_quotes_played";
     private static final ResourceLocation ENIGMATIC_EYE_ID = new ResourceLocation("enigmaticlegacy", "enigmatic_eye");
-    private static final ResourceLocation BLASPHEMOUS_EYE_ID = new ResourceLocation("fib", "blasphemous_eye");
+    private static final ResourceLocation BLASPHEMOUS_EYE_ID = new ResourceLocation(FIBMod.MOD_ID, "blasphemous_eye");
+    private static final ResourceLocation LEGACY_BLASPHEMOUS_EYE_ID = new ResourceLocation("fib", "blasphemous_eye");
 
     /** 固定顺序：语音 ID -> 字幕持续时长（秒，含轻微尾音缓冲） */
     private static final Map<String, Double> QUOTE_SPECS = new LinkedHashMap<>();
@@ -133,7 +134,9 @@ public final class FibEyeQuotes {
             return CuriosApi.getCuriosInventory(player)
                     .map(inv -> !inv.findCurios(stack -> {
                         ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-                        return ENIGMATIC_EYE_ID.equals(id) || BLASPHEMOUS_EYE_ID.equals(id);
+                        return ENIGMATIC_EYE_ID.equals(id)
+                                || BLASPHEMOUS_EYE_ID.equals(id)
+                                || LEGACY_BLASPHEMOUS_EYE_ID.equals(id);
                     }).isEmpty())
                     .orElse(false);
         } catch (Throwable ignored) {

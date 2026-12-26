@@ -469,5 +469,13 @@
   "quote.fib_eye_19_end_threshold_1": "星门前厅。跨过去，你就正式站上这张牌桌了——希望你别让我失望。",
   "quote.fib_eye_19b_matriarch_1": "母体倒下了。菌网里最后一道杂音也清干净了——半神，去启动你的机器吧。",
   "quote.fib_eye_20_reveal_1": "演够了，半神。那位原初观察者早就被我请出去了——从你戴上这只眼开始，替我清掉母体、走到这里的人，一直都是你。",
-  "quote.fib_eye_21_apollyon_pre_1": "亚波伦倒下了。别太得意，半神——你砍倒的，本就不是完整的他。"
+  "quote.fib_eye_21_apollyon_pre_1": "亚波伦倒下了。别太得意，半神——你砍倒的，本就不是完整的他。",
+  "item.fib_mod.blasphemous_eye": "亵渎之眼",
+  "tooltip.fib_mod.blasphemous_eye.lore": "「那位原初观察者早就被我请出去了——现在，替你看着世界的是我。」",
+  "tooltip.fib_mod.blasphemous_eye.traits": "保留莫测之眼全部洞察，并赋予 7 项灾厄合成属性 +1（可驱动真菌器官）",
+  "tooltip.fib_mod.blasphemous_eye.death_save": "致命伤时免死并被强行拖回猩红肉渊（肉渊内冷却 60 秒；无维度时回退出生点）",
+  "tooltip.fib_mod.blasphemous_eye.unbind_hint": "佩戴即锁死于魂魄；唯有终末之环的光辉可令其松动摘下",
+  "message.fib_mod.blasphemous_eye.death_save_flesh": "[亵渎之眼] 你的死期未至——菌神将你拖回了猩红肉渊。",
+  "message.fib_mod.blasphemous_eye.death_save_spawn": "[亵渎之眼] 肉渊的裂隙尚未开启……你被强行拖回了归处。",
+  "message.fib_mod.blasphemous_eye.unbound": "[亵渎之眼] 终末的光辉压过了菌神的凝视……绑定诅咒已松动，你现在可以将其摘下。"
 }
