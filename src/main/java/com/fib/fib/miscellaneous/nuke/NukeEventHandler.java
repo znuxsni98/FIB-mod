@@ -15,6 +15,7 @@ import net.minecraftforge.event.entity.player.BonemealEvent;
 import net.minecraftforge.event.level.SaplingGrowTreeEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.event.TickEvent;
@@ -112,9 +113,13 @@ public class NukeEventHandler {
      * 辐射 1 级「极低回血」的兜底：把任何回血削减到 20%。
      * 2 级及以上由 {@link RadiationMobEffect} 自己控制，不再额外削减。
      */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onHeal(net.minecraftforge.event.entity.living.LivingHealEvent event) {
         LivingEntity entity = event.getEntity();
+        if (RadiationMobEffect.isInternalHealBypassActive()
+                || RadiationMobEffect.isExemptFromHealBlock(entity)) {
+            return;
+        }
         MobEffectInstance rad = entity.getEffect(ModEffects.RADIATION.get());
         if (rad == null) {
             return;
@@ -122,9 +127,18 @@ public class NukeEventHandler {
         int level = RadiationMobEffect.levelOf(rad.getAmplifier());
         if (level == 1) {
             event.setAmount(event.getAmount() * 0.2F);
+        } else if (level == 2) {
+            // 2 级：移动时彻底禁止任何外部回血，静止时才允许缓慢恢复（50%）
+            if (!RadiationMobEffect.isStandingStill(entity)) {
+                event.setAmount(0.0F);
+                event.setCanceled(true);
+            } else {
+                event.setAmount(event.getAmount() * 0.5F);
+            }
         } else if (level >= 3) {
-            // 3 级以上完全不回血（辐射压过一切自然恢复）
+            // 3 级以上彻底取消事件并清零，防止后续模组回写或触发回血回调
             event.setAmount(0.0F);
+            event.setCanceled(true);
         }
     }
 

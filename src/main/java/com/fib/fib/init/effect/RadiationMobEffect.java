@@ -16,16 +16,12 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>分级机制（与设计文档对齐，1/2 级按实际体验对调）：</p>
  * <ul>
- *   <li>1 级：极低回血速度 —— 几乎不再自然回血（每 12 秒回 1 点），且任何回血被大幅削减</li>
- *   <li>2 级：静止时才缓慢回血 —— 站立不动时每 4 秒回 1 点，移动时不回血</li>
- *   <li>3 级：像凋零那样持续扣血 + 虚弱 + 反胃</li>
+ *   <li>1 级：极低回血速度 —— 几乎不再自然回血（每 12 秒回 1 点），且任何外部回血（含直接 setHealth）被强行压至 20%</li>
+ *   <li>2 级：静止时才缓慢回血 —— 站立不动时每 4 秒回 1 点（外部回血亦减半），移动时彻底禁止任何回血</li>
+ *   <li>3 级：彻底禁疗 + 持续扣血 + 虚弱 + 反胃</li>
  *   <li>4 级：3 级全部 + 失明 + 缓慢</li>
- *   <li>5 级：4 级全部 + 更快的扣血 + 反胃（等级最高、时长最短）</li>
+ *   <li>5 级：4 级全部 + 更快的扣血 + 更强反胃/虚弱/缓慢（等级最高、时长最短）</li>
  * </ul>
- *
- * <p>「等级高的持续短」由 {@code RadiationHelper.durationForLevel()} 决定；
- * 「时间结束后降一级」由 {@code NukeEventHandler#onEffectExpired} 处理：
- * 效果自然到期时不会直接消失，而是换成低一级的新效果实例。</p>
  */
 public class RadiationMobEffect extends MobEffect {
 
@@ -46,6 +42,13 @@ public class RadiationMobEffect extends MobEffect {
     /** 5 级扣血间隔（tick）。 */
     private static final int LEVEL5_HURT_INTERVAL = 20;
 
+    /**
+     * 内部放行标记：供 1/2 级辐射自身按周期触发的微弱回血使用，
+     * 避免被 {@code LivingHealEvent} 与 {@code setHealth} Mixin 二次削减或拦截。
+     */
+    private static final ThreadLocal<Boolean> ALLOW_INTERNAL_HEAL = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final ThreadLocal<Integer> IN_MANAGED_HEAL_DEPTH = ThreadLocal.withInitial(() -> 0);
+
     public RadiationMobEffect() {
         // 辐射 = 有害效果，颜色取脏黄绿色（核辐射尘的观感）
         super(MobEffectCategory.HARMFUL, 0x9BC53D);
@@ -59,6 +62,75 @@ public class RadiationMobEffect extends MobEffect {
     /** 由等级换算成 amplifier。 */
     public static int amplifierOf(int level) {
         return Math.max(0, Math.min(LEVEL_MAX - 1, level - 1));
+    }
+
+    /** 当前调用栈是否处于辐射内部微弱回血放行上下文中。 */
+    public static boolean isInternalHealBypassActive() {
+        return Boolean.TRUE.equals(ALLOW_INTERNAL_HEAL.get());
+    }
+
+    public static void enterManagedHeal() {
+        IN_MANAGED_HEAL_DEPTH.set(IN_MANAGED_HEAL_DEPTH.get() + 1);
+    }
+
+    public static void exitManagedHeal() {
+        int d = IN_MANAGED_HEAL_DEPTH.get() - 1;
+        IN_MANAGED_HEAL_DEPTH.set(Math.max(0, d));
+    }
+
+    /** 创造/旁观玩家豁免强制回血封锁。 */
+    public static boolean isExemptFromHealBlock(LivingEntity entity) {
+        return entity instanceof Player p && (p.isCreative() || p.isSpectator());
+    }
+
+    /**
+     * 底层 {@code LivingEntity#setHealth(float)} 强力拦截过滤器：
+     * 防止其他模组（如 Spore 自愈、Boss 强回血、吸血、急救模组）绕过 {@code heal()} 直接拉高血量。
+     */
+    public static float filterSetHealth(LivingEntity entity, float currentHealth, float requestedHealth) {
+        if (requestedHealth <= currentHealth || currentHealth <= 0.0F) {
+            return requestedHealth;
+        }
+        if (entity == null || entity.level() == null || entity.level().isClientSide) {
+            return requestedHealth;
+        }
+        // 实体刚创建、读盘加载或死亡重生期间不干预，避免破坏存档血量初始化
+        if (entity.tickCount <= 2 || !entity.isAlive() || isExemptFromHealBlock(entity) || isInternalHealBypassActive()) {
+            return requestedHealth;
+        }
+        MobEffectInstance rad = entity.getEffect(ModEffects.RADIATION.get());
+        if (rad == null) {
+            return requestedHealth;
+        }
+        int level = levelOf(rad.getAmplifier());
+        float delta = requestedHealth - currentHealth;
+        // 3~5 级或 2 级移动：无论是否经过 heal()，一律彻底锁死血量上涨
+        if (level >= 3 || (level == 2 && !isStandingStill(entity))) {
+            return currentHealth;
+        }
+        // 1 级或 2 级静止：若刚由 LivingHealEvent 缩放过则不再二次乘算；直接调用 setHealth 的外部绕过则照常削减
+        if (IN_MANAGED_HEAL_DEPTH.get() > 0) {
+            return requestedHealth;
+        }
+        return level == 1 ? (currentHealth + delta * 0.2F) : (currentHealth + delta * 0.5F);
+    }
+
+    /**
+     * 底层 {@code LivingEntity#heal(float)} 是否应直接取消（零回血）。
+     */
+    public static boolean shouldCancelHealCompletely(LivingEntity entity) {
+        if (entity == null || entity.level() == null || entity.level().isClientSide) {
+            return false;
+        }
+        if (entity.tickCount <= 2 || !entity.isAlive() || isExemptFromHealBlock(entity) || isInternalHealBypassActive()) {
+            return false;
+        }
+        MobEffectInstance rad = entity.getEffect(ModEffects.RADIATION.get());
+        if (rad == null) {
+            return false;
+        }
+        int level = levelOf(rad.getAmplifier());
+        return level >= 3 || (level == 2 && !isStandingStill(entity));
     }
 
     @Override
@@ -104,15 +176,20 @@ public class RadiationMobEffect extends MobEffect {
      * 是否处于「静止」状态：水平位移速度与垂直速度都非常小。
      * 用速度而不是位置差，避免玩家被轻微推挤时判定抖动。
      */
-    private static boolean isStandingStill(LivingEntity entity) {
+    public static boolean isStandingStill(LivingEntity entity) {
         double horizontal = entity.getDeltaMovement().horizontalDistanceSqr();
         return horizontal < 1.0E-4D && Math.abs(entity.getDeltaMovement().y) < 0.03D;
     }
 
-    /** 回血，但不允许把血量回满后继续叠加（保持原版手感）。 */
+    /** 回血，但不允许把血量回满后继续叠加（通过内部放行标记避免被自身限制二次削减）。 */
     private static void healSmall(LivingEntity entity, float amount) {
         if (entity.getHealth() < entity.getMaxHealth()) {
-            entity.heal(amount);
+            ALLOW_INTERNAL_HEAL.set(Boolean.TRUE);
+            try {
+                entity.heal(amount);
+            } finally {
+                ALLOW_INTERNAL_HEAL.set(Boolean.FALSE);
+            }
         }
     }
 
@@ -123,10 +200,6 @@ public class RadiationMobEffect extends MobEffect {
         }
     }
 
-    /**
-     * 每一个 tick 都允许调用 {@link #applyEffectTick}，
-     * 具体频率由 {@link #applyEffectTick} 内部按等级自行控制。
-     */
     @Override
     public boolean isDurationEffectTick(int duration, int amplifier) {
         return true;
@@ -134,8 +207,6 @@ public class RadiationMobEffect extends MobEffect {
 
     /**
      * 效果被施加时要同时挂上的「附带效果」。
-     * 说明：反胃、失明、缓慢、虚弱都用独立的效果实例叠加，
-     * 时长略长于辐射本身，避免辐射刚好到期时附带效果提前闪烁消失。
      */
     public static void applySideEffects(LivingEntity entity, int level, int durationTicks) {
         int buffer = durationTicks + 20;
@@ -162,13 +233,6 @@ public class RadiationMobEffect extends MobEffect {
         }
     }
 
-    /**
-     * 给生物施加指定等级的辐射。
-     *
-     * @param level        等级 1~5
-     * @param durationTicks 持续时间（tick）
-     * @param ambient      是否为信标等环境来源（影响粒子表现）
-     */
     public static MobEffectInstance makeInstance(int level, int durationTicks, boolean ambient) {
         int amplifier = amplifierOf(level);
         return new MobEffectInstance(ModEffects.RADIATION.get(), durationTicks, amplifier, ambient, true, true);
