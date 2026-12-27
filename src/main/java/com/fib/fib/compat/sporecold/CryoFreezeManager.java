@@ -1,12 +1,14 @@
 package com.fib.fib.compat.sporecold;
 
 import com.fib.fib.FIBMod;
+import com.fib.fib.fungified.SporeHierarchy;
 import com.fib.fib.init.effect.ModEffects;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -103,7 +105,7 @@ public final class CryoFreezeManager {
     }
 
     /**
-     * 封冻期间禁止移动与 AI 推进。
+     * 封冻期间改为大幅减速（不再完全定身/禁止攻击罚站）。
      */
     @SubscribeEvent
     public static void onLivingTick(LivingEvent.LivingTickEvent event) {
@@ -112,20 +114,23 @@ public final class CryoFreezeManager {
             return;
         }
 
-        // 水平速度锁零，允许重力下落但禁止跳跃与位移
+        boolean isHighTierSpore = SporeHierarchy.isSporeMob(entity)
+                && SporeHierarchy.getMobTier(entity) >= SporeHierarchy.TIER_HYPER_MID;
+        double slowFactor = isHighTierSpore ? 0.35D : 0.20D;
+
         Vec3 vel = entity.getDeltaMovement();
-        if (vel.x != 0.0D || vel.z != 0.0D || vel.y > 0.0D) {
-            entity.setDeltaMovement(0.0D, Math.min(0.0D, vel.y), 0.0D);
-        }
+        entity.setDeltaMovement(vel.x * slowFactor, vel.y, vel.z * slowFactor);
         entity.setSprinting(false);
-        entity.zza = 0.0F;
-        entity.xxa = 0.0F;
 
         if (!entity.level().isClientSide) {
-            if (entity instanceof Mob mob) {
-                mob.getNavigation().stop();
-                mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0.0D);
-                mob.swinging = false;
+            if (entity.tickCount % 10 == 0) {
+                entity.addEffect(new MobEffectInstance(
+                        MobEffects.MOVEMENT_SLOWDOWN,
+                        25,
+                        isHighTierSpore ? 2 : 3,
+                        true,
+                        false
+                ));
             }
             if (entity.tickCount % 6 == 0 && entity.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SNOWFLAKE,
@@ -137,14 +142,11 @@ public final class CryoFreezeManager {
     }
 
     /**
-     * 封冻期间禁止任何生物发动攻击造成伤害。
+     * 封冻改为大幅减速后不再禁用攻击，保留该事件占位以便后续按需扩展。
      */
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
-        Entity attacker = event.getSource().getEntity();
-        if (attacker instanceof LivingEntity living && living.hasEffect(ModEffects.FROZEN_SOLID.get())) {
-            event.setCanceled(true);
-        }
+        // 已改为大幅减速，允许目标正常反击
     }
 
     @SubscribeEvent

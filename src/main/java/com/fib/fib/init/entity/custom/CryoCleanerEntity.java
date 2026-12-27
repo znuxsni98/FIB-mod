@@ -28,6 +28,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -107,12 +108,12 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 36.0D)
-                .add(Attributes.ARMOR, 8.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.25D)
-                .add(Attributes.MOVEMENT_SPEED, 0.30D)
-                .add(Attributes.ATTACK_DAMAGE, 4.0D)
-                .add(Attributes.FOLLOW_RANGE, 28.0D);
+                .add(Attributes.MAX_HEALTH, 24.0D)
+                .add(Attributes.ARMOR, 3.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.25D)
+                .add(Attributes.ATTACK_DAMAGE, 2.5D)
+                .add(Attributes.FOLLOW_RANGE, 26.0D);
     }
 
 
@@ -175,6 +176,9 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        // 遇到高阶真菌（超进化/实验体/类器官/灾厄/心智）时优先逃跑
+        this.goalSelector.addGoal(1, new AvoidEntityGoal<>(this, LivingEntity.class, 12.0F, 1.15D, 1.35D,
+                this::isHighTierSporeThreat));
         this.goalSelector.addGoal(2, new CryoCombatGoal(this));
         this.goalSelector.addGoal(3, new CryoCleanInfectionGoal(this));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8D));
@@ -195,24 +199,36 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
         // 主动攻击被激怒的玩家
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
                 e -> e instanceof Player p && isHostileToPlayer(p)));
-        // 优先猎杀真菌邪教徒
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, FungalCultistEntity.class, true));
-        // 主动攻击低级感染者与普通敌对怪物
+        // 优先主动猎杀所有真菌生物与真菌邪教徒（高频检测，全阶层无盲区）
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 3, true, false,
+                this::isFungalPriorityTarget));
+        // 其次清理普通敌对怪物
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
-                this::isValidAutoTarget));
+                this::isValidGenericHostileTarget));
     }
 
-    private boolean isValidAutoTarget(@Nullable LivingEntity entity) {
+    private boolean isHighTierSporeThreat(@Nullable LivingEntity entity) {
+        return entity != null && entity.isAlive()
+                && SporeHierarchy.isSporeMob(entity)
+                && SporeHierarchy.getMobTier(entity) >= SporeHierarchy.TIER_HYPER_MID;
+    }
+
+    private boolean isFungalPriorityTarget(@Nullable LivingEntity entity) {
         if (entity == null || !entity.isAlive() || entity == this) return false;
         if (entity instanceof CryoCleanerEntity || entity instanceof AbstractVillager
                 || entity instanceof IronGolem || entity instanceof Player) {
             return false;
         }
         if (entity instanceof FungalCultistEntity) return true;
-        if (SporeHierarchy.isSporeMob(entity)) {
-            int tier = SporeHierarchy.getMobTier(entity);
-            // 优先主动清理低级感染者与进化体（tier 1~2）
-            return tier <= SporeHierarchy.TIER_EVOLVED;
+        return SporeHierarchy.isSporeMob(entity)
+                && SporeHierarchy.getMobTier(entity) <= SporeHierarchy.TIER_EVOLVED;
+    }
+
+    private boolean isValidGenericHostileTarget(@Nullable LivingEntity entity) {
+        if (entity == null || !entity.isAlive() || entity == this) return false;
+        if (entity instanceof CryoCleanerEntity || entity instanceof AbstractVillager
+                || entity instanceof IronGolem || entity instanceof Player) {
+            return false;
         }
         return entity instanceof Enemy;
     }
@@ -374,9 +390,9 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
                 dodgeDir = new Vec3(velDir.x, 0.0D, velDir.z).normalize();
             }
 
-            this.setDeltaMovement(dodgeDir.x * 0.68D, 0.24D, dodgeDir.z * 0.68D);
+            this.setDeltaMovement(dodgeDir.x * 0.45D, 0.20D, dodgeDir.z * 0.45D);
             this.hurtMarked = true;
-            this.projectileDodgeCooldown = 28;
+            this.projectileDodgeCooldown = 80;
             sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.PLAYER_ATTACK_SWEEP, this.getSoundSource(), 0.5F, 1.45F);
             sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2D, this.getZ(),
@@ -417,10 +433,10 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
             dir = Vec3.directionFromRotation(this.getXRot(), this.yHeadRot);
         }
         dir = dir.normalize();
-        double range = 10.0D;
-        double minDot = Math.cos(Math.toRadians(45.0D));
+        double range = 6.5D;
+        double minDot = Math.cos(Math.toRadians(30.0D));
 
-        AABB box = this.getBoundingBox().inflate(range, 3.5D, range);
+        AABB box = this.getBoundingBox().inflate(range, 3.0D, range);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
             if (target == this || target instanceof CryoCleanerEntity
                     || target instanceof AbstractVillager || target instanceof IronGolem) {
@@ -432,25 +448,23 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
             Vec3 toTarget = target.getBoundingBox().getCenter().subtract(origin);
             double dist = toTarget.length();
             if (dist > range || dist < 0.05D) continue;
-            // 主目标只要在射程且有视线即保底命中；其余目标按 45° 扇面溅射
+            // 主目标只要在射程且有视线即保底命中；其余目标按 30° 扇面溅射
             boolean isPrimary = (target == primaryTarget);
             if (!isPrimary && toTarget.normalize().dot(dir) < minDot) continue;
             if (!this.hasLineOfSight(target)) continue;
 
-            float dmg = SporeHierarchy.isSporeMob(target) ? 11.0F : 8.0F;
+            // Spore 生物受寒冷弱点增伤倍率影响，降低基础伤害使个体战力约等于单挑 1 只进化体
+            float dmg = SporeHierarchy.isSporeMob(target) ? 2.0F : 3.5F;
             boolean hit = target.hurt(TurretDamageTypes.freeze(level, this), dmg);
             if (!hit && target.invulnerableTime <= 10) {
                 // 若自定义低温伤害类型被目标免疫或未注册，则回退为生物常规近战伤害保底造成伤害
                 target.hurt(this.damageSources().mobAttack(this), dmg);
             }
-            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + 70));
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
-            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
-            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 120, 0));
-            if (SporeHierarchy.isSporeMob(target)) {
-                SporeColdManager.applyCryoRocketFrostbite(target);
-            }
-            CryoFreezeManager.onCryoSprayHit(target, 10);
+            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 40, target.getTicksFrozen() + 25));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
+            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 40, 0));
+            CryoFreezeManager.onCryoSprayHit(target, 4);
         }
 
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
@@ -520,7 +534,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
 
     private static final class CryoCombatGoal extends Goal {
         private final CryoCleanerEntity mob;
-        private int grenadeCooldown = 40;
+        private int grenadeCooldown = 100;
         private int sprayTickCounter = 0;
 
         CryoCombatGoal(CryoCleanerEntity mob) {
@@ -537,7 +551,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
         @Override
         public boolean canContinueToUse() {
             LivingEntity target = mob.getTarget();
-            return target != null && target.isAlive() && mob.distanceToSqr(target) < 32.0D * 32.0D;
+            return target != null && target.isAlive() && mob.distanceToSqr(target) < 24.0D * 24.0D;
         }
 
         @Override
@@ -556,44 +570,44 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
             boolean canSee = mob.getSensing().hasLineOfSight(target);
             if (grenadeCooldown > 0) grenadeCooldown--;
 
-            // 1. 中远距离（7~18 格）抛射冰冻手雷
-            if (canSee && grenadeCooldown <= 0 && distSqr >= 49.0D && distSqr <= 324.0D) {
+            // 1. 中远距离（6~13 格）抛射冰冻手雷
+            if (canSee && grenadeCooldown <= 0 && distSqr >= 36.0D && distSqr <= 169.0D) {
                 mob.throwCryoGrenadeAt(target);
-                grenadeCooldown = 140; // 7s 冷却
+                grenadeCooldown = 300; // 15s 冷却
             }
 
-            // 2. 面对高阶真菌（tier >= 3）保持距离后撤
+            // 2. 面对高阶真菌（tier >= 3）尝试后撤（但不再能无伤无限风筝）
             boolean highTierSpore = SporeHierarchy.isSporeMob(target)
                     && SporeHierarchy.getMobTier(target) >= SporeHierarchy.TIER_HYPER_MID;
-            if (highTierSpore && distSqr < 49.0D) {
-                Vec3 retreat = DefaultRandomPos.getPosAway(mob, 10, 4, target.position());
+            if (highTierSpore && distSqr < 36.0D) {
+                Vec3 retreat = DefaultRandomPos.getPosAway(mob, 8, 3, target.position());
                 if (retreat != null) {
-                    mob.getNavigation().moveTo(retreat.x, retreat.y, retreat.z, 1.15D);
+                    mob.getNavigation().moveTo(retreat.x, retreat.y, retreat.z, 0.95D);
                 }
-            } else if (!canSee || distSqr > 64.0D) {
-                mob.getNavigation().moveTo(target, 1.05D);
-            } else if (distSqr < 9.0D) {
-                // 太近时微微后退保持喷射舒适距
-                Vec3 back = DefaultRandomPos.getPosAway(mob, 5, 2, target.position());
+            } else if (!canSee || distSqr > 36.0D) {
+                mob.getNavigation().moveTo(target, 0.95D);
+            } else if (distSqr < 4.0D) {
+                // 贴脸时略微拉开身位
+                Vec3 back = DefaultRandomPos.getPosAway(mob, 4, 2, target.position());
                 if (back != null) {
-                    mob.getNavigation().moveTo(back.x, back.y, back.z, 0.95D);
+                    mob.getNavigation().moveTo(back.x, back.y, back.z, 0.85D);
                 }
             } else {
                 mob.getNavigation().stop();
             }
 
-            // 3. 中近距离（<= 9.5 格）持续喷射低温雾流（每 10 tick 结算一次完整伤害）
-            boolean shouldSpray = canSee && distSqr <= 90.25D;
+            // 3. 近距离（<= 6.5 格）持续喷射低温雾流（每 24 tick 结算一次伤害）
+            boolean shouldSpray = canSee && distSqr <= 42.25D;
             mob.setSpraying(shouldSpray);
             if (shouldSpray && mob.level() instanceof ServerLevel sl) {
                 mob.yBodyRot = mob.yHeadRot;
                 sprayTickCounter++;
-                if (sprayTickCounter >= 10) {
+                if (sprayTickCounter >= 24) {
                     sprayTickCounter = 0;
                     mob.performCryoSprayAttack(sl);
                 }
             } else {
-                sprayTickCounter = 6; // 接近目标后很快打出第一段喷射伤害
+                sprayTickCounter = 12;
             }
         }
     }

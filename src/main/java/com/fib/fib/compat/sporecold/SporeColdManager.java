@@ -295,11 +295,19 @@ public final class SporeColdManager {
      *   <li>返回 {@code null}：模块关闭或未安装 LSO 且未受低温场/冰冻效果影响，回退到 Spore 原版逻辑。</li>
      * </ul>
      */
+    private static boolean isInLsoColdBlacklist(LivingEntity entity) {
+        ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
+        return id != null && SporeColdConfig.get().lsoColdBlacklist.contains(id.toString());
+    }
+
     @Nullable
     public static Boolean evaluateIsCold(LivingEntity entity) {
         SporeColdConfig cfg = SporeColdConfig.get();
         if (!cfg.enabled) {
             return null;
+        }
+        if (isInLsoColdBlacklist(entity)) {
+            return Boolean.FALSE;
         }
         if (!isSporeWeakToColdEnabled()) {
             return Boolean.FALSE;
@@ -326,6 +334,9 @@ public final class SporeColdManager {
         if (!cfg.enabled) {
             return false;
         }
+        if (isInLsoColdBlacklist(entity)) {
+            return true;
+        }
         boolean lsoAvailable = LsoTemperatureBridge.isAvailable();
         boolean hasCryo = hasCryoOrFreezingInfluence(entity);
         if (!lsoAvailable && !hasCryo) {
@@ -342,6 +353,9 @@ public final class SporeColdManager {
         if (!isSporeWeakToColdEnabled()) return;
 
         SporeColdConfig cfg = SporeColdConfig.get();
+        if (isInLsoColdBlacklist(entity)) {
+            return;
+        }
         ResourceLocation entityId = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
         if (entityId != null && cfg.envFrostbiteBlacklist.contains(entityId.toString())) {
             return;

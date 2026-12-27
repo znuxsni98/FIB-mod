@@ -68,6 +68,12 @@ public final class SporeColdConfig {
     /** 免疫环境自动施加冻伤的实体 ID 列表（默认屏蔽 spore:proto，防止低温持续触发其 20% 冰冻反向扩散） */
     public List<String> envFrostbiteBlacklist = new ArrayList<>(List.of("spore:proto"));
 
+    /** 完全豁免 LSO 低温联动判定与低温附加效果的实体 ID 列表（如末地寄影者与掠影者） */
+    public List<String> lsoColdBlacklist = new ArrayList<>(List.of(
+            "fib_heresy:shadow_host",
+            "fib_heresy:shadow_stalker"
+    ));
+
     /** 寒冰火箭弹（CRYO）与低温削弱联动参数 */
     public CryoRocketSection cryoRocket = new CryoRocketSection();
 
@@ -82,23 +88,23 @@ public final class SporeColdConfig {
         /** 寒冰火箭弹命中 Spore 生物时是否直接施加/叠层 spore:frostbite */
         public boolean applySporeFrostbite = true;
         /** 命中时施加的基础 spore:frostbite 等级 */
-        public int frostbiteBaseAmplifier = 2;
+        public int frostbiteBaseAmplifier = 0;
         /** 若目标已有 spore:frostbite，每次命中额外叠加的等级 */
         public int frostbiteStackBonus = 1;
         /** 寒冰火箭弹可叠加的最高 spore:frostbite 等级 */
-        public int frostbiteMaxAmplifier = 5;
-        /** 寒冰火箭弹施加的 spore:frostbite 持续时间（tick，默认 400 = 20 秒） */
-        public int frostbiteDurationTicks = 400;
+        public int frostbiteMaxAmplifier = 2;
+        /** 寒冰火箭弹施加的 spore:frostbite 持续时间（tick，默认 160 = 8 秒） */
+        public int frostbiteDurationTicks = 160;
         /** 爆炸点是否生成临时局部低温场（叠加进有效温度计算） */
         public boolean cryoZoneEnabled = true;
         /** 局部低温场半径倍率（相对爆炸半径 3.5，默认 2.0 -> 7.0 格） */
         public double cryoZoneRadiusMultiplier = 2.0D;
-        /** 局部低温场持续时间（tick，默认 300 = 15 秒） */
-        public int cryoZoneDurationTicks = 300;
+        /** 局部低温场持续时间（tick，默认 160 = 8 秒） */
+        public int cryoZoneDurationTicks = 160;
         /** 局部低温场爆心峰值降温量（负数） */
-        public double cryoZoneTempDrop = -15.0D;
+        public double cryoZoneTempDrop = -8.0D;
         /** 实体携带 fib_mod:freezing 效果时的等效额外降温量（负数） */
-        public double freezingEffectTempDrop = -8.0D;
+        public double freezingEffectTempDrop = -3.0D;
     }
 
     private static Map<String, Double> defaultTierThresholds() {
@@ -177,6 +183,12 @@ public final class SporeColdConfig {
 
         if (envFrostbiteBlacklist == null) {
             envFrostbiteBlacklist = new ArrayList<>(List.of("spore:proto"));
+        }
+        if (lsoColdBlacklist == null) {
+            lsoColdBlacklist = new ArrayList<>(List.of(
+                    "fib_heresy:shadow_host",
+                    "fib_heresy:shadow_stalker"
+            ));
         }
         if (cryoRocket == null) {
             cryoRocket = new CryoRocketSection();

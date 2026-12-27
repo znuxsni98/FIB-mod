@@ -93,11 +93,11 @@ public class CryoGrenadeEntity extends ThrowableItemProjectile {
             if (target.position().distanceToSqr(center) > r2) continue;
             if (shouldSkipFriendly(owner, target)) continue;
 
-            float dmg = SporeHierarchy.isSporeMob(target) ? IMPACT_DAMAGE * 1.35F : IMPACT_DAMAGE;
+            float dmg = IMPACT_DAMAGE;
             target.hurt(TurretDamageTypes.freeze(level, this, owner), dmg);
-            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + 120));
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 1));
-            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 160, 1));
+            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 40, target.getTicksFrozen() + 60));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 100, 0));
             if (SporeHierarchy.isSporeMob(target)) {
                 SporeColdManager.applyCryoRocketFrostbite(target);
             }

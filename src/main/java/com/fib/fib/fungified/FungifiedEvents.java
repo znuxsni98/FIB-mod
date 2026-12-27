@@ -270,13 +270,13 @@ public final class FungifiedEvents {
             return;
         }
 
-        // 3. 真菌方生物调整：整合包内各种寒冷伤害均视为 5 倍受伤（遵从原模组，不与无主原版冰冻/FrostBite重复叠乘）
+        // 3. 真菌方生物调整：整合包内各种寒冷伤害均视为 5 倍受伤（豁免无主原版冰冻与 FrostBite 百分比跳伤，避免二次放大）
         if (SporeHierarchy.isSporeMob(victim) && SporeHierarchy.isColdDamage(event.getSource())) {
             boolean isPassiveVanillaFreeze = event.getSource().is(DamageTypeTags.IS_FREEZING)
                     && event.getSource().getEntity() == null;
-            if (!isPassiveVanillaFreeze) {
+            if (!isPassiveVanillaFreeze && !SporeHierarchy.isInFrostbiteTickDamage()) {
                 event.setAmount(event.getAmount() * COLD_DAMAGE_MULTIPLIER);
-                victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze() + 100, victim.getTicksFrozen() + 60));
+                victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze() + 40, victim.getTicksFrozen() + 20));
             }
         }
     }
