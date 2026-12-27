@@ -1,7 +1,16 @@
 {
   "blocks": [
     "spore:hivetumor",
-    "spore:freeze_burned_biomass"
+    "spore:freeze_burned_biomass",
+    "spore:biomass_block",
+    "spore:rooted_biomass",
+    "spore:heart_block",
+    "spore:lungs",
+    "spore:innards_block",
+    "spore:braio_block",
+    "spore:cooked_torso",
+    "spore:hand",
+    "spore:hive_spawn"
   ],
   "tool_tag": "fib_mod:interaction_tools/saw",
   "priority": 20,

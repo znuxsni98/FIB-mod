@@ -1,6 +1,11 @@
 {
   "blocks": [
-    "spore:calcified_biomass_block"
+    "spore:calcified_biomass_block",
+    "spore:fungal_shell",
+    "spore:fungal_clamp",
+    "spore:organite",
+    "spore:overgrown_spawner",
+    "spore:hive_spawn"
   ],
   "tool_tag": "fib_mod:interaction_tools/hammer",
   "priority": 20,

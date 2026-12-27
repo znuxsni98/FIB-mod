@@ -3,7 +3,17 @@
     "spore:cdu",
     "spore:broken_halogen_light",
     "spore:vent_plate",
-    "spore:rusted_vent_plate"
+    "spore:rusted_vent_plate",
+    "spore:halogen_light",
+    "spore:halogen_light_on",
+    "spore:broken_halogen_light_on",
+    "spore:drowned_light",
+    "spore:laboratory_bed",
+    "spore:surgery_table",
+    "spore:cabinet",
+    "spore:container",
+    "spore:incubator",
+    "spore:zoaholic"
   ],
   "tool_tag": "fib_mod:interaction_tools/precision",
   "priority": 25,

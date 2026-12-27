@@ -1,7 +1,20 @@
 {
   "blocks": [
     "spore:biomass_bulb",
-    "spore:sicken_biomass_block"
+    "spore:sicken_biomass_block",
+    "spore:biomass_block",
+    "spore:rooted_biomass",
+    "spore:biomass_lump",
+    "spore:bile_lump",
+    "spore:drowned_lump",
+    "spore:exploding_lump",
+    "spore:fang_lump",
+    "spore:poisoning_lump",
+    "spore:acidic_sack",
+    "spore:membrane_block",
+    "spore:heart_block",
+    "spore:lungs",
+    "spore:innards_block"
   ],
   "tool_tag": "fib_mod:interaction_tools/clippers",
   "priority": 20,

@@ -1,7 +1,13 @@
 {
   "blocks": [
     "spore:remains",
-    "spore:wall_remains"
+    "spore:wall_remains",
+    "spore:hand",
+    "spore:cooked_torso",
+    "spore:rotten_scraps",
+    "spore:growths_big",
+    "spore:wall_growths_big",
+    "spore:wall_growths_fleshy"
   ],
   "tool_tag": "fib_mod:interaction_tools/saw",
   "priority": 20,

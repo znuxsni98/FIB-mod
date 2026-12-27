@@ -1,7 +1,11 @@
 {
   "blocks": [
     "spore:brain_remnants",
-    "spore:cerebrum_block"
+    "spore:cerebrum_block",
+    "spore:outpost_watcher",
+    "spore:vocals",
+    "spore:zoaholic",
+    "spore:incubator"
   ],
   "tool_tag": "fib_mod:interaction_tools/precision",
   "priority": 25,

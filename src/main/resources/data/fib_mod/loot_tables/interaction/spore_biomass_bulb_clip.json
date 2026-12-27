@@ -3,14 +3,28 @@
   "pools": [
     {
       "rolls": {
-        "min": 1,
-        "max": 2
+        "min": 2,
+        "max": 4
       },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "spore:alveolic_sack",
           "weight": 40,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "spore:sicken_tumor",
+          "weight": 30,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -23,15 +37,82 @@
         },
         {
           "type": "minecraft:item",
-          "name": "spore:sicken_tumor",
-          "weight": 30,
-          "functions": []
+          "name": "spore:acidic_sack",
+          "weight": 25,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.45
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "enigmaticaddons:ichor_droplet",
+          "weight": 35,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
         },
         {
           "type": "minecraft:item",
-          "name": "spore:acidic_sack",
-          "weight": 25,
-          "functions": []
+          "name": "enigmaticaddons:ichoroot",
+          "weight": 30,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "enigmaticlegacy:ichor_bottle",
+          "weight": 15
+        },
+        {
+          "type": "minecraft:item",
+          "name": "enigmaticaddons:earth_heart_fragment",
+          "weight": 25
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.14
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "enigmaticdice:enigmatic_die",
+          "weight": 100
         }
       ]
     }

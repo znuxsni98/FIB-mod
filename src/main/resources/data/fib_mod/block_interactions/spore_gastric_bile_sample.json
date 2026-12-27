@@ -1,7 +1,12 @@
 {
   "blocks": [
     "spore:gastric_biomass_block",
-    "spore:crusted_bile"
+    "spore:crusted_bile",
+    "spore:acidic_sack",
+    "spore:bile_lump",
+    "spore:poisoning_lump",
+    "spore:sicken_biomass_block",
+    "spore:membrane_block"
   ],
   "tool_tag": "fib_mod:interaction_tools/sampler",
   "priority": 25,

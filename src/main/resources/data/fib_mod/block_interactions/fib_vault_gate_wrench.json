@@ -1,0 +1,29 @@
+{
+  "blocks": [
+    "fib_mod:vault_gate"
+  ],
+  "tool_tag": "fib_mod:interaction_tools/wrench",
+  "priority": 40,
+  "duration_ticks": 600,
+  "require_sneak": true,
+  "success_chance": 1.0,
+  "durability_cost": 10,
+  "result_action": "destroy",
+  "fail_action": "none",
+  "loot_table": "fib_mod:interaction/fib_vault_gate_breach",
+  "animation": "fib_mod:interact_precision",
+  "action_label": "fib_mod.interaction.action.breach_vault",
+  "ring_color": "#F59E0B",
+  "particle": "spark",
+  "progress_sound": "create:wrench_rotate",
+  "progress_sound_interval": 12,
+  "complete_sound": "create:wrench_remove",
+  "jei_preview_items": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_block",
+    "minecraft:copper_ingot",
+    "minecraft:redstone",
+    "spore:compound_plate",
+    "spore:circuit_board"
+  ]
+}

@@ -477,5 +477,6 @@
   "tooltip.fib_mod.blasphemous_eye.unbind_hint": "佩戴即锁死于魂魄；唯有终末之环的光辉可令其松动摘下",
   "message.fib_mod.blasphemous_eye.death_save_flesh": "[亵渎之眼] 你的死期未至——菌神将你拖回了猩红肉渊。",
   "message.fib_mod.blasphemous_eye.death_save_spawn": "[亵渎之眼] 肉渊的裂隙尚未开启……你被强行拖回了归处。",
-  "message.fib_mod.blasphemous_eye.unbound": "[亵渎之眼] 终末的光辉压过了菌神的凝视……绑定诅咒已松动，你现在可以将其摘下。"
+  "message.fib_mod.blasphemous_eye.unbound": "[亵渎之眼] 终末的光辉压过了菌神的凝视……绑定诅咒已松动，你现在可以将其摘下。",
+  "fib_mod.interaction.action.breach_vault": "撬拆保险库门"
 }

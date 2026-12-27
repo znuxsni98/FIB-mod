@@ -477,5 +477,6 @@
   "tooltip.fib_mod.blasphemous_eye.unbind_hint": "Binds to your soul on equip; only the Halo of the End can break its grip",
   "message.fib_mod.blasphemous_eye.death_save_flesh": "[Eye of Blasphemy] Your demise is denied—the Fungal God drags you back to the Crimson Flesh Abyss.",
   "message.fib_mod.blasphemous_eye.death_save_spawn": "[Eye of Blasphemy] The abyssal rift lies dormant... you are dragged back to your anchor.",
-  "message.fib_mod.blasphemous_eye.unbound": "[Eye of Blasphemy] The radiance of the End overwhelms the Fungal God's gaze—its binding loosens."
+  "message.fib_mod.blasphemous_eye.unbound": "[Eye of Blasphemy] The radiance of the End overwhelms the Fungal God's gaze—its binding loosens.",
+  "fib_mod.interaction.action.breach_vault": "Breaching Vault Gate"
 }
