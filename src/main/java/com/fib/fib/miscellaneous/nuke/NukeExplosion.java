@@ -54,14 +54,14 @@ public final class NukeExplosion {
      * <p>作用在「方块破坏」半径与抗性阈值上：数值 1.8 表示火球 / 爆轰 / 热辐射
      * 能把原本炸不动的方块也炸掉，等效于威力提升到 1.8 倍。</p>
      */
-    public static final double POWER_SCALE = 1.8D;
+    public static final double POWER_SCALE = 4.5D;
 
     /**
      * 外围层（辐射/冲击波/热辐射/辐射尘）的额外放大倍率。
      *
      * <p>只有火球与爆轰随装药量线性缩放，其余层按需求统一 ×1.2。</p>
      */
-    public static final double OUTER_SCALE = 1.2D;
+    public static final double OUTER_SCALE = 2.16D;
 
     /**
      * 煤炭相变带的宽度（格）。
@@ -72,7 +72,7 @@ public final class NukeExplosion {
     public static final double COAL_BAND_WIDTH = 4.0D;
 
     /** 爆心周围立即烧成污染土的范围（格）。 */
-    public static final double SOIL_SCORCH_RADIUS = 48.0D;
+    public static final double SOIL_SCORCH_RADIUS = 120.0D;
 
     /** 闪光/蘑菇云的广播范围（格）。 */
     public static final double FLASH_BROADCAST_RANGE = 800.0D;
@@ -113,7 +113,7 @@ public final class NukeExplosion {
             (float) (NukeBlockRules.BLAST_SURVIVE_RESISTANCE * Math.sqrt(POWER_SCALE));
 
     /** 大范围方块处理时，以爆心为中心上下各取多少格（限制成薄饼状球壳）。 */
-    public static final int VERTICAL_HALF_HEIGHT = 32;
+    public static final int VERTICAL_HALF_HEIGHT = 48;
 
     /** 热辐射致盲时长：5 分钟。 */
     private static final int THERMAL_BLINDNESS_TICKS = 6000;
@@ -210,12 +210,11 @@ public final class NukeExplosion {
         // ---------- 1. 生物伤害 ----------
         applyInstantEntityDamage(level, center);
 
-        // ---------- 2. 小范围方块 ----------
+        // ---------- 2. 极小爆心即时清空（< 2ms，保证第 0 tick 手感） ----------
         applyInstantBlocks(level, centerPos);
 
-        // ---------- 3. 大范围方块进入分 tick 队列 ----------
-        BlockEditQueue.submit(level, centerPos);
-        BlockEditQueue.submitFragileGlass(level, centerPos);
+        // ---------- 3. 全部受影响区块进入分 tick 直写队列（未加载区块写入延迟标记） ----------
+        BlockEditQueue.submitNuke(level, centerPos, MAX_LOOSE_DROPS);
 
         // ---------- 4. 冲击波 ----------
         applyShockwave(level, center);
@@ -305,103 +304,83 @@ public final class NukeExplosion {
     // 瞬时方块处理（8 / 16 格）
     // ==================================================================
 
+    /** 仅在引爆当 tick 即时清除爆心 12 格内核，其余 72 格爆轰与外围层交由区块级队列分帧直写。 */
+    private static final double INSTANT_CORE_RADIUS = 12.0D;
+
     private static void applyInstantBlocks(ServerLevel level, BlockPos center) {
-        int r16 = (int) Math.ceil(RADIUS_BLAST);
+        double cx = center.getX() + 0.5D;
+        double cy = center.getY() + 0.5D;
+        double cz = center.getZ() + 0.5D;
+        double rSqr = INSTANT_CORE_RADIUS * INSTANT_CORE_RADIUS;
+        int r = (int) Math.ceil(INSTANT_CORE_RADIUS);
+        int minChunkX = (center.getX() - r) >> 4;
+        int maxChunkX = (center.getX() + r) >> 4;
+        int minChunkZ = (center.getZ() - r) >> 4;
+        int maxChunkZ = (center.getZ() + r) >> 4;
+        int yLo = Math.max(level.getMinBuildHeight(), center.getY() - r);
+        int yHi = Math.min(level.getMaxBuildHeight() - 1, center.getY() + r);
 
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r16, -r16, -r16), center.offset(r16, r16, r16))) {
-            double dist = Math.sqrt(pos.distToCenterSqr(
-                    center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D));
-            if (dist > RADIUS_BLAST) {
-                continue;
-            }
+        BlockPos.MutableBlockPos scratch = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState lava = Blocks.LAVA.defaultBlockState();
 
-            BlockState state = level.getBlockState(pos);
-            if (state.isAir()) {
-                continue;
-            }
-
-            // 黑曜石 / 哭泣黑曜石 → 岩浆源（优先于清除判断）
-            if (NukeBlockRules.isObsidian(state)) {
-                level.setBlock(pos, Blocks.LAVA.defaultBlockState(), 2);
-                continue;
-            }
-
-            // 液体：必须显式清除。
-            // 流体方块的 getDestroySpeed 是 -1，isDestructible 会把它判成"不可破坏"，
-            // 所以水源永远不会被前面的通用清除逻辑处理到。
-            if (!state.getFluidState().isEmpty() || NukeBlockRules.isWater(state)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                continue;
-            }
-
-            if (dist <= RADIUS_FIREBALL) {
-                // 火球：清除一切可破坏方块
-                if (NukeBlockRules.isDestructible(level, pos, state)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                }
-            } else if (dist <= RADIUS_FIREBALL + COAL_BAND_WIDTH) {
-                // 火球外侧一条窄带：煤炭类 → 深板岩钻石矿（高温高压下的相变）
-                if (isCoalBlock(state)) {
-                    level.setBlock(pos, Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2);
-                } else if (!survivesBlast(state) && NukeBlockRules.isDestructible(level, pos, state)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                }
-            } else {
-                // 爆轰层边缘（14~RADIUS_BLAST）：少量石头直接熔成岩浆源（合并到单次循环，避免二次遍历）
-                if (dist >= 14.0D && state.is(Blocks.STONE) && level.random.nextFloat() < 0.06F) {
-                    level.setBlock(pos, Blocks.LAVA.defaultBlockState(), 2);
-                } else if (!survivesBlast(state) && NukeBlockRules.isDestructible(level, pos, state)) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                }
-            }
-        }
-
-        // 爆心外一圈：表层土壤立即烧成污染土
-        // （不必等辐射区慢慢扩散，这样爆后立刻就能看到焦土）
-        scorchSurfaceSoil(level, center);
-    }
-
-    /**
-     * 把爆心周围一圈的表层土壤立即转换成污染土。
-     *
-     * <p>范围取 {@link #SOIL_SCORCH_RADIUS}，比辐射尘的缓慢同化快得多，
-     * 这样核爆刚结束就能看到一圈焦土，而不是等游戏内好几天。</p>
-     *
-     * <p>只处理「上方是空气/植被」的方块，即真正的表层，避免把地下泥土全改掉。</p>
-     */
-    private static void scorchSurfaceSoil(ServerLevel level, BlockPos center) {
-        int r = (int) Math.ceil(SOIL_SCORCH_RADIUS);
-        double rSqr = SOIL_SCORCH_RADIUS * SOIL_SCORCH_RADIUS;
-        int yLo = Math.max(level.getMinBuildHeight(), center.getY() - 16);
-        int yHi = Math.min(level.getMaxBuildHeight() - 1, center.getY() + 16);
-
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int x = center.getX() - r; x <= center.getX() + r; x++) {
-            for (int z = center.getZ() - r; z <= center.getZ() + r; z++) {
-                double dx = x + 0.5D - (center.getX() + 0.5D);
-                double dz = z + 0.5D - (center.getZ() + 0.5D);
-                if (dx * dx + dz * dz > rSqr) {
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                net.minecraft.world.level.chunk.LevelChunk chunk =
+                        level.getChunkSource().getChunkNow(chunkX, chunkZ);
+                if (chunk == null) {
                     continue;
                 }
-                for (int y = yHi; y >= yLo; y--) {
-                    cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    if (state.isAir()) {
+                FastChunkEditor editor = new FastChunkEditor(level, chunk);
+                int baseX = chunkX << 4;
+                int baseZ = chunkZ << 4;
+                net.minecraft.world.level.chunk.LevelChunkSection[] sections = chunk.getSections();
+                int minSec = Math.max(0, chunk.getSectionIndex(yLo));
+                int maxSec = Math.min(sections.length - 1, chunk.getSectionIndex(yHi));
+                for (int secIdx = minSec; secIdx <= maxSec; secIdx++) {
+                    net.minecraft.world.level.chunk.LevelChunkSection section = sections[secIdx];
+                    if (section == null || section.hasOnlyAir()) {
                         continue;
                     }
-                    if (!com.fib.fib.init.block.custom.nuke.ContaminatedSoilBlock.isContaminable(state)) {
-                        // 遇到非土壤就停（已经是石头/水就不是表层了）
-                        break;
+                    int secBaseY = chunk.getSectionYFromSectionIndex(secIdx) << 4;
+                    int lyStart = Math.max(0, yLo - secBaseY);
+                    int lyEnd = Math.min(15, yHi - secBaseY);
+                    for (int ly = lyStart; ly <= lyEnd; ly++) {
+                        int y = secBaseY + ly;
+                        double dy = y + 0.5D - cy;
+                        double dySqr = dy * dy;
+                        for (int lx = 0; lx < 16; lx++) {
+                            int x = baseX + lx;
+                            double dx = x + 0.5D - cx;
+                            double dxdySqr = dx * dx + dySqr;
+                            if (dxdySqr > rSqr) {
+                                continue;
+                            }
+                            for (int lz = 0; lz < 16; lz++) {
+                                int z = baseZ + lz;
+                                double dz = z + 0.5D - cz;
+                                if (dxdySqr + dz * dz > rSqr) {
+                                    continue;
+                                }
+                                BlockState state = section.getBlockState(lx, ly, lz);
+                                if (state.isAir()) {
+                                    continue;
+                                }
+                                if (NukeBlockRules.isObsidian(state)) {
+                                    editor.setBlock(x, y, z, lava);
+                                } else if (!state.getFluidState().isEmpty() || NukeBlockRules.isWater(state)) {
+                                    editor.setBlock(x, y, z, air);
+                                } else {
+                                    scratch.set(x, y, z);
+                                    if (NukeBlockRules.isDestructible(level, scratch, state)) {
+                                        editor.setBlock(x, y, z, air);
+                                    }
+                                }
+                            }
+                        }
                     }
-                    // 只在「上方不是实心方块」时才算表层
-                    BlockState above = level.getBlockState(cursor.above());
-                    if (!above.isSolidRender(level, cursor.above())) {
-                        level.setBlock(cursor.immutable(),
-                                com.fib.fib.init.block.ModBlocks.CONTAMINATED_SOIL.get()
-                                        .defaultBlockState(), 2);
-                    }
-                    break;
                 }
+                editor.flush();
             }
         }
     }
@@ -447,8 +426,7 @@ public final class NukeExplosion {
             }
         }
 
-        // 冲击波还能推动轻型方块（沙子、雪层、花、树叶等）：改为分 tick 区块段扫描，避免引爆瞬间卡死主线程
-        BlockEditQueue.submitLooseBlocks(level, BlockPos.containing(center), MAX_LOOSE_DROPS);
+        // 轻型松散方块已统一由 BlockEditQueue.submitNuke 分区块直写处理
     }
 
     /** 会被风吹动的方块（供 BlockEditQueue 分 tick 扫描调用）。 */
@@ -516,24 +494,34 @@ public final class NukeExplosion {
             return 0;
         }
         Vec3 dir = delta.normalize();
-        // 每 0.5 格采样一次，避免漏掉薄墙；最多走 length 格
-        int steps = (int) Math.ceil(length * 2.0D);
+        // 每 1.0 格采样一次，超过掩体阈值立刻提前退出，且不触发未加载区块
+        int steps = (int) Math.ceil(length);
         int cover = 0;
         boolean lastWasSolid = false;
 
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int i = 1; i < steps; i++) {
-            double t = i * 0.5D;
+            double t = i;
             if (t >= length - 0.6D) {
                 break; // 贴近生物本身的部分不计入掩体
             }
-            Vec3 p = from.add(dir.scale(t));
-            cursor.set((int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z));
-            BlockState state = level.getBlockState(cursor);
+            int bx = (int) Math.floor(from.x + dir.x * t);
+            int by = (int) Math.floor(from.y + dir.y * t);
+            int bz = (int) Math.floor(from.z + dir.z * t);
+            net.minecraft.world.level.chunk.LevelChunk chunk =
+                    level.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
+            if (chunk == null) {
+                break;
+            }
+            cursor.set(bx, by, bz);
+            BlockState state = chunk.getBlockState(cursor);
             boolean solid = !state.isAir() && state.canOcclude();
             // 只在「进入实心块」时计数，连续同一堵墙算 1 层
             if (solid && !lastWasSolid) {
                 cover++;
+                if (cover > MAX_THERMAL_COVER) {
+                    return cover;
+                }
             }
             lastWasSolid = solid;
         }

@@ -346,6 +346,25 @@ public class NukeEventHandler {
                 new com.fib.fib.network.packet.FalloutSyncPacket(ash, fog), player);
     }
 
+    /** 区块加载时 O(1) 检查是否存在未处理的核爆延迟标记，命中则推入分帧队列。 */
+    @SubscribeEvent
+    public static void onChunkLoad(net.minecraftforge.event.level.ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (!(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)) {
+            return;
+        }
+        java.util.List<PendingNukeChunksSavedData.NukeRecord> hits =
+                PendingNukeChunksSavedData.get(serverLevel).consumeChunk(chunk.getPos().toLong());
+        if (hits.isEmpty()) {
+            return;
+        }
+        for (PendingNukeChunksSavedData.NukeRecord record : hits) {
+            BlockEditQueue.submitDeferredChunk(serverLevel, chunk.getPos(), record);
+        }
+    }
+
     /** 维度卸载时清理该维度的核爆队列与辐射尘管理器，防止静态 Map 泄漏 ServerLevel。 */
     @SubscribeEvent
     public static void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {

@@ -1,75 +1,63 @@
 package com.fib.fib.miscellaneous.nuke;
 
 import com.fib.fib.init.block.ModBlocks;
+import com.fib.fib.init.block.custom.nuke.ContaminatedSoilBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 分 tick 的方块改写队列。
+ * 区块级分 tick 核爆地形改写队列（高性能版）。
  *
- * <p>160 格半径的完整球体约 1700 万方块，一次性遍历必然把服务器卡死。
- * 这里的做法是：</p>
+ * <p>核心优化：</p>
  * <ul>
- *   <li>只处理「以爆心为中心、上下各 {@link NukeExplosion#VERTICAL_HALF_HEIGHT} 格」的薄饼状球壳；</li>
- *   <li>把待处理坐标按「由近到远」压入队列；</li>
- *   <li>每 tick 只弹出固定配额（默认 4000 个方块），直到清空。</li>
+ *   <li><b>区块聚合 + 由近及远推进</b>：以 {@link ChunkPos} 为单位入队，消灭百万级碎对象分配；</li>
+ *   <li><b>{@link FastChunkEditor} 直写</b>：直接改写 {@link LevelChunkSection}，每区块末尾统一刷高度图、光照段状态并发送单次整块数据包；</li>
+ *   <li><b>调色板剪枝 {@code section.maybeHas(...)}</b>：O(调色板大小) 跳过不含玻璃/松散方块的整段；</li>
+ *   <li><b>火球整段全包围快路径</b>：8 顶点全在火球内且无黑曜石/不可破坏方块的 16×16×16 段直接清空；</li>
+ *   <li><b>绝不触发未加载区块</b>：超出视距的区块登记至 {@link PendingNukeChunksSavedData}，待玩家走近加载时无缝补完。</li>
  * </ul>
- *
- * <p>队列按维度分桶，服务器关闭时由 {@link NukeExplosion#clearAll} 释放。</p>
  */
 public final class BlockEditQueue {
 
-    /** 每 tick 最多处理的方块数（控制光照重算与客户端区块网格重建压力）。 */
-    public static final int BLOCKS_PER_TICK = 2500;
-
-    /** 每 tick 最多扫描多少列（地表查询）。 */
-    public static final int COLUMNS_PER_TICK = 600;
-
-    /** 每 tick 最多扫描多少个区块（玻璃与松散方块）。 */
-    public static final int CHUNKS_PER_TICK = 24;
-
-    /** 单 tick 队列处理时间预算（8 毫秒），避免低配机掉 TPS。 */
+    /** 单 tick 队列处理时间预算（8 毫秒），严格保住 18~20 TPS。 */
     private static final long MAX_PROCESS_NANOS = 8_000_000L;
 
-    /** 热辐射只看「地表往下多少格」，见 submit()。 */
+    /** 单 tick 最多处理多少个区块（防单 tick 客户端整块数据包瞬时过多）。 */
+    private static final int MAX_CHUNKS_PER_TICK = 12;
+
+    /** 热辐射从地表向下处理的深度（格）。 */
     public static final int SURFACE_DEPTH = 8;
 
-    /** 流体最多向下清多少格（湖/海）。 */
+    /** 流体最多向下清除的深度（格）。 */
     public static final int MAX_FLUID_DEPTH = 64;
 
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+    private static final BlockState LAVA = Blocks.LAVA.defaultBlockState();
+    private static final BlockState DEEPSLATE_DIAMOND = Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState();
+    private static final BlockState FIRE = Blocks.FIRE.defaultBlockState();
+
     private static final Map<ServerLevel, BlockEditQueue> QUEUES = new ConcurrentHashMap<>();
-
-    /** 单次核爆的热辐射参数快照，保证多颗核弹并发时互不串扰。 */
-    private record ThermalOrigin(double centerX, double centerY, double centerZ,
-                                 int yLo, int ySearchTop, double rSqr) {
-    }
-
-    /** 待扫描列及其所属核爆参数。 */
-    private record PendingColumn(int x, int z, ThermalOrigin origin) {
-    }
-
-    /** 待改写方块及其所属核爆参数。 */
-    private record ThermalEdit(BlockPos pos, ThermalOrigin origin) {
-    }
-
-    /** 待扫描玻璃的区块任务。 */
-    private record PendingGlassChunk(int chunkX, int chunkZ, double cx, double cy, double cz,
-                                     int yLo, int yHi, double outerSqr) {
-    }
 
     /** 一次核爆的松散方块共享掉落物预算（跨区块递减）。 */
     private static final class LooseDropBudget {
@@ -80,18 +68,16 @@ public final class BlockEditQueue {
         }
     }
 
-    /** 待扫描松散方块的区块任务。 */
-    private record PendingLooseChunk(int chunkX, int chunkZ, double cx, double cy, double cz,
-                                     int yLo, int yHi, double rSqr, double radius,
-                                     LooseDropBudget budget) {
+    /** 单区块核爆处理任务。 */
+    private record ChunkBlastTask(
+            int chunkX,
+            int chunkZ,
+            PendingNukeChunksSavedData.NukeRecord record,
+            LooseDropBudget dropBudget
+    ) {
     }
 
-    private final Deque<ThermalEdit> thermalEdits = new ArrayDeque<>();
-    /** 待扫描的列，分 tick 消化。 */
-    private final Deque<PendingColumn> pendingColumns = new ArrayDeque<>();
-    private final Deque<PendingGlassChunk> pendingGlassChunks = new ArrayDeque<>();
-    private final Deque<PendingLooseChunk> pendingLooseChunks = new ArrayDeque<>();
-    private final Deque<BlockPos> glassEdits = new ArrayDeque<>();
+    private final Deque<ChunkBlastTask> chunkTasks = new ArrayDeque<>();
 
     private BlockEditQueue() {
     }
@@ -101,316 +87,77 @@ public final class BlockEditQueue {
     }
 
     /**
-     * 提交热辐射（100 格）方块改写任务。
-     *
-     * <p><b>只处理「地表」</b>：热辐射在设定上只烧得到暴露在外的部分，
-     * 地下的方块既烧不到、也不需要改。所以这里先为每一列求出
-     * 「最上面那个非空气方块」（skyline），再把它下面若干格一并纳入，
-     * 跳过其余全部空气与被掩埋的方块。</p>
-     *
-     * <p>这样每列最多处理 {@link #SURFACE_DEPTH} 格而不是 ±32 格的整柱，
-     * 队列体积从几十万降到几万，加载速度自然上来，服务器压力也更小。</p>
+     * 提交一次完整核爆的所有受影响区块：
+     * <ul>
+     *   <li>已加载区块按距爆心由近及远排序入队，分 tick 推进；</li>
+     *   <li>未加载区块批量写入 {@link PendingNukeChunksSavedData}，日后加载时自动补完。</li>
+     * </ul>
      */
-    public static void submit(ServerLevel level, BlockPos center) {
+    public static void submitNuke(ServerLevel level, BlockPos center, int maxLooseDrops) {
         BlockEditQueue queue = get(level);
-        // 不清空已有队列：多颗核弹同时引爆时各自追加，互不覆盖
+        PendingNukeChunksSavedData pendingData = PendingNukeChunksSavedData.get(level);
+
         double cx = center.getX() + 0.5D;
         double cy = center.getY() + 0.5D;
         double cz = center.getZ() + 0.5D;
 
-        int r = (int) Math.ceil(NukeExplosion.RADIUS_THERMAL);
-        int yLo = Math.max(level.getMinBuildHeight(), center.getY() - NukeExplosion.VERTICAL_HALF_HEIGHT);
-        // 搜索上界给到爆心上方 96 格：覆盖地表、树、常见建筑，又不至于每列白扫 384 格。
-        int ySearchTop = Math.min(level.getMaxBuildHeight() - 1, center.getY() + 96);
-        double rSqr = NukeExplosion.RADIUS_THERMAL * NukeExplosion.RADIUS_THERMAL;
-        ThermalOrigin origin = new ThermalOrigin(cx, cy, cz, yLo, ySearchTop, rSqr);
+        PendingNukeChunksSavedData.NukeRecord record = pendingData.createRecord(
+                cx, cy, cz,
+                NukeExplosion.RADIUS_FIREBALL,
+                NukeExplosion.RADIUS_BLAST,
+                NukeExplosion.SOIL_SCORCH_RADIUS,
+                NukeExplosion.RADIUS_SHOCKWAVE,
+                NukeExplosion.RADIUS_THERMAL,
+                NukeExplosion.RADIUS_SHOCKWAVE_2,
+                NukeExplosion.BLAST_SURVIVE_RESISTANCE_SCALED,
+                NukeExplosion.VERTICAL_HALF_HEIGHT
+        );
 
-        // 只登记需要扫描的列，真正的地表查询分摊到后续 tick。
-        //
-        // 一次性同步扫完 58081 列（峰值约 46 万次方块查询）会直接把主线程
-        // 卡住 3~4 秒，日志里就是 `Can't keep up! Running 3837ms or 76 ticks behind`。
-        for (int x = center.getX() - r; x <= center.getX() + r; x++) {
-            for (int z = center.getZ() - r; z <= center.getZ() + r; z++) {
-                double dx = x + 0.5D - cx;
-                double dz = z + 0.5D - cz;
-                if (dx * dx + dz * dz > rSqr) {
-                    continue;
-                }
-                queue.pendingColumns.add(new PendingColumn(x, z, origin));
-            }
-        }
-    }
-
-    /**
-     * 分 tick 处理待扫描的列。
-     *
-     * @param budget 本 tick 最多处理多少列
-     */
-    private void scanColumns(ServerLevel level, int budget, long deadlineNanos) {
-        if (pendingColumns.isEmpty()) {
-            return;
-        }
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        while (budget > 0 && !pendingColumns.isEmpty()) {
-            if ((budget & 63) == 0 && System.nanoTime() >= deadlineNanos) {
-                break;
-            }
-            PendingColumn col = pendingColumns.poll();
-            budget--;
-            int x = col.x();
-            int z = col.z();
-            ThermalOrigin origin = col.origin();
-            double dx = x + 0.5D - origin.centerX();
-            double dz = z + 0.5D - origin.centerZ();
-            int yLo = origin.yLo();
-            int ySearchTop = origin.ySearchTop();
-            double rSqr = origin.rSqr();
-
-            // 找这一列「真正的地表」——从世界顶部往下扫到的第一个非空气方块。
-            int skyline = -1;
-            BlockState skylineState = null;
-            int searchTop = Math.min(ySearchTop,
-                    level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) + 2);
-            for (int y = searchTop; y >= yLo; y--) {
-                cursor.set(x, y, z);
-                BlockState st = level.getBlockState(cursor);
-                if (!st.isAir()) {
-                    skyline = y;
-                    skylineState = st;
-                    break;
-                }
-            }
-            if (skyline < yLo || skylineState == null) {
-                continue; // 这一列没有方块，跳到下一列
-            }
-
-            // 从地表往下取 SURFACE_DEPTH 格
-            int bottom = Math.max(yLo, skyline - SURFACE_DEPTH);
-            for (int y = skyline; y >= bottom; y--) {
-                cursor.set(x, y, z);
-                BlockState st = (y == skyline) ? skylineState : level.getBlockState(cursor);
-                if (st.isAir()) {
-                    continue;
-                }
-                double dy = y + 0.5D - origin.centerY();
-                if (dx * dx + dy * dy + dz * dz > rSqr) {
-                    continue;
-                }
-                this.thermalEdits.add(new ThermalEdit(cursor.immutable(), origin));
-            }
-
-            // 流体额外处理：水/岩浆会继续往下延伸很深
-            if (NukeBlockRules.isWater(skylineState) || !skylineState.getFluidState().isEmpty()) {
-                int fluidBottom = Math.max(yLo, skyline - MAX_FLUID_DEPTH);
-                for (int y = skyline - 1; y >= fluidBottom; y--) {
-                    cursor.set(x, y, z);
-                    BlockState fs = level.getBlockState(cursor);
-                    if (fs.getFluidState().isEmpty()
-                            && !NukeBlockRules.isWater(fs)
-                            && !NukeBlockRules.isIce(fs)) {
-                        break;
-                    }
-                    double dy = y + 0.5D - origin.centerY();
-                    if (dx * dx + dy * dy + dz * dz > rSqr) {
-                        continue;
-                    }
-                    this.thermalEdits.add(new ThermalEdit(cursor.immutable(), origin));
-                }
-            }
-        }
-    }
-
-    /**
-     * 提交第二冲击波（160 格）的玻璃震碎任务（仅登记已加载区块，实际扫描分 tick 进行）。
-     */
-    public static void submitFragileGlass(ServerLevel level, BlockPos center) {
-        BlockEditQueue queue = get(level);
-
-        int radius = (int) Math.ceil(NukeExplosion.RADIUS_SHOCKWAVE_2);
-        int chunkRadius = (radius >> 4) + 1;
+        double maxRadius = Math.max(record.glassRadius,
+                Math.max(record.thermalRadius, Math.max(record.blastRadius, record.scorchRadius)));
+        double maxRadiusSqr = maxRadius * maxRadius;
+        int chunkRadius = ((int) Math.ceil(maxRadius) >> 4) + 1;
         int centerChunkX = center.getX() >> 4;
         int centerChunkZ = center.getZ() >> 4;
 
-        int yLo = Math.max(level.getMinBuildHeight(), center.getY() - NukeExplosion.VERTICAL_HALF_HEIGHT);
-        int yHi = Math.min(level.getMaxBuildHeight() - 1, center.getY() + NukeExplosion.VERTICAL_HALF_HEIGHT);
-        double outerSqr = (double) radius * radius;
-        double cx = center.getX() + 0.5D;
-        double cy = center.getY() + 0.5D;
-        double cz = center.getZ() + 0.5D;
+        List<long[]> loadedSorted = new ArrayList<>();
+        List<Long> unloadedKeys = new ArrayList<>();
 
         for (int cdx = -chunkRadius; cdx <= chunkRadius; cdx++) {
             for (int cdz = -chunkRadius; cdz <= chunkRadius; cdz++) {
                 int chunkX = centerChunkX + cdx;
                 int chunkZ = centerChunkZ + cdz;
+                double minDistSqr = chunkMinHorizDistSqr(chunkX, chunkZ, cx, cz);
+                if (minDistSqr > maxRadiusSqr) {
+                    continue;
+                }
                 if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
-                    queue.pendingGlassChunks.add(new PendingGlassChunk(
-                            chunkX, chunkZ, cx, cy, cz, yLo, yHi, outerSqr));
+                    loadedSorted.add(new long[]{chunkX, chunkZ, Double.doubleToLongBits(minDistSqr)});
+                } else {
+                    unloadedKeys.add(ChunkPos.asLong(chunkX, chunkZ));
                 }
             }
+        }
+
+        // 由近及远排序，配合火球与冲击波由内向外扩散的视觉观感
+        loadedSorted.sort(Comparator.comparingDouble(a -> Double.longBitsToDouble(a[2])));
+
+        LooseDropBudget budget = new LooseDropBudget(maxLooseDrops);
+        for (long[] entry : loadedSorted) {
+            queue.chunkTasks.add(new ChunkBlastTask((int) entry[0], (int) entry[1], record, budget));
+        }
+
+        if (!unloadedKeys.isEmpty()) {
+            pendingData.registerUnloadedChunks(record, unloadedKeys);
         }
     }
 
     /**
-     * 提交第一冲击波（80 格）的松散方块吹飞任务（仅登记已加载区块，实际扫描分 tick 进行）。
+     * 供 {@code ChunkEvent.Load} 调用：把刚加载的延迟标记区块推入队列，下一 tick 异步处理。
      */
-    public static void submitLooseBlocks(ServerLevel level, BlockPos center, int maxDrops) {
-        BlockEditQueue queue = get(level);
-
-        double radius = NukeExplosion.RADIUS_SHOCKWAVE;
-        int r = (int) Math.ceil(radius);
-        int chunkRadius = (r >> 4) + 1;
-        int centerChunkX = center.getX() >> 4;
-        int centerChunkZ = center.getZ() >> 4;
-
-        int yLo = Math.max(level.getMinBuildHeight(), center.getY() - 24);
-        int yHi = Math.min(level.getMaxBuildHeight() - 1, center.getY() + 24);
-        double rSqr = radius * radius;
-        double cx = center.getX() + 0.5D;
-        double cy = center.getY() + 0.5D;
-        double cz = center.getZ() + 0.5D;
-        LooseDropBudget budget = new LooseDropBudget(maxDrops);
-
-        for (int cdx = -chunkRadius; cdx <= chunkRadius; cdx++) {
-            for (int cdz = -chunkRadius; cdz <= chunkRadius; cdz++) {
-                int chunkX = centerChunkX + cdx;
-                int chunkZ = centerChunkZ + cdz;
-                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
-                    queue.pendingLooseChunks.add(new PendingLooseChunk(
-                            chunkX, chunkZ, cx, cy, cz, yLo, yHi, rSqr, radius, budget));
-                }
-            }
-        }
-    }
-
-    /** 利用 LevelChunkSection 跳过全空气段，快速扫描玻璃方块。 */
-    private void scanGlassChunks(ServerLevel level, int chunkBudget, long deadlineNanos) {
-        while (chunkBudget > 0 && !pendingGlassChunks.isEmpty()) {
-            if (System.nanoTime() >= deadlineNanos) {
-                break;
-            }
-            PendingGlassChunk task = pendingGlassChunks.poll();
-            chunkBudget--;
-            LevelChunk chunk = level.getChunkSource().getChunkNow(task.chunkX(), task.chunkZ());
-            if (chunk == null) {
-                continue;
-            }
-
-            int baseX = task.chunkX() << 4;
-            int baseZ = task.chunkZ() << 4;
-            LevelChunkSection[] sections = chunk.getSections();
-            int minSecIdx = chunk.getSectionIndex(task.yLo());
-            int maxSecIdx = chunk.getSectionIndex(task.yHi());
-
-            for (int secIdx = Math.max(0, minSecIdx); secIdx <= Math.min(sections.length - 1, maxSecIdx); secIdx++) {
-                LevelChunkSection section = sections[secIdx];
-                if (section == null || section.hasOnlyAir()) {
-                    continue; // 直接跳过 4096 格全空气段
-                }
-                int secBaseY = chunk.getSectionYFromSectionIndex(secIdx) << 4;
-                int localYStart = Math.max(0, task.yLo() - secBaseY);
-                int localYEnd = Math.min(15, task.yHi() - secBaseY);
-                for (int ly = localYStart; ly <= localYEnd; ly++) {
-                    int y = secBaseY + ly;
-                    double dy = y + 0.5D - task.cy();
-                    double dySqr = dy * dy;
-                    for (int lx = 0; lx < 16; lx++) {
-                        int x = baseX + lx;
-                        double dx = x + 0.5D - task.cx();
-                        double dxSqr = dx * dx + dySqr;
-                        if (dxSqr > task.outerSqr()) {
-                            continue;
-                        }
-                        for (int lz = 0; lz < 16; lz++) {
-                            int z = baseZ + lz;
-                            double dz = z + 0.5D - task.cz();
-                            if (dxSqr + dz * dz > task.outerSqr()) {
-                                continue;
-                            }
-                            if (NukeBlockRules.isFragileGlass(section.getBlockState(lx, ly, lz))) {
-                                glassEdits.add(new BlockPos(x, y, z));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /** 利用 LevelChunkSection 跳过全空气段，分 tick 吹飞松散方块。 */
-    private void scanLooseChunks(ServerLevel level, int chunkBudget, long deadlineNanos) {
-        while (chunkBudget > 0 && !pendingLooseChunks.isEmpty()) {
-            if (System.nanoTime() >= deadlineNanos) {
-                break;
-            }
-            PendingLooseChunk task = pendingLooseChunks.poll();
-            chunkBudget--;
-            LevelChunk chunk = level.getChunkSource().getChunkNow(task.chunkX(), task.chunkZ());
-            if (chunk == null) {
-                continue;
-            }
-
-            int baseX = task.chunkX() << 4;
-            int baseZ = task.chunkZ() << 4;
-            LevelChunkSection[] sections = chunk.getSections();
-            int minSecIdx = chunk.getSectionIndex(task.yLo());
-            int maxSecIdx = chunk.getSectionIndex(task.yHi());
-
-            for (int secIdx = Math.max(0, minSecIdx); secIdx <= Math.min(sections.length - 1, maxSecIdx); secIdx++) {
-                LevelChunkSection section = sections[secIdx];
-                if (section == null || section.hasOnlyAir()) {
-                    continue;
-                }
-                int secBaseY = chunk.getSectionYFromSectionIndex(secIdx) << 4;
-                int localYStart = Math.max(0, task.yLo() - secBaseY);
-                int localYEnd = Math.min(15, task.yHi() - secBaseY);
-                for (int ly = localYStart; ly <= localYEnd; ly++) {
-                    int y = secBaseY + ly;
-                    double dy = y + 0.5D - task.cy();
-                    double dySqr = dy * dy;
-                    for (int lx = 0; lx < 16; lx++) {
-                        int x = baseX + lx;
-                        double dx = x + 0.5D - task.cx();
-                        double dxSqr = dx * dx + dySqr;
-                        if (dxSqr > task.rSqr()) {
-                            continue;
-                        }
-                        for (int lz = 0; lz < 16; lz++) {
-                            int z = baseZ + lz;
-                            double dz = z + 0.5D - task.cz();
-                            double distSqr = dxSqr + dz * dz;
-                            if (distSqr > task.rSqr()) {
-                                continue;
-                            }
-                            BlockState state = section.getBlockState(lx, ly, lz);
-                            if (!NukeExplosion.isLooseBlock(state)) {
-                                continue;
-                            }
-                            double dist = Math.sqrt(distSqr);
-                            double strength = 1.0D - (dist / task.radius());
-                            if (strength <= 0.0D || level.random.nextDouble() > strength) {
-                                continue;
-                            }
-                            BlockPos pos = new BlockPos(x, y, z);
-                            if (task.budget().remaining <= 0) {
-                                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                                continue;
-                            }
-                            java.util.List<ItemStack> drops = Block.getDrops(state, level, pos, null);
-                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                            task.budget().remaining--;
-                            for (ItemStack drop : drops) {
-                                ItemEntity item = new ItemEntity(level,
-                                        x + 0.5D, y + 0.5D, z + 0.5D, drop);
-                                item.setDeltaMovement(dx * 0.08D * strength,
-                                        0.25D + strength * 0.5D,
-                                        dz * 0.08D * strength);
-                                level.addFreshEntity(item);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    public static void submitDeferredChunk(ServerLevel level, ChunkPos pos,
+                                           PendingNukeChunksSavedData.NukeRecord record) {
+        get(level).chunkTasks.add(new ChunkBlastTask(pos.x, pos.z, record, null));
     }
 
     /** 每 tick 推进一次（由服务端 tick 事件调用）。 */
@@ -423,145 +170,538 @@ public final class BlockEditQueue {
 
     private void process(ServerLevel level) {
         long deadlineNanos = System.nanoTime() + MAX_PROCESS_NANOS;
-        int budget = BLOCKS_PER_TICK;
+        int chunksProcessed = 0;
 
-        // 1. 优先处理玻璃与松散方块区块扫描（LevelChunkSection 快速路径）
-        scanGlassChunks(level, CHUNKS_PER_TICK, deadlineNanos);
-        scanLooseChunks(level, CHUNKS_PER_TICK, deadlineNanos);
-
-        // 2. 分 tick 消化待扫描地表列
-        if (System.nanoTime() < deadlineNanos) {
-            scanColumns(level, COLUMNS_PER_TICK, deadlineNanos);
-        }
-
-        // 3. 玻璃优先写入：成本低，是「第二冲击波」最直观的表现
-        while (budget > 0 && !glassEdits.isEmpty() && System.nanoTime() < deadlineNanos) {
-            BlockPos pos = glassEdits.poll();
-            if (NukeBlockRules.isFragileGlass(level.getBlockState(pos))) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        while (chunksProcessed < MAX_CHUNKS_PER_TICK && !chunkTasks.isEmpty()) {
+            if (chunksProcessed > 0 && System.nanoTime() >= deadlineNanos) {
+                break;
             }
-            budget--;
+            ChunkBlastTask task = chunkTasks.poll();
+            LevelChunk chunk = level.getChunkSource().getChunkNow(task.chunkX(), task.chunkZ());
+            if (chunk == null) {
+                // 等待期间被卸载了，回写延迟标记，下次加载时再补完
+                PendingNukeChunksSavedData.get(level)
+                        .registerSingleUnloadedChunk(task.record(), ChunkPos.asLong(task.chunkX(), task.chunkZ()));
+                continue;
+            }
+            processChunk(level, chunk, task.record(), task.dropBudget());
+            chunksProcessed++;
         }
 
-        // 4. 热辐射方块改写
-        while (budget > 0 && !thermalEdits.isEmpty() && System.nanoTime() < deadlineNanos) {
-            applyThermal(level, thermalEdits.poll());
-            budget--;
-        }
-
-        if (thermalEdits.isEmpty() && glassEdits.isEmpty() && pendingColumns.isEmpty()
-                && pendingGlassChunks.isEmpty() && pendingLooseChunks.isEmpty()) {
+        if (chunkTasks.isEmpty()) {
             QUEUES.remove(level);
         }
     }
 
-    /**
-     * 热辐射对单个方块的效果：
-     * <ul>
-     *   <li>树叶、草等植被 → 空气</li>
-     *   <li>木头 → 碳化变种（下界木在 85 格外保留原样）</li>
-     *   <li>冰、雪、水 → 空气</li>
-     *   <li>实心方块顶面随机点火</li>
-     * </ul>
-     */
-    private void applyThermal(ServerLevel level, ThermalEdit edit) {
-        BlockPos pos = edit.pos();
-        ThermalOrigin origin = edit.origin();
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir()) {
-            return;
+    /** 对单个已加载区块一次性完成所有命中的核爆阶段并批量刷包。 */
+    private static void processChunk(ServerLevel level, LevelChunk chunk,
+                                     PendingNukeChunksSavedData.NukeRecord rec,
+                                     LooseDropBudget dropBudget) {
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
+        double minHorizDistSqr = chunkMinHorizDistSqr(chunkX, chunkZ, rec.cx, rec.cz);
+
+        FastChunkEditor editor = new FastChunkEditor(level, chunk);
+        BlockPos.MutableBlockPos scratchPos = new BlockPos.MutableBlockPos();
+
+        // 1. 火球与爆轰层（完整球体）
+        if (minHorizDistSqr <= rec.blastRadius * rec.blastRadius) {
+            applyBlastToChunk(level, chunk, editor, rec, scratchPos);
         }
 
-        // 树叶 / 草：消失。
-        // 用 flag=2 + setBlock 而不是 destroyBlock，避免掉落物满地都是
-        // （尤其是草方块变污染土时，草会一次性弹出大量种子/小麦）。
-        if (NukeBlockRules.isLeaves(state) || NukeBlockRules.isGroundVegetation(state)) {
-            // flag=2：只同步客户端，不触发邻居更新。
-            // 若用默认的 flag=3，原版树叶的 decay 逻辑会连锁把周围一圈叶子也判成"失去支撑"，
-            // 每片叶子各掉一个木棍/树苗 → 一次核爆产生上万实体，服务器直接卡死。
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-            return;
+        // 2. 表层焦土（爆心周围立即变污染土）
+        if (minHorizDistSqr <= rec.scorchRadius * rec.scorchRadius) {
+            applyScorchToChunk(level, chunk, editor, rec, scratchPos);
         }
 
-        // 草方块 / 泥土 / 菌丝 / 灰化土：烧成枯萎土
-        if (NukeBlockRules.isSurfaceSoil(state)) {
-            // 先把正上方的花草清掉，否则土变成枯萎土后花草悬空掉落
-            BlockPos above = pos.above();
-            BlockState aboveState = level.getBlockState(above);
-            if (NukeBlockRules.isGroundVegetation(aboveState)) {
-                level.setBlock(above, Blocks.AIR.defaultBlockState(), 2);
+        // 3. 第一冲击波：吹飞松散方块（使用调色板 maybeHas 剪枝）
+        if (minHorizDistSqr <= rec.looseRadius * rec.looseRadius) {
+            applyLooseToChunk(level, chunk, editor, rec, dropBudget, scratchPos);
+        }
+
+        // 4. 热辐射层：地表植被、木头碳化、水冰蒸发、零星点火（按列直接查区块高度图，零对象分配）
+        if (minHorizDistSqr <= rec.thermalRadius * rec.thermalRadius) {
+            applyThermalToChunk(level, chunk, editor, rec, scratchPos);
+        }
+
+        // 5. 第二冲击波：震碎玻璃（使用调色板 maybeHas 剪枝）
+        if (minHorizDistSqr <= rec.glassRadius * rec.glassRadius) {
+            applyGlassToChunk(chunk, editor, rec);
+        }
+
+        editor.flush();
+    }
+
+    // =========================================================================
+    // 1. 火球与爆轰层
+    // =========================================================================
+
+    private static void applyBlastToChunk(ServerLevel level, LevelChunk chunk, FastChunkEditor editor,
+                                          PendingNukeChunksSavedData.NukeRecord rec,
+                                          BlockPos.MutableBlockPos scratchPos) {
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        int rBlast = (int) Math.ceil(rec.blastRadius);
+        int yLo = Math.max(level.getMinBuildHeight(), (int) Math.floor(rec.cy) - rBlast);
+        int yHi = Math.min(level.getMaxBuildHeight() - 1, (int) Math.ceil(rec.cy) + rBlast);
+
+        double fireballR = rec.fireballRadius;
+        double fireballRSqr = fireballR * fireballR;
+        double coalOuterR = fireballR + NukeExplosion.COAL_BAND_WIDTH;
+        double coalOuterRSqr = coalOuterR * coalOuterR;
+        double blastRSqr = rec.blastRadius * rec.blastRadius;
+        double lavaInnerRSqr = Math.max(14.0D * 14.0D, fireballRSqr);
+
+        LevelChunkSection[] sections = chunk.getSections();
+        int minSecIdx = Math.max(0, chunk.getSectionIndex(yLo));
+        int maxSecIdx = Math.min(sections.length - 1, chunk.getSectionIndex(yHi));
+
+        for (int secIdx = minSecIdx; secIdx <= maxSecIdx; secIdx++) {
+            LevelChunkSection section = sections[secIdx];
+            if (section == null || section.hasOnlyAir()) {
+                continue;
             }
-            level.setBlock(pos, ModBlocks.CONTAMINATED_SOIL.get()
-                    .defaultBlockState(), 2);
-            return;
-        }
+            int secBaseY = chunk.getSectionYFromSectionIndex(secIdx) << 4;
 
-        // 木头：碳化
-        if (NukeBlockRules.isWood(state) || NukeBlockRules.isOtherWood(state)) {
-            double dist = Math.sqrt(pos.distToCenterSqr(origin.centerX(), pos.getY() + 0.5D, origin.centerZ()));
-            if (NukeBlockRules.isNetherWood(state) && dist > 85.0D) {
-                return; // 85 格外下界木不替换
+            // 快路径：整段 8 顶点全在火球内，且调色板不含黑曜石或不可破坏方块 -> 整段直接清空
+            if (isSectionFullyInsideSphere(baseX, secBaseY, baseZ, rec.cx, rec.cy, rec.cz, fireballRSqr)
+                    && !section.maybeHas(BlockEditQueue::needsSpecialFireballCheck)) {
+                editor.clearSectionToAir(secIdx);
+                continue;
             }
-            BlockState carbonized = carbonize(state);
-            if (carbonized != state) {
-                level.setBlock(pos, carbonized, 2);
-            }
-            return;
-        }
 
-        // 冰 / 雪 / 水：气化
-        if (NukeBlockRules.isIce(state) || NukeBlockRules.isWater(state)) {
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-            return;
-        }
+            int localYStart = Math.max(0, yLo - secBaseY);
+            int localYEnd = Math.min(15, yHi - secBaseY);
 
-        // 地表点火：只在实心方块正上方是空气时，以极低概率引燃
-        if (level.random.nextFloat() < 0.004F && NukeBlockRules.canHoldDust(state)) {
-            BlockPos above = pos.above();
-            BlockState aboveState = level.getBlockState(above);
-            if (aboveState.isAir() && level.isEmptyBlock(above)) {
-                level.setBlock(above, Blocks.FIRE.defaultBlockState(), 2);
+            for (int ly = localYStart; ly <= localYEnd; ly++) {
+                int y = secBaseY + ly;
+                double dy = y + 0.5D - rec.cy;
+                double dySqr = dy * dy;
+                if (dySqr > blastRSqr) {
+                    continue;
+                }
+                for (int lx = 0; lx < 16; lx++) {
+                    int x = baseX + lx;
+                    double dx = x + 0.5D - rec.cx;
+                    double dxdySqr = dx * dx + dySqr;
+                    if (dxdySqr > blastRSqr) {
+                        continue;
+                    }
+                    for (int lz = 0; lz < 16; lz++) {
+                        int z = baseZ + lz;
+                        double dz = z + 0.5D - rec.cz;
+                        double distSqr = dxdySqr + dz * dz;
+                        if (distSqr > blastRSqr) {
+                            continue;
+                        }
+                        BlockState state = section.getBlockState(lx, ly, lz);
+                        if (state.isAir()) {
+                            continue;
+                        }
+
+                        // 黑曜石 / 哭泣黑曜石 → 岩浆源
+                        if (NukeBlockRules.isObsidian(state)) {
+                            editor.setBlock(x, y, z, LAVA);
+                            continue;
+                        }
+
+                        // 液体显式清除
+                        if (!state.getFluidState().isEmpty() || NukeBlockRules.isWater(state)) {
+                            editor.setBlock(x, y, z, AIR);
+                            continue;
+                        }
+
+                        scratchPos.set(x, y, z);
+                        if (distSqr <= fireballRSqr) {
+                            if (NukeBlockRules.isDestructible(level, scratchPos, state)) {
+                                editor.setBlock(x, y, z, AIR);
+                            }
+                        } else if (distSqr <= coalOuterRSqr) {
+                            if (isCoalBlock(state)) {
+                                editor.setBlock(x, y, z, DEEPSLATE_DIAMOND);
+                            } else if (state.getBlock().getExplosionResistance() < rec.blastSurviveResistance
+                                    && NukeBlockRules.isDestructible(level, scratchPos, state)) {
+                                editor.setBlock(x, y, z, AIR);
+                            }
+                        } else {
+                            if (distSqr >= lavaInnerRSqr && state.is(Blocks.STONE)
+                                    && level.random.nextFloat() < 0.06F) {
+                                editor.setBlock(x, y, z, LAVA);
+                            } else if (state.getBlock().getExplosionResistance() < rec.blastSurviveResistance
+                                    && NukeBlockRules.isDestructible(level, scratchPos, state)) {
+                                editor.setBlock(x, y, z, AIR);
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
-    /**
-     * 木头 → 碳化变种。
-     *
-     * <p>按原方块类型分别替换，保留形状：</p>
-     * <ul>
-     *   <li>原木 → {@code carbonized_log}（保留 AXIS 轴向）</li>
-     *   <li>木板 → {@code carbonized_planks}</li>
-     *   <li>楼梯 → {@code carbonized_stairs}（保留朝向/半砖形态）</li>
-     *   <li>半砖 → {@code carbonized_slab}（保留 TYPE）</li>
-     *   <li>其它木质（栅栏、门、活板门、告示牌……）→ {@code charred_wood_pile} 残骸堆</li>
-     * </ul>
-     */
+    private static boolean needsSpecialFireballCheck(BlockState state) {
+        if (state.isAir()) {
+            return false;
+        }
+        if (NukeBlockRules.isObsidian(state)) {
+            return true;
+        }
+        return state.getBlock().defaultDestroyTime() < 0.0F
+                && state.getFluidState().isEmpty()
+                && !NukeBlockRules.isWater(state);
+    }
+
+    private static boolean isCoalBlock(BlockState state) {
+        return state.is(Blocks.COAL_ORE)
+                || state.is(Blocks.DEEPSLATE_COAL_ORE)
+                || state.is(Blocks.COAL_BLOCK);
+    }
+
+    // =========================================================================
+    // 2. 表层焦土
+    // =========================================================================
+
+    private static void applyScorchToChunk(ServerLevel level, LevelChunk chunk, FastChunkEditor editor,
+                                           PendingNukeChunksSavedData.NukeRecord rec,
+                                           BlockPos.MutableBlockPos scratchPos) {
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        double rSqr = rec.scorchRadius * rec.scorchRadius;
+        int yLo = Math.max(level.getMinBuildHeight(), (int) Math.floor(rec.cy) - 24);
+        int yHiLimit = Math.min(level.getMaxBuildHeight() - 1, (int) Math.ceil(rec.cy) + 24);
+        BlockState contaminatedSoil = ModBlocks.CONTAMINATED_SOIL.get().defaultBlockState();
+
+        for (int lx = 0; lx < 16; lx++) {
+            int x = baseX + lx;
+            double dx = x + 0.5D - rec.cx;
+            double dxSqr = dx * dx;
+            if (dxSqr > rSqr) {
+                continue;
+            }
+            for (int lz = 0; lz < 16; lz++) {
+                int z = baseZ + lz;
+                double dz = z + 0.5D - rec.cz;
+                if (dxSqr + dz * dz > rSqr) {
+                    continue;
+                }
+                int surfaceY = Math.min(yHiLimit, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) + 1);
+                for (int y = surfaceY; y >= yLo; y--) {
+                    BlockState state = getBlockStateInChunk(chunk, lx, y, lz);
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    if (!ContaminatedSoilBlock.isContaminable(state)) {
+                        break;
+                    }
+                    BlockState above = getBlockStateInChunk(chunk, lx, y + 1, lz);
+                    scratchPos.set(x, y + 1, z);
+                    if (!above.isSolidRender(level, scratchPos)) {
+                        editor.setBlock(x, y, z, contaminatedSoil);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 3. 第一冲击波：松散方块
+    // =========================================================================
+
+    private static void applyLooseToChunk(ServerLevel level, LevelChunk chunk, FastChunkEditor editor,
+                                          PendingNukeChunksSavedData.NukeRecord rec,
+                                          LooseDropBudget dropBudget,
+                                          BlockPos.MutableBlockPos scratchPos) {
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        int yLo = Math.max(level.getMinBuildHeight(), (int) Math.floor(rec.cy) - 32);
+        int yHi = Math.min(level.getMaxBuildHeight() - 1, (int) Math.ceil(rec.cy) + 32);
+        double rSqr = rec.looseRadius * rec.looseRadius;
+
+        LevelChunkSection[] sections = chunk.getSections();
+        int minSecIdx = Math.max(0, chunk.getSectionIndex(yLo));
+        int maxSecIdx = Math.min(sections.length - 1, chunk.getSectionIndex(yHi));
+
+        for (int secIdx = minSecIdx; secIdx <= maxSecIdx; secIdx++) {
+            LevelChunkSection section = sections[secIdx];
+            if (section == null || section.hasOnlyAir() || !section.maybeHas(NukeExplosion::isLooseBlock)) {
+                continue; // 调色板剪枝：整段无松散方块直接 O(1) 跳过
+            }
+            int secBaseY = chunk.getSectionYFromSectionIndex(secIdx) << 4;
+            int localYStart = Math.max(0, yLo - secBaseY);
+            int localYEnd = Math.min(15, yHi - secBaseY);
+
+            for (int ly = localYStart; ly <= localYEnd; ly++) {
+                int y = secBaseY + ly;
+                double dy = y + 0.5D - rec.cy;
+                double dySqr = dy * dy;
+                for (int lx = 0; lx < 16; lx++) {
+                    int x = baseX + lx;
+                    double dx = x + 0.5D - rec.cx;
+                    double dxdySqr = dx * dx + dySqr;
+                    if (dxdySqr > rSqr) {
+                        continue;
+                    }
+                    for (int lz = 0; lz < 16; lz++) {
+                        int z = baseZ + lz;
+                        double dz = z + 0.5D - rec.cz;
+                        double distSqr = dxdySqr + dz * dz;
+                        if (distSqr > rSqr) {
+                            continue;
+                        }
+                        BlockState state = section.getBlockState(lx, ly, lz);
+                        if (!NukeExplosion.isLooseBlock(state)) {
+                            continue;
+                        }
+                        double dist = Math.sqrt(distSqr);
+                        double strength = 1.0D - (dist / rec.looseRadius);
+                        if (strength <= 0.0D || level.random.nextDouble() > strength) {
+                            continue;
+                        }
+                        editor.setBlock(x, y, z, AIR);
+                        if (dropBudget != null && dropBudget.remaining > 0) {
+                            scratchPos.set(x, y, z);
+                            List<ItemStack> drops = Block.getDrops(state, level, scratchPos, null);
+                            dropBudget.remaining--;
+                            for (ItemStack drop : drops) {
+                                ItemEntity item = new ItemEntity(level, x + 0.5D, y + 0.5D, z + 0.5D, drop);
+                                item.setDeltaMovement(dx * 0.08D * strength,
+                                        0.25D + strength * 0.5D,
+                                        dz * 0.08D * strength);
+                                level.addFreshEntity(item);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 4. 热辐射层（地表扫描 + 就地改写）
+    // =========================================================================
+
+    private static void applyThermalToChunk(ServerLevel level, LevelChunk chunk, FastChunkEditor editor,
+                                            PendingNukeChunksSavedData.NukeRecord rec,
+                                            BlockPos.MutableBlockPos scratchPos) {
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        double rSqr = rec.thermalRadius * rec.thermalRadius;
+        int yLo = Math.max(level.getMinBuildHeight(), (int) Math.floor(rec.cy) - rec.outerHalfHeight);
+        int ySearchTop = Math.min(level.getMaxBuildHeight() - 1, (int) Math.ceil(rec.cy) + 96);
+        BlockState contaminatedSoil = ModBlocks.CONTAMINATED_SOIL.get().defaultBlockState();
+        double netherWoodThresholdSqr = 85.0D * 85.0D;
+
+        for (int lx = 0; lx < 16; lx++) {
+            int x = baseX + lx;
+            double dx = x + 0.5D - rec.cx;
+            double dxSqr = dx * dx;
+            if (dxSqr > rSqr) {
+                continue;
+            }
+            for (int lz = 0; lz < 16; lz++) {
+                int z = baseZ + lz;
+                double dz = z + 0.5D - rec.cz;
+                double horizSqr = dxSqr + dz * dz;
+                if (horizSqr > rSqr) {
+                    continue;
+                }
+
+                int searchTop = Math.min(ySearchTop,
+                        chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) + 2);
+                int skyline = -1;
+                BlockState skylineState = null;
+                for (int y = searchTop; y >= yLo; y--) {
+                    BlockState st = getBlockStateInChunk(chunk, lx, y, lz);
+                    if (!st.isAir()) {
+                        skyline = y;
+                        skylineState = st;
+                        break;
+                    }
+                }
+                if (skyline < yLo || skylineState == null) {
+                    continue;
+                }
+
+                int bottom = Math.max(yLo, skyline - SURFACE_DEPTH);
+                for (int y = skyline; y >= bottom; y--) {
+                    BlockState st = (y == skyline) ? skylineState : getBlockStateInChunk(chunk, lx, y, lz);
+                    if (st.isAir()) {
+                        continue;
+                    }
+                    double dy = y + 0.5D - rec.cy;
+                    if (horizSqr + dy * dy > rSqr) {
+                        continue;
+                    }
+                    applyThermalBlock(level, chunk, editor, lx, lz, x, y, z, st,
+                            horizSqr, netherWoodThresholdSqr, contaminatedSoil);
+                }
+
+                // 流体向下延伸清除
+                if (NukeBlockRules.isWater(skylineState) || !skylineState.getFluidState().isEmpty()) {
+                    int fluidBottom = Math.max(yLo, skyline - MAX_FLUID_DEPTH);
+                    for (int y = skyline - 1; y >= fluidBottom; y--) {
+                        BlockState fs = getBlockStateInChunk(chunk, lx, y, lz);
+                        if (fs.getFluidState().isEmpty()
+                                && !NukeBlockRules.isWater(fs)
+                                && !NukeBlockRules.isIce(fs)) {
+                            break;
+                        }
+                        double dy = y + 0.5D - rec.cy;
+                        if (horizSqr + dy * dy > rSqr) {
+                            continue;
+                        }
+                        editor.setBlock(x, y, z, AIR);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void applyThermalBlock(ServerLevel level, LevelChunk chunk, FastChunkEditor editor,
+                                          int lx, int lz, int x, int y, int z, BlockState state,
+                                          double horizSqr, double netherWoodThresholdSqr,
+                                          BlockState contaminatedSoil) {
+        if (NukeBlockRules.isLeaves(state) || NukeBlockRules.isGroundVegetation(state)) {
+            editor.setBlock(x, y, z, AIR);
+            return;
+        }
+        if (NukeBlockRules.isSurfaceSoil(state)) {
+            BlockState above = getBlockStateInChunk(chunk, lx, y + 1, lz);
+            if (NukeBlockRules.isGroundVegetation(above)) {
+                editor.setBlock(x, y + 1, z, AIR);
+            }
+            editor.setBlock(x, y, z, contaminatedSoil);
+            return;
+        }
+        if (NukeBlockRules.isWood(state) || NukeBlockRules.isOtherWood(state)) {
+            if (NukeBlockRules.isNetherWood(state) && horizSqr > netherWoodThresholdSqr) {
+                return;
+            }
+            BlockState carbonized = carbonize(state);
+            if (carbonized != state) {
+                editor.setBlock(x, y, z, carbonized);
+            }
+            return;
+        }
+        if (NukeBlockRules.isIce(state) || NukeBlockRules.isWater(state)) {
+            editor.setBlock(x, y, z, AIR);
+            return;
+        }
+        if (level.random.nextFloat() < 0.004F && NukeBlockRules.canHoldDust(state)) {
+            BlockState above = getBlockStateInChunk(chunk, lx, y + 1, lz);
+            if (above.isAir()) {
+                editor.setBlock(x, y + 1, z, FIRE);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 5. 第二冲击波：玻璃震碎
+    // =========================================================================
+
+    private static void applyGlassToChunk(LevelChunk chunk, FastChunkEditor editor,
+                                          PendingNukeChunksSavedData.NukeRecord rec) {
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        int yLo = Math.max(chunk.getMinBuildHeight(), (int) Math.floor(rec.cy) - rec.outerHalfHeight);
+        int yHi = Math.min(chunk.getMaxBuildHeight() - 1, (int) Math.ceil(rec.cy) + rec.outerHalfHeight);
+        double outerSqr = rec.glassRadius * rec.glassRadius;
+
+        LevelChunkSection[] sections = chunk.getSections();
+        int minSecIdx = Math.max(0, chunk.getSectionIndex(yLo));
+        int maxSecIdx = Math.min(sections.length - 1, chunk.getSectionIndex(yHi));
+
+        for (int secIdx = minSecIdx; secIdx <= maxSecIdx; secIdx++) {
+            LevelChunkSection section = sections[secIdx];
+            if (section == null || section.hasOnlyAir() || !section.maybeHas(NukeBlockRules::isFragileGlass)) {
+                continue; // 调色板剪枝：整段无玻璃直接 O(1) 跳过
+            }
+            int secBaseY = chunk.getSectionYFromSectionIndex(secIdx) << 4;
+            int localYStart = Math.max(0, yLo - secBaseY);
+            int localYEnd = Math.min(15, yHi - secBaseY);
+
+            for (int ly = localYStart; ly <= localYEnd; ly++) {
+                int y = secBaseY + ly;
+                double dy = y + 0.5D - rec.cy;
+                double dySqr = dy * dy;
+                for (int lx = 0; lx < 16; lx++) {
+                    int x = baseX + lx;
+                    double dx = x + 0.5D - rec.cx;
+                    double dxdySqr = dx * dx + dySqr;
+                    if (dxdySqr > outerSqr) {
+                        continue;
+                    }
+                    for (int lz = 0; lz < 16; lz++) {
+                        int z = baseZ + lz;
+                        double dz = z + 0.5D - rec.cz;
+                        if (dxdySqr + dz * dz > outerSqr) {
+                            continue;
+                        }
+                        if (NukeBlockRules.isFragileGlass(section.getBlockState(lx, ly, lz))) {
+                            editor.setBlock(x, y, z, AIR);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 几何与区块段辅助
+    // =========================================================================
+
+    private static BlockState getBlockStateInChunk(LevelChunk chunk, int lx, int worldY, int lz) {
+        int secIdx = chunk.getSectionIndex(worldY);
+        LevelChunkSection[] sections = chunk.getSections();
+        if (secIdx < 0 || secIdx >= sections.length) {
+            return AIR;
+        }
+        LevelChunkSection section = sections[secIdx];
+        if (section == null || section.hasOnlyAir()) {
+            return AIR;
+        }
+        return section.getBlockState(lx, worldY & 15, lz);
+    }
+
+    /** 区块水平 AABB 到爆心 (cx, cz) 的最短水平距离平方。 */
+    private static double chunkMinHorizDistSqr(int chunkX, int chunkZ, double cx, double cz) {
+        double minX = chunkX << 4;
+        double maxX = minX + 16.0D;
+        double minZ = chunkZ << 4;
+        double maxZ = minZ + 16.0D;
+        double dx = cx < minX ? minX - cx : (cx > maxX ? cx - maxX : 0.0D);
+        double dz = cz < minZ ? minZ - cz : (cz > maxZ ? cz - maxZ : 0.0D);
+        return dx * dx + dz * dz;
+    }
+
+    /** 16×16×16 区块段的最远顶点是否仍在球体内（是则整段完全被球体包含）。 */
+    private static boolean isSectionFullyInsideSphere(int baseX, int baseY, int baseZ,
+                                                      double cx, double cy, double cz,
+                                                      double radiusSqr) {
+        double maxDx = Math.max(Math.abs(baseX + 0.5D - cx), Math.abs(baseX + 15.5D - cx));
+        double maxDy = Math.max(Math.abs(baseY + 0.5D - cy), Math.abs(baseY + 15.5D - cy));
+        double maxDz = Math.max(Math.abs(baseZ + 0.5D - cz), Math.abs(baseZ + 15.5D - cz));
+        return maxDx * maxDx + maxDy * maxDy + maxDz * maxDz <= radiusSqr;
+    }
+
     private static BlockState carbonize(BlockState state) {
-        // 楼梯
-        if (state.getBlock() instanceof net.minecraft.world.level.block.StairBlock) {
+        if (state.getBlock() instanceof StairBlock) {
             BlockState stairs = ModBlocks.CARBONIZED_STAIRS.get().defaultBlockState();
-            stairs = copyProperty(state, stairs, net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
-            stairs = copyProperty(state, stairs, net.minecraft.world.level.block.state.properties.BlockStateProperties.HALF);
-            stairs = copyProperty(state, stairs, net.minecraft.world.level.block.state.properties.BlockStateProperties.STAIRS_SHAPE);
-            stairs = copyProperty(state, stairs, net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
+            stairs = copyProperty(state, stairs, BlockStateProperties.HORIZONTAL_FACING);
+            stairs = copyProperty(state, stairs, BlockStateProperties.HALF);
+            stairs = copyProperty(state, stairs, BlockStateProperties.STAIRS_SHAPE);
+            stairs = copyProperty(state, stairs, BlockStateProperties.WATERLOGGED);
             return stairs;
         }
-
-        // 半砖
         if (state.getBlock() instanceof SlabBlock) {
             BlockState slab = ModBlocks.CARBONIZED_SLAB.get().defaultBlockState();
-            slab = copyProperty(state, slab, net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE);
-            slab = copyProperty(state, slab, net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
+            slab = copyProperty(state, slab, BlockStateProperties.SLAB_TYPE);
+            slab = copyProperty(state, slab, BlockStateProperties.WATERLOGGED);
             return slab;
         }
-
-        // 木板
         if (NukeBlockRules.isPlanks(state)) {
             return ModBlocks.CARBONIZED_PLANKS.get().defaultBlockState();
         }
-
-        // 原木
         if (NukeBlockRules.isLog(state)) {
             var axisOpt = state.getOptionalValue(BlockStateProperties.AXIS);
             BlockState carbonized = ModBlocks.CARBONIZED_LOG.get().defaultBlockState();
@@ -570,21 +710,11 @@ public final class BlockEditQueue {
             }
             return carbonized;
         }
-
-        // 其它木质结构 → 残骸堆
         return ModBlocks.CHARRED_WOOD_PILE.get().defaultBlockState();
     }
 
-    /**
-     * 若目标方块有同名属性，就把值复制过去。
-     *
-     * <p>属性是泛型的（{@code Property<T>}），这里统一按 {@code Property} 原始类型处理，
-     * 因此用 {@code getValue} + 强制转换，而不是 {@code getOptionalValue}
-     * （后者在原始类型上会丢失类型推断）。</p>
-     */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static BlockState copyProperty(BlockState from, BlockState to,
-                                           net.minecraft.world.level.block.state.properties.Property prop) {
+    private static BlockState copyProperty(BlockState from, BlockState to, Property prop) {
         if (!to.hasProperty(prop) || !from.hasProperty(prop)) {
             return to;
         }
@@ -595,30 +725,17 @@ public final class BlockEditQueue {
     public static void clear(ServerLevel level) {
         BlockEditQueue queue = QUEUES.remove(level);
         if (queue != null) {
-            queue.thermalEdits.clear();
-            queue.pendingColumns.clear();
-            queue.pendingGlassChunks.clear();
-            queue.pendingLooseChunks.clear();
-            queue.glassEdits.clear();
+            queue.chunkTasks.clear();
         }
     }
 
-    /** 服务器停止时清空所有维度的方块改写队列。 */
     public static void clearAll() {
-        for (BlockEditQueue queue : QUEUES.values()) {
-            queue.thermalEdits.clear();
-            queue.pendingColumns.clear();
-            queue.pendingGlassChunks.clear();
-            queue.pendingLooseChunks.clear();
-            queue.glassEdits.clear();
-        }
+        QUEUES.values().forEach(q -> q.chunkTasks.clear());
         QUEUES.clear();
     }
 
     public static boolean isEmpty(ServerLevel level) {
         BlockEditQueue queue = QUEUES.get(level);
-        return queue == null || (queue.thermalEdits.isEmpty() && queue.glassEdits.isEmpty()
-                && queue.pendingColumns.isEmpty()
-                && queue.pendingGlassChunks.isEmpty() && queue.pendingLooseChunks.isEmpty());
+        return queue == null || queue.chunkTasks.isEmpty();
     }
 }
