@@ -1,0 +1,28 @@
+{
+  "kind": "positive",
+  "metabolism": 4,
+  "temp_mode": "cold",
+  "allowed_entities": "player_only",
+  "fragment_tag": "void",
+  "requires_genes": [
+    "fib_mod:ender_blink"
+  ],
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_speed",
+      "amount": 0.25,
+      "operation": "multiply_base"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.15,
+      "operation": "multiply_base"
+    }
+  ],
+  "potion_effects": [
+    {
+      "effect": "minecraft:night_vision",
+      "amplifier": 0
+    }
+  ]
+}

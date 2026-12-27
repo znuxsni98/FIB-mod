@@ -1,0 +1,29 @@
+{
+  "kind": "positive",
+  "metabolism": 5,
+  "temp_mode": "hot",
+  "allowed_entities": "non_player_only",
+  "fragment_tag": "combat",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 10.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 30.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 10.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.5,
+      "operation": "addition"
+    }
+  ]
+}

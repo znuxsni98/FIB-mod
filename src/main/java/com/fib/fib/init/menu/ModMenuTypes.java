@@ -119,6 +119,28 @@ public class ModMenuTypes {
                     com.fib.fib.gui.container.menu.genetics.GeneSplicerMenu::new
             );
 
+    // ---------- 基因工程实验室菜单（Phase 2 & 3） ----------
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.ThermalIncubatorMenu>>
+            THERMAL_INCUBATOR_MENU =
+            registerMenuType(
+                    "thermal_incubator_menu",
+                    com.fib.fib.gui.container.menu.genetics.ThermalIncubatorMenu::new
+            );
+
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.GeneSynthesizerMenu>>
+            GENE_SYNTHESIZER_MENU =
+            registerMenuType(
+                    "gene_synthesizer_menu",
+                    com.fib.fib.gui.container.menu.genetics.GeneSynthesizerMenu::new
+            );
+
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.BioCloningVatMenu>>
+            BIO_CLONING_VAT_MENU =
+            registerMenuType(
+                    "bio_cloning_vat_menu",
+                    com.fib.fib.gui.container.menu.genetics.BioCloningVatMenu::new
+            );
+
     //endregion
 
     /**

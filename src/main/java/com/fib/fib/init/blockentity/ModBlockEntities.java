@@ -221,6 +221,34 @@ public class ModBlockEntities {
                     ).build(null)
             );
 
+    // ---------- 基因工程方块实体（Phase 2 & 3） ----------
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.ThermalIncubatorBlockEntity>>
+            THERMAL_INCUBATOR_BE =
+            BLOCK_ENTITIES.register("thermal_incubator_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.ThermalIncubatorBlockEntity::new,
+                            ModBlocks.THERMAL_INCUBATOR.get()
+                    ).build(null)
+            );
+
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.GeneSynthesizerBlockEntity>>
+            GENE_SYNTHESIZER_BE =
+            BLOCK_ENTITIES.register("gene_synthesizer_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.GeneSynthesizerBlockEntity::new,
+                            ModBlocks.GENE_SYNTHESIZER.get()
+                    ).build(null)
+            );
+
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.BioCloningVatBlockEntity>>
+            BIO_CLONING_VAT_BE =
+            BLOCK_ENTITIES.register("bio_cloning_vat_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.BioCloningVatBlockEntity::new,
+                            ModBlocks.BIO_CLONING_VAT.get()
+                    ).build(null)
+            );
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

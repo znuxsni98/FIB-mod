@@ -21,6 +21,9 @@
     "fib_mod:cryo_bomb",
     "fib_mod:gene_centrifuge",
     "fib_mod:gene_sequencer",
-    "fib_mod:gene_splicer"
+    "fib_mod:gene_splicer",
+    "fib_mod:thermal_incubator",
+    "fib_mod:gene_synthesizer",
+    "fib_mod:bio_cloning_vat"
   ]
 }

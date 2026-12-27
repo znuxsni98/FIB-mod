@@ -196,6 +196,19 @@ public class ModItems {
             ITEMS.register("gene_blueprint", () -> new com.fib.fib.init.item.custom.genetics.GeneBlueprintItem(
                     new Item.Properties().stacksTo(1)));
 
+    // ---------- 基因工程物品（Phase 2） ----------
+    public static final RegistryObject<Item> ANTI_PLASMID =
+            ITEMS.register("anti_plasmid", () -> new com.fib.fib.init.item.custom.genetics.AntiPlasmidItem(
+                    new Item.Properties().stacksTo(16)));
+
+    public static final RegistryObject<Item> MUTAGEN_POTION =
+            ITEMS.register("mutagen_potion", () -> new com.fib.fib.init.item.custom.genetics.MutagenPotionItem(
+                    new Item.Properties().stacksTo(16)));
+
+    public static final RegistryObject<Item> STABILIZER_ELIXIR =
+            ITEMS.register("stabilizer_elixir", () -> new com.fib.fib.init.item.custom.genetics.StabilizerElixirItem(
+                    new Item.Properties().stacksTo(16)));
+
     public static void register(IEventBus eventBus) {
         com.fib.fib.miscellaneous.turret.TurretItems.init();
         ITEMS.register(eventBus);

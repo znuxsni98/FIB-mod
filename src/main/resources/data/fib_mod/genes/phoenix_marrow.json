@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 3,
+  "temp_mode": "hot",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "fire_damage_multiplier": 0.35,
+  "potion_effects": [
+    {
+      "effect": "minecraft:regeneration",
+      "amplifier": 0
+    }
+  ]
+}

@@ -488,6 +488,34 @@ public class ModBlocks {
                             .requiresCorrectToolForDrops()
                             .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)));
 
+    // ---------- 基因工程实验室机器（Phase 2 & 3） ----------
+    public static final RegistryObject<Block> THERMAL_INCUBATOR =
+            registryBlock("thermal_incubator", () -> new com.fib.fib.init.block.custom.genetics.ThermalIncubatorBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(3.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 10 : 0)));
+
+    public static final RegistryObject<Block> GENE_SYNTHESIZER =
+            registryBlock("gene_synthesizer", () -> new com.fib.fib.init.block.custom.genetics.GeneSynthesizerBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_PURPLE)
+                            .strength(4.0F, 7.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 2)));
+
+    public static final RegistryObject<Block> BIO_CLONING_VAT =
+            registryBlock("bio_cloning_vat", () -> new com.fib.fib.init.block.custom.genetics.BioCloningVatBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_CYAN)
+                            .strength(4.0F, 8.0F)
+                            .sound(SoundType.GLASS)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 3)));
+
     private static <T extends Block> void registerBlockItems(String name, RegistryObject<T> block) {
         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }

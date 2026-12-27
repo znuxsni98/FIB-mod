@@ -208,6 +208,12 @@ public class ClientSetup {
                 com.fib.fib.gui.container.screen.genetics.GeneSequencerScreen::new);
         MenuScreens.register(ModMenuTypes.GENE_SPLICER_MENU.get(),
                 com.fib.fib.gui.container.screen.genetics.GeneSplicerScreen::new);
+        MenuScreens.register(ModMenuTypes.THERMAL_INCUBATOR_MENU.get(),
+                com.fib.fib.gui.container.screen.genetics.ThermalIncubatorScreen::new);
+        MenuScreens.register(ModMenuTypes.GENE_SYNTHESIZER_MENU.get(),
+                com.fib.fib.gui.container.screen.genetics.GeneSynthesizerScreen::new);
+        MenuScreens.register(ModMenuTypes.BIO_CLONING_VAT_MENU.get(),
+                com.fib.fib.gui.container.screen.genetics.BioCloningVatScreen::new);
         MenuScreens.register(ModMenuTypes.CRYO_BOMB_MENU.get(),
                 com.fib.fib.gui.container.screen.CryoBombScreen::new);
     }

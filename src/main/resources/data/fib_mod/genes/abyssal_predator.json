@@ -1,0 +1,22 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 4,
+  "temp_mode": "cold",
+  "allowed_entities": "all",
+  "fragment_tag": "toxin",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 5.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.18,
+      "operation": "multiply_base"
+    }
+  ],
+  "poison_on_melee": true,
+  "extra_hunger_drain": 0.22,
+  "scares_entity_tag": "minecraft:skeletons"
+}

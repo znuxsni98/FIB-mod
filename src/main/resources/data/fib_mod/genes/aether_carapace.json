@@ -1,0 +1,27 @@
+{
+  "kind": "positive",
+  "metabolism": 3,
+  "temp_mode": "cold",
+  "allowed_entities": "all",
+  "fragment_tag": "defense",
+  "requires_genes": [
+    "fib_mod:thick_hide"
+  ],
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 6.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 3.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.25,
+      "operation": "addition"
+    }
+  ]
+}
