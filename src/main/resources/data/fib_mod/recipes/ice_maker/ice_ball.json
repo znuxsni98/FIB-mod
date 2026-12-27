@@ -1,0 +1,17 @@
+{
+  "type": "fib_mod:ice_maker",
+  "fluid_input": {
+    "fluid": "minecraft:water",
+    "amount": 500
+  },
+  "item_input": {
+    "item": "minecraft:snowball"
+  },
+  "consume_item": true,
+  "output": {
+    "item": "fib_mod:ice_ball",
+    "count": 2
+  },
+  "processing_time": 80,
+  "energy_per_tick": 64
+}
