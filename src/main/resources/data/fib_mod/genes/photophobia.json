@@ -1,0 +1,8 @@
+{
+  "kind": "negative",
+  "metabolism": 1,
+  "temp_mode": "cold",
+  "allowed_entities": "all",
+  "fragment_tag": "sensory",
+  "photophobia": true
+}

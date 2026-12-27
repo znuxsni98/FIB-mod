@@ -1,0 +1,24 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 3,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "defense",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 8.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 2.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.14,
+      "operation": "multiply_base"
+    }
+  ]
+}

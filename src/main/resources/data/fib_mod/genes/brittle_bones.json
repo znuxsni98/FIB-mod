@@ -1,0 +1,8 @@
+{
+  "kind": "negative",
+  "metabolism": 1,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "incoming_damage_multiplier": 1.25
+}

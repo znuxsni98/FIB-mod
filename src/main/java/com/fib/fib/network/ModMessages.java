@@ -284,6 +284,19 @@ public class ModMessages {
                 .encoder(com.fib.fib.network.packet.MindControlActionPacket::toBytes)
                 .consumerMainThread(com.fib.fib.network.packet.MindControlActionPacket::handle)
                 .add();
+
+        // ---------- 基因工程系统（Phase 1） ----------
+        INSTANCE.messageBuilder(com.fib.fib.genetics.network.SyncGeneDataPacket.class, nextId(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(com.fib.fib.genetics.network.SyncGeneDataPacket::new)
+                .encoder(com.fib.fib.genetics.network.SyncGeneDataPacket::toBytes)
+                .consumerMainThread(com.fib.fib.genetics.network.SyncGeneDataPacket::handle)
+                .add();
+
+        INSTANCE.messageBuilder(com.fib.fib.genetics.network.GeneMachineActionPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
+                .decoder(com.fib.fib.genetics.network.GeneMachineActionPacket::new)
+                .encoder(com.fib.fib.genetics.network.GeneMachineActionPacket::toBytes)
+                .consumerMainThread(com.fib.fib.genetics.network.GeneMachineActionPacket::handle)
+                .add();
     }
 
     public static <MSG> void sendToServer(MSG message) {

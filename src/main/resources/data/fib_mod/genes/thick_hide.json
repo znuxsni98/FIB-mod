@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "defense",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 4.0,
+      "operation": "addition"
+    }
+  ]
+}

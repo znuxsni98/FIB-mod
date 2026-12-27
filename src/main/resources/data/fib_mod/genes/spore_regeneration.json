@@ -1,0 +1,14 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 3,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "potion_effects": [
+    {
+      "effect": "minecraft:regeneration",
+      "amplifier": 0
+    }
+  ],
+  "fire_damage_multiplier": 1.65
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 3,
+  "temp_mode": "cold",
+  "allowed_entities": "all",
+  "fragment_tag": "cryo",
+  "chill_attacker": true,
+  "fire_damage_multiplier": 1.45,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 2.0,
+      "operation": "addition"
+    }
+  ]
+}

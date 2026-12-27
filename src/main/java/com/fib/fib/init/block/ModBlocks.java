@@ -460,6 +460,34 @@ public class ModBlocks {
                             .noLootTable()
                             .air()));
 
+    // ---------- 基因工程实验室机器（Phase 1） ----------
+    public static final RegistryObject<Block> GENE_CENTRIFUGE =
+            registryBlock("gene_centrifuge", () -> new com.fib.fib.init.block.custom.genetics.GeneCentrifugeBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(3.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 8 : 0)));
+
+    public static final RegistryObject<Block> GENE_SEQUENCER =
+            registryBlock("gene_sequencer", () -> new com.fib.fib.init.block.custom.genetics.GeneSequencerBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(3.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)));
+
+    public static final RegistryObject<Block> GENE_SPLICER =
+            registryBlock("gene_splicer", () -> new com.fib.fib.init.block.custom.genetics.GeneSplicerBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(3.5F, 6.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)));
+
     private static <T extends Block> void registerBlockItems(String name, RegistryObject<T> block) {
         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }

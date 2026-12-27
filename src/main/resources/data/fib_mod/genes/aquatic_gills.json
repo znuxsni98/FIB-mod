@@ -1,0 +1,13 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "cold",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "potion_effects": [
+    {
+      "effect": "minecraft:water_breathing",
+      "amplifier": 0
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 4,
+  "temp_mode": "hot",
+  "allowed_entities": "non_player_only",
+  "fragment_tag": "combat",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 6.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 16.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.15,
+      "operation": "multiply_base"
+    }
+  ],
+  "incoming_damage_multiplier": 1.2
+}

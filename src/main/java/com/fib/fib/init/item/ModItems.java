@@ -175,6 +175,27 @@ public class ModItems {
     public static final RegistryObject<Item> THERMAL_SUIT =
             ITEMS.register("thermal_suit", com.fib.fib.init.item.custom.curio.ThermalSuitItem::new);
 
+    // ---------- 基因工程物品（Phase 1） ----------
+    public static final RegistryObject<Item> GENE_SAMPLE =
+            ITEMS.register("gene_sample", () -> new com.fib.fib.init.item.custom.genetics.GeneSampleItem(
+                    new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Item> GENE_FRAGMENT =
+            ITEMS.register("gene_fragment", () -> new com.fib.fib.init.item.custom.genetics.GeneFragmentItem(
+                    new Item.Properties().stacksTo(16)));
+
+    public static final RegistryObject<Item> GENE_SYRINGE =
+            ITEMS.register("gene_syringe", () -> new com.fib.fib.init.item.custom.genetics.GeneSyringeItem(
+                    new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Item> MUTAGEN_SLUDGE =
+            ITEMS.register("mutagen_sludge", () -> new com.fib.fib.init.item.custom.genetics.MutagenSludgeItem(
+                    new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> GENE_BLUEPRINT =
+            ITEMS.register("gene_blueprint", () -> new com.fib.fib.init.item.custom.genetics.GeneBlueprintItem(
+                    new Item.Properties().stacksTo(1)));
+
     public static void register(IEventBus eventBus) {
         com.fib.fib.miscellaneous.turret.TurretItems.init();
         ITEMS.register(eventBus);

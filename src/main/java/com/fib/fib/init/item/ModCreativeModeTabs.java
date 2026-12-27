@@ -110,6 +110,14 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.SOLAR_PANEL.get());
                         pOutput.accept(ModBlocks.RTG.get());
                         pOutput.accept(ModBlocks.BIO_REACTOR.get());
+                        pOutput.accept(ModItems.GENE_SAMPLE.get());
+                        pOutput.accept(ModItems.GENE_FRAGMENT.get());
+                        pOutput.accept(ModItems.GENE_SYRINGE.get());
+                        pOutput.accept(ModItems.MUTAGEN_SLUDGE.get());
+                        pOutput.accept(ModItems.GENE_BLUEPRINT.get());
+                        pOutput.accept(ModBlocks.GENE_CENTRIFUGE.get());
+                        pOutput.accept(ModBlocks.GENE_SEQUENCER.get());
+                        pOutput.accept(ModBlocks.GENE_SPLICER.get());
                         pOutput.accept(ModBlocks.CRYO_BOMB.get());
 
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));

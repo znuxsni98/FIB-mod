@@ -1,0 +1,12 @@
+{
+  "kind": "positive",
+  "metabolism": 3,
+  "temp_mode": "cold",
+  "allowed_entities": "player_only",
+  "fragment_tag": "void",
+  "requires_genes": [
+    "fib_mod:swift_step"
+  ],
+  "active_skill": "ender_blink",
+  "skill_cooldown_ticks": 160
+}

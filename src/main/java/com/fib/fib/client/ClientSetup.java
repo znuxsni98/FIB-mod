@@ -202,6 +202,12 @@ public class ClientSetup {
                 com.fib.fib.gui.container.screen.TurretScreen::new);
         MenuScreens.register(ModMenuTypes.RADIO_MENU.get(),
                 com.fib.fib.gui.container.screen.RadioScreen::new);
+        MenuScreens.register(ModMenuTypes.GENE_CENTRIFUGE_MENU.get(),
+                com.fib.fib.gui.container.screen.genetics.GeneCentrifugeScreen::new);
+        MenuScreens.register(ModMenuTypes.GENE_SEQUENCER_MENU.get(),
+                com.fib.fib.gui.container.screen.genetics.GeneSequencerScreen::new);
+        MenuScreens.register(ModMenuTypes.GENE_SPLICER_MENU.get(),
+                com.fib.fib.gui.container.screen.genetics.GeneSplicerScreen::new);
         MenuScreens.register(ModMenuTypes.CRYO_BOMB_MENU.get(),
                 com.fib.fib.gui.container.screen.CryoBombScreen::new);
     }

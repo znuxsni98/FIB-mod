@@ -1,0 +1,10 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "toxin",
+  "active_skill": "venom_spit",
+  "skill_cooldown_ticks": 120,
+  "extra_hunger_drain": 0.12
+}

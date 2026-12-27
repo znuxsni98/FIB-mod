@@ -97,6 +97,28 @@ public class ModMenuTypes {
                     com.fib.fib.gui.container.menu.CryoBombMenu::new
             );
 
+    // ---------- 基因工程实验室菜单（Phase 1） ----------
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.GeneCentrifugeMenu>>
+            GENE_CENTRIFUGE_MENU =
+            registerMenuType(
+                    "gene_centrifuge_menu",
+                    com.fib.fib.gui.container.menu.genetics.GeneCentrifugeMenu::new
+            );
+
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.GeneSequencerMenu>>
+            GENE_SEQUENCER_MENU =
+            registerMenuType(
+                    "gene_sequencer_menu",
+                    com.fib.fib.gui.container.menu.genetics.GeneSequencerMenu::new
+            );
+
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.GeneSplicerMenu>>
+            GENE_SPLICER_MENU =
+            registerMenuType(
+                    "gene_splicer_menu",
+                    com.fib.fib.gui.container.menu.genetics.GeneSplicerMenu::new
+            );
+
     //endregion
 
     /**

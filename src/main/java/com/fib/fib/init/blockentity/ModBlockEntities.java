@@ -193,6 +193,34 @@ public class ModBlockEntities {
                     ).build(null)
             );
 
+    // ---------- 基因工程方块实体（Phase 1） ----------
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.GeneCentrifugeBlockEntity>>
+            GENE_CENTRIFUGE_BE =
+            BLOCK_ENTITIES.register("gene_centrifuge_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.GeneCentrifugeBlockEntity::new,
+                            ModBlocks.GENE_CENTRIFUGE.get()
+                    ).build(null)
+            );
+
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.GeneSequencerBlockEntity>>
+            GENE_SEQUENCER_BE =
+            BLOCK_ENTITIES.register("gene_sequencer_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.GeneSequencerBlockEntity::new,
+                            ModBlocks.GENE_SEQUENCER.get()
+                    ).build(null)
+            );
+
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.GeneSplicerBlockEntity>>
+            GENE_SPLICER_BE =
+            BLOCK_ENTITIES.register("gene_splicer_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.GeneSplicerBlockEntity::new,
+                            ModBlocks.GENE_SPLICER.get()
+                    ).build(null)
+            );
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

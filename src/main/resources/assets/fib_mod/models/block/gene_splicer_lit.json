@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "fib_mod:block/gene_machine_top",
+    "front": "fib_mod:block/gene_splicer_front_lit",
+    "side": "fib_mod:block/gene_machine_side"
+  }
+}

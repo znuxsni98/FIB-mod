@@ -1,0 +1,8 @@
+{
+  "kind": "negative",
+  "metabolism": 3,
+  "temp_mode": "hot",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "extra_hunger_drain": 0.35
+}

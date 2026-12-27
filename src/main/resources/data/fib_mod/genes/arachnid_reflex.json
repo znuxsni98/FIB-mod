@@ -1,0 +1,19 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "mobility",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_speed",
+      "amount": 0.3,
+      "operation": "multiply_base"
+    },
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": -4.0,
+      "operation": "addition"
+    }
+  ]
+}

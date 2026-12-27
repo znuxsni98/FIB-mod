@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 6.0,
+      "operation": "addition"
+    }
+  ]
+}

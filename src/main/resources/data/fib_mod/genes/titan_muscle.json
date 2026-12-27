@@ -1,0 +1,15 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 3,
+  "temp_mode": "hot",
+  "allowed_entities": "all",
+  "fragment_tag": "combat",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 4.0,
+      "operation": "addition"
+    }
+  ],
+  "extra_hunger_drain": 0.28
+}

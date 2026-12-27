@@ -1,0 +1,167 @@
+package com.fib.fib.genetics.gene;
+
+import com.fib.fib.FIBMod;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 数据驱动基因注册表：自动加载 {@code data/<namespace>/genes/*.json}。
+ */
+@Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class GeneRegistry extends SimpleJsonResourceReloadListener {
+
+    private static final Gson GSON = new GsonBuilder().create();
+    private static final Map<ResourceLocation, GeneDefinition> GENES = new LinkedHashMap<>();
+
+    public static final GeneRegistry INSTANCE = new GeneRegistry();
+
+    private GeneRegistry() {
+        super(GSON, "genes");
+    }
+
+    @SubscribeEvent
+    public static void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(INSTANCE);
+    }
+
+    @Override
+    protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager manager, ProfilerFiller profiler) {
+        GENES.clear();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : objects.entrySet()) {
+            try {
+                if (entry.getValue().isJsonObject()) {
+                    GeneDefinition def = GeneDefinition.fromJson(entry.getKey(), entry.getValue().getAsJsonObject());
+                    GENES.put(entry.getKey(), def);
+                }
+            } catch (Exception e) {
+                FIBMod.LOGGER.warn("[FIBMod] 加载基因定义 {} 失败: {}", entry.getKey(), e.getMessage());
+            }
+        }
+        FIBMod.LOGGER.info("[FIBMod] 已加载 {} 条数据驱动基因定义", GENES.size());
+    }
+
+    @Nullable
+    public static GeneDefinition get(ResourceLocation id) {
+        return GENES.get(id);
+    }
+
+    public static Collection<GeneDefinition> all() {
+        return Collections.unmodifiableCollection(GENES.values());
+    }
+
+    public static List<GeneDefinition> byKind(GeneKind kind) {
+        List<GeneDefinition> out = new ArrayList<>();
+        for (GeneDefinition def : GENES.values()) {
+            if (def.getKind() == kind) {
+                out.add(def);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 按来源生物 ID 抽取一份粗制样本应包含的基因列表（1~2 条正面/共生 + 1~2 条纯负面污染）。
+     */
+    public static List<ResourceLocation> rollSampleGenes(@Nullable String sourceEntityId, RandomSource random) {
+        List<ResourceLocation> result = new ArrayList<>();
+        if (GENES.isEmpty()) {
+            return result;
+        }
+
+        // 1. 优先根据物种特征匹配主题基因
+        List<ResourceLocation> themed = getThemedGenes(sourceEntityId);
+        if (!themed.isEmpty()) {
+            ResourceLocation pick = themed.get(random.nextInt(themed.size()));
+            if (GENES.containsKey(pick)) {
+                result.add(pick);
+            }
+        }
+
+        // 2. 补充随机正面或共生基因（避免重复）
+        if (result.isEmpty() || random.nextFloat() < 0.45F) {
+            List<GeneDefinition> candidates = new ArrayList<>();
+            for (GeneDefinition def : GENES.values()) {
+                if ((def.getKind() == GeneKind.POSITIVE || def.getKind() == GeneKind.SYMBIOTIC)
+                        && def.getHostFilter() != GeneHostFilter.NON_PLAYER_ONLY
+                        && !result.contains(def.getId())) {
+                    candidates.add(def);
+                }
+            }
+            if (!candidates.isEmpty()) {
+                result.add(candidates.get(random.nextInt(candidates.size())).getId());
+            }
+        }
+
+        // 3. 粗制样本伴生 1~2 条纯负面基因污染（等待玩家测序后用剪辑台剔除）
+        List<GeneDefinition> negatives = byKind(GeneKind.NEGATIVE);
+        if (!negatives.isEmpty()) {
+            int negCount = random.nextFloat() < 0.45F ? 2 : 1;
+            for (int i = 0; i < negCount; i++) {
+                ResourceLocation negId = negatives.get(random.nextInt(negatives.size())).getId();
+                if (!result.contains(negId)) {
+                    result.add(negId);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static List<ResourceLocation> getThemedGenes(@Nullable String entityId) {
+        if (entityId == null || entityId.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String lower = entityId.toLowerCase();
+        List<ResourceLocation> pool = new ArrayList<>();
+        if (lower.contains("spore") || lower.contains("fungal")) {
+            pool.add(id("spore_regeneration"));
+            pool.add(id("chitin_carapace"));
+            pool.add(id("venom_spit"));
+        } else if (lower.contains("iron_golem") || lower.contains("ravager")) {
+            pool.add(id("titan_muscle"));
+            pool.add(id("iron_poise"));
+            pool.add(id("thick_hide"));
+        } else if (lower.contains("spider")) {
+            pool.add(id("arachnid_reflex"));
+            pool.add(id("venom_spit"));
+            pool.add(id("night_vision"));
+        } else if (lower.contains("enderman")) {
+            pool.add(id("ender_blink"));
+            pool.add(id("swift_step"));
+        } else if (lower.contains("polar") || lower.contains("stray") || lower.contains("cryo")) {
+            pool.add(id("cryo_blood"));
+            pool.add(id("thick_hide"));
+        } else if (lower.contains("zombie") || lower.contains("husk") || lower.contains("drowned")) {
+            pool.add(id("predator_fangs"));
+            pool.add(id("vital_surge"));
+            pool.add(id("aquatic_gills"));
+        } else if (lower.contains("dolphin") || lower.contains("guardian") || lower.contains("squid")) {
+            pool.add(id("aquatic_gills"));
+            pool.add(id("swift_step"));
+        } else if (lower.contains("bat") || lower.contains("cat") || lower.contains("phantom")) {
+            pool.add(id("night_vision"));
+            pool.add(id("swift_step"));
+        }
+        return pool;
+    }
+
+    private static ResourceLocation id(String path) {
+        return new ResourceLocation(FIBMod.MOD_ID, path);
+    }
+}

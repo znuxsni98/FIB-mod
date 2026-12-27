@@ -1,0 +1,8 @@
+{
+  "kind": "negative",
+  "metabolism": 1,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "toxin",
+  "weak_immunity": true
+}

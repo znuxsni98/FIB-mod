@@ -1,0 +1,8 @@
+{
+  "kind": "negative",
+  "metabolism": 1,
+  "temp_mode": "hot",
+  "allowed_entities": "all",
+  "fragment_tag": "cryo",
+  "cold_intolerant": true
+}

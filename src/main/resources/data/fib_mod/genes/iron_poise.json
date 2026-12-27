@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "defense",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.35,
+      "operation": "addition"
+    }
+  ]
+}

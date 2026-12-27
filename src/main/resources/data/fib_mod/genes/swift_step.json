@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "mobility",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.14,
+      "operation": "multiply_base"
+    }
+  ]
+}
