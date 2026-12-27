@@ -22,12 +22,12 @@ import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
 
 /**
- * 亵渎之眼 Curios 渲染器：严格锁定在佩戴者脑后，渲染带叠加辉光氛围的克系古神双层光晕。
+ * 亵渎之眼 Curios 渲染器：严格锁定在佩戴者脑后，渲染大范围诡异克系辉光与双层古神光晕。
  * <ul>
  *   <li>骨骼绑定：跟随 {@code humanoidModel.head}，固定悬浮在后脑勺外侧（{@code z = +0.38}，避开头盔不穿模）；</li>
- *   <li>氛围辉光层：使用 {@link RenderType#eyes} 叠加混合（Additive）渲染猩红暗金放射晕轮与高光叠加，黑暗环境下真正发光；</li>
- *   <li>双层结构：外环黑曜裂冠顺时针慢转，内环神圣古神法阵反向旋转，均带呼吸律动；</li>
- *   <li>若同时佩戴终末之环（{@code goety_revelation:halo_of_the_end}），自动收缩并减弱辉光退居背景。</li>
+ *   <li>宽幅诡异发光面：双层反向旋转的 {@link RenderType#eyes} 叠加辉光罩（直径 ~3.3 格），笼罩头肩轮廓；</li>
+ *   <li>异常律动：外环慢转、内环反旋，并伴随周期性细微非欧抽搐（诡异窥视感）；</li>
+ *   <li>若同时佩戴终末之环（{@code goety_revelation:halo_of_the_end}），自动收缩并压暗退居背景。</li>
  * </ul>
  */
 public class BlasphemousEyeHaloRenderer implements ICurioRenderer {
@@ -60,13 +60,18 @@ public class BlasphemousEyeHaloRenderer implements ICurioRenderer {
         }
 
         boolean suppressedByEndHalo = BlasphemousEyeEvents.isWearingHaloOfTheEnd(entity);
-        float baseScale = suppressedByEndHalo ? 0.72F : 1.0F;
+        float baseScale = suppressedByEndHalo ? 0.68F : 1.0F;
         float alphaScale = suppressedByEndHalo ? 0.42F : 0.96F;
-        float glowIntensity = suppressedByEndHalo ? 0.30F : 0.85F;
+        float glowIntensity = suppressedByEndHalo ? 0.28F : 0.96F;
 
-        float bob = Mth.sin(ageInTicks * 0.06F) * 0.022F;
-        float pulse = 1.0F + Mth.sin(ageInTicks * 0.09F) * 0.035F;
-        float glowPulse = 0.82F + 0.18F * Mth.sin(ageInTicks * 0.11F);
+        float bob = Mth.sin(ageInTicks * 0.055F) * 0.025F;
+        float pulse = 1.0F + Mth.sin(ageInTicks * 0.085F) * 0.04F;
+        float glowPulse = 0.80F + 0.20F * Mth.sin(ageInTicks * 0.10F);
+
+        // 诡异的偶发细微抽搐（每 ~3.5 秒短暂抖动一下，像古神透过躯壳窥视）
+        float twitchCycle = ageInTicks % 72.0F;
+        float twitchAmt = (twitchCycle < 3.5F) ? Mth.sin(twitchCycle * 7.5F) * 0.018F : 0.0F;
+        float twitchRot = (twitchCycle < 3.5F) ? Mth.cos(twitchCycle * 9.0F) * 3.2F : 0.0F;
 
         poseStack.pushPose();
 
@@ -77,31 +82,46 @@ public class BlasphemousEyeHaloRenderer implements ICurioRenderer {
             ICurioRenderer.translateIfSneaking(poseStack, entity);
         }
 
-        // 头部模型范围 y ∈ [-0.50, 0.00]、z ∈ [-0.25, +0.25]（头盔后缘约 +0.28）
         // 定位到脑后略上方（y = -0.34）且留出清晰悬空间隙（z = +0.38）
-        poseStack.translate(0.0D, -0.34D + bob, 0.38D);
+        poseStack.translate(twitchAmt, -0.34D + bob, 0.38D);
         poseStack.scale(baseScale, baseScale, baseScale);
 
-        // 1. 底层叠加辉光晕轮（RenderType.eyes = Additive 叠加发光，营造真实光晕氛围）
+        // 1A. 超宽底层猩红深紫放射晕轮（直径约 3.3 格，笼罩玩家头肩形成诡异压迫感）
         poseStack.pushPose();
-        poseStack.translate(0.0D, 0.0D, 0.028D);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(ageInTicks * 0.25F));
-        float glowHalf = 1.05F * (0.96F + 0.06F * glowPulse);
-        int gR = Mth.clamp((int) (255.0F * glowIntensity * glowPulse), 0, 255);
-        int gG = Mth.clamp((int) (210.0F * glowIntensity * glowPulse), 0, 255);
-        int gB = Mth.clamp((int) (220.0F * glowIntensity * glowPulse), 0, 255);
+        poseStack.translate(0.0D, 0.0D, 0.036D);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(ageInTicks * 0.22F));
+        float wideGlowHalf = 1.65F * (0.95F + 0.07F * glowPulse);
+        int wR = Mth.clamp((int) (255.0F * glowIntensity * glowPulse), 0, 255);
+        int wG = Mth.clamp((int) (175.0F * glowIntensity * glowPulse), 0, 255);
+        int wB = Mth.clamp((int) (235.0F * glowIntensity * glowPulse), 0, 255);
         renderDoubleSidedQuad(
                 poseStack,
                 buffer.getBuffer(RenderType.eyes(GLOW_HALO_TEX)),
-                glowHalf,
-                gR, gG, gB, 255
+                wideGlowHalf,
+                wR, wG, wB, 255
         );
         poseStack.popPose();
 
-        // 2. 外环：黑曜猩红裂冠 + 叠加微光提亮
+        // 1B. 第二层反向慢旋晕轮（微倾 + 异相呼吸，制造非欧扭曲光影）
         poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(ageInTicks * 0.55F));
-        float outerHalf = 0.72F * pulse;
+        poseStack.translate(0.0D, 0.0D, 0.022D);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-ageInTicks * 0.42F + 28.0F + twitchRot));
+        float midGlowHalf = 1.32F * (1.03F - 0.06F * glowPulse);
+        int mR = Mth.clamp((int) (235.0F * glowIntensity * glowPulse), 0, 255);
+        int mG = Mth.clamp((int) (125.0F * glowIntensity * glowPulse), 0, 255);
+        int mB = Mth.clamp((int) (190.0F * glowIntensity * glowPulse), 0, 255);
+        renderDoubleSidedQuad(
+                poseStack,
+                buffer.getBuffer(RenderType.eyes(GLOW_HALO_TEX)),
+                midGlowHalf,
+                mR, mG, mB, 255
+        );
+        poseStack.popPose();
+
+        // 2. 外环：黑曜猩红裂冠（放大至 0.86，气场压过头肩）+ 叠加辉光
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.ZP.rotationDegrees(ageInTicks * 0.52F));
+        float outerHalf = 0.86F * pulse;
         int outerA = Mth.clamp((int) (alphaScale * 255.0F), 0, 255);
         renderDoubleSidedQuad(
                 poseStack,
@@ -109,37 +129,36 @@ public class BlasphemousEyeHaloRenderer implements ICurioRenderer {
                 outerHalf,
                 255, 255, 255, outerA
         );
-        // 叠加发光层：让外环四方竖瞳与暗金裂纹在暗处真正泛光
-        poseStack.translate(0.0D, 0.0D, -0.004D);
-        int shineOuter = Mth.clamp((int) (135.0F * glowIntensity * glowPulse), 0, 255);
+        poseStack.translate(0.0D, 0.0D, -0.005D);
+        int shineOuter = Mth.clamp((int) (165.0F * glowIntensity * glowPulse), 0, 255);
         renderDoubleSidedQuad(
                 poseStack,
                 buffer.getBuffer(RenderType.eyes(OUTER_HALO_TEX)),
-                outerHalf * 1.015F,
-                shineOuter, (int) (shineOuter * 0.85F), (int) (shineOuter * 0.80F), 255
+                outerHalf * 1.02F,
+                shineOuter, (int) (shineOuter * 0.82F), (int) (shineOuter * 0.78F), 255
         );
         poseStack.popPose();
 
-        // 3. 内环：反向旋转古神法阵 + 叠加圣光辉耀
+        // 3. 内环：反向旋转古神法阵 + 偶发抽搐偏转 + 叠加圣光辉耀
         poseStack.pushPose();
-        poseStack.translate(0.0D, 0.0D, -0.026D);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-ageInTicks * 1.15F));
-        float innerPulse = 1.0F + Mth.sin(ageInTicks * 0.14F + 1.2F) * 0.045F;
-        float innerHalf = 0.48F * innerPulse;
-        int innerA = Mth.clamp((int) (alphaScale * 0.94F * 255.0F), 0, 255);
+        poseStack.translate(0.0D, 0.0D, -0.028D);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-ageInTicks * 1.10F + twitchRot * 1.6F));
+        float innerPulse = 1.0F + Mth.sin(ageInTicks * 0.13F + 1.2F) * 0.05F;
+        float innerHalf = 0.58F * innerPulse;
+        int innerA = Mth.clamp((int) (alphaScale * 0.95F * 255.0F), 0, 255);
         renderDoubleSidedQuad(
                 poseStack,
                 buffer.getBuffer(RenderType.entityTranslucentEmissive(INNER_HALO_TEX)),
                 innerHalf,
                 255, 255, 255, innerA
         );
-        poseStack.translate(0.0D, 0.0D, -0.004D);
-        int shineInner = Mth.clamp((int) (175.0F * glowIntensity * glowPulse), 0, 255);
+        poseStack.translate(0.0D, 0.0D, -0.005D);
+        int shineInner = Mth.clamp((int) (200.0F * glowIntensity * glowPulse), 0, 255);
         renderDoubleSidedQuad(
                 poseStack,
                 buffer.getBuffer(RenderType.eyes(INNER_HALO_TEX)),
-                innerHalf * 1.02F,
-                shineInner, (int) (shineInner * 0.88F), (int) (shineInner * 0.72F), 255
+                innerHalf * 1.025F,
+                shineInner, (int) (shineInner * 0.85F), (int) (shineInner * 0.70F), 255
         );
         poseStack.popPose();
 

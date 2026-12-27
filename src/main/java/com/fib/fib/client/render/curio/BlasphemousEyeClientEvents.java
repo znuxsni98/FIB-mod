@@ -5,7 +5,6 @@ import com.fib.fib.compat.enigmaticeye.BlasphemousEyeEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -17,16 +16,19 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3f;
 
 /**
- * 亵渎之眼客户端光晕氛围粒子：在脑后光晕环带周围缓缓飘散猩红菌孢与暗金余烬微粒。
- * 第一人称本地玩家自动跳过，避免遮挡视野。
+ * 亵渎之眼客户端诡异氛围粒子：
+ * 在脑后宽幅光晕与玩家周身肩背缓慢飘散猩红深紫菌雾、暗金余烬与虚空逆向灵丝，
+ * 让佩戴者整体呈现克系古神寄宿的诡异压迫感（本地第一人称自动跳过，不挡视野）。
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class BlasphemousEyeClientEvents {
 
-    private static final DustParticleOptions CRIMSON_AURA =
-            new DustParticleOptions(new Vector3f(0.84F, 0.10F, 0.24F), 0.72F);
+    private static final DustParticleOptions CRIMSON_MIST =
+            new DustParticleOptions(new Vector3f(0.76F, 0.06F, 0.18F), 1.15F);
+    private static final DustParticleOptions ABYSS_VIOLET =
+            new DustParticleOptions(new Vector3f(0.32F, 0.05F, 0.36F), 1.30F);
     private static final DustParticleOptions GOLD_EMBER =
-            new DustParticleOptions(new Vector3f(0.96F, 0.72F, 0.24F), 0.58F);
+            new DustParticleOptions(new Vector3f(0.95F, 0.68F, 0.22F), 0.72F);
 
     private BlasphemousEyeClientEvents() {
     }
@@ -37,11 +39,10 @@ public final class BlasphemousEyeClientEvents {
         Player player = event.player;
         Level level = player.level();
         if (!level.isClientSide() || player.isInvisible() || player.isSpectator()) return;
-        if (player.tickCount % 3 != 0) return;
+        if (player.tickCount % 2 != 0) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused()) return;
-        // 本地玩家第一人称时不生成脑后氛围粒子，防止快速后退时粒子穿进镜头
         if (player == mc.player && mc.options.getCameraType().isFirstPerson()) return;
 
         if (!BlasphemousEyeEvents.isWearingBlasphemousEye(player)) return;
@@ -49,7 +50,6 @@ public final class BlasphemousEyeClientEvents {
         RandomSource rand = player.getRandom();
         Vec3 look = player.getLookAngle();
         Vec3 back = look.scale(-0.42D);
-        // 构造垂直于视线的局部光晕平面基向量
         Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
         Vec3 right = look.cross(up);
         if (right.lengthSqr() < 1.0E-4D) {
@@ -59,29 +59,42 @@ public final class BlasphemousEyeClientEvents {
         }
         Vec3 planeUp = right.cross(look).normalize();
 
+        // 1. 脑后宽幅光晕环带：猩红雾 + 深紫深渊雾 + 偶发暗金余烬
         double angle = rand.nextDouble() * (Math.PI * 2.0D);
-        double radius = 0.42D + rand.nextDouble() * 0.34D;
+        double radius = 0.55D + rand.nextDouble() * 0.62D;
         double cos = Math.cos(angle) * radius;
         double sin = Math.sin(angle) * radius;
 
-        Vec3 headPos = player.getEyePosition().add(0.0D, 0.12D, 0.0D);
+        Vec3 headPos = player.getEyePosition().add(0.0D, 0.10D, 0.0D);
         double px = headPos.x + back.x + right.x * cos + planeUp.x * sin;
         double py = headPos.y + back.y + right.y * cos + planeUp.y * sin;
         double pz = headPos.z + back.z + right.z * cos + planeUp.z * sin;
 
-        double vx = (rand.nextDouble() - 0.5D) * 0.012D;
-        double vy = 0.012D + rand.nextDouble() * 0.015D;
-        double vz = (rand.nextDouble() - 0.5D) * 0.012D;
+        double vx = (rand.nextDouble() - 0.5D) * 0.015D;
+        double vy = 0.008D + rand.nextDouble() * 0.016D;
+        double vz = (rand.nextDouble() - 0.5D) * 0.015D;
 
-        if (rand.nextFloat() < 0.65F) {
-            level.addParticle(CRIMSON_AURA, px, py, pz, vx, vy, vz);
+        float roll = rand.nextFloat();
+        if (roll < 0.45F) {
+            level.addParticle(CRIMSON_MIST, px, py, pz, vx, vy, vz);
+        } else if (roll < 0.80F) {
+            level.addParticle(ABYSS_VIOLET, px, py, pz, vx, vy * 0.6D, vz);
         } else {
-            level.addParticle(GOLD_EMBER, px, py, pz, vx, vy, vz);
+            level.addParticle(GOLD_EMBER, px, py, pz, vx, vy * 1.2D, vz);
         }
 
-        // 偶尔伴随一粒细微孢子余烬
-        if (player.tickCount % 9 == 0 && Mth.abs((float) look.y) < 0.9F) {
-            level.addParticle(ParticleTypes.CRIMSON_SPORE, px, py, pz, vx * 0.5D, vy * 0.6D, vz * 0.5D);
+        // 2. 周身肩背诡异虚空丝与猩红菌孢（每 4 tick 一次，增强整体诡异压迫感）
+        if (player.tickCount % 4 == 0) {
+            double bx = player.getX() + (rand.nextDouble() - 0.5D) * 1.15D;
+            double by = player.getY() + 0.45D + rand.nextDouble() * 1.35D;
+            double bz = player.getZ() + (rand.nextDouble() - 0.5D) * 1.15D;
+            if (rand.nextBoolean()) {
+                level.addParticle(ParticleTypes.REVERSE_PORTAL, bx, by, bz,
+                        (rand.nextDouble() - 0.5D) * 0.02D, 0.015D, (rand.nextDouble() - 0.5D) * 0.02D);
+            } else {
+                level.addParticle(ParticleTypes.CRIMSON_SPORE, bx, by, bz,
+                        (rand.nextDouble() - 0.5D) * 0.01D, 0.01D, (rand.nextDouble() - 0.5D) * 0.01D);
+            }
         }
     }
 }
