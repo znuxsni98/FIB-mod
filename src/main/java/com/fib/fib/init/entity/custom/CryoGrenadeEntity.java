@@ -5,7 +5,7 @@ import com.fib.fib.fungified.SporeHierarchy;
 import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.init.entity.ModEntities;
 import com.fib.fib.init.item.ModItems;
-import com.fib.fib.miscellaneous.turret.TurretDamageTypes;
+import com.fib.fib.init.damage.ModDamageTypes;
 import com.fib.fib.miscellaneous.turret.TurretSporeCompat;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -93,11 +93,11 @@ public class CryoGrenadeEntity extends ThrowableItemProjectile {
             if (target.position().distanceToSqr(center) > r2) continue;
             if (shouldSkipFriendly(owner, target)) continue;
 
-            float dmg = IMPACT_DAMAGE;
-            target.hurt(TurretDamageTypes.freeze(level, this, owner), dmg);
-            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 40, target.getTicksFrozen() + 60));
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
-            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 100, 0));
+            float dmg = SporeHierarchy.isSporeMob(target) ? IMPACT_DAMAGE * 1.35F : IMPACT_DAMAGE;
+            target.hurt(ModDamageTypes.freeze(level, this, owner), dmg);
+            target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + 120));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 1));
+            target.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 160, 1));
             if (SporeHierarchy.isSporeMob(target)) {
                 SporeColdManager.applyCryoRocketFrostbite(target);
             }

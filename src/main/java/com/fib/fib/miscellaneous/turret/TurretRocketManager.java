@@ -1,5 +1,7 @@
 package com.fib.fib.miscellaneous.turret;
 
+import com.fib.fib.init.damage.ModDamageTypes;
+
 import com.fib.fib.FIBMod;
 import com.fib.fib.fungified.SporeHierarchy;
 import com.fib.fib.init.entity.custom.FungalCultistEntity;
@@ -619,7 +621,7 @@ public final class TurretRocketManager {
         }
 
         target.invulnerableTime = Math.min(target.invulnerableTime, 2);
-        boolean hurt = target.hurt(TurretDamageTypes.highTempFire(sl), dmg);
+        boolean hurt = target.hurt(ModDamageTypes.highTempFire(sl), dmg);
         if (!hurt && hasFireRes) {
             // 若高抗火导致高温火焰类型被拦截，回退为穿甲魔法/炮塔直伤确保 50% 穿透生效
             target.hurt(sl.damageSources().magic(), dmg);
@@ -859,7 +861,7 @@ public final class TurretRocketManager {
             double d = e.position().distanceTo(impact);
             if (d > explosionRadius + 1.0D) continue;
             float falloff = (float) Math.max(0.35D, 1.0D - d / (explosionRadius + 1.0D));
-            e.hurt(TurretDamageTypes.freeze(sl), 16.0F * falloff);
+            e.hurt(ModDamageTypes.freeze(sl), 16.0F * falloff);
             e.setTicksFrozen(Math.max(e.getTicksFrozen(), 280));
             if (freezeEffect != null) {
                 e.addEffect(new MobEffectInstance(freezeEffect, 528, 1));

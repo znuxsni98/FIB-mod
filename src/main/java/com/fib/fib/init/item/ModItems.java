@@ -143,7 +143,7 @@ public class ModItems {
                     new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<Item> FLESH_SERUM_BELT =
-            ITEMS.register("flesh_serum_belt", com.fib.fib.item.curio.FleshSerumBeltItem::new);
+            ITEMS.register("flesh_serum_belt", com.fib.fib.init.item.custom.curio.FleshSerumBeltItem::new);
 
     public static final RegistryObject<Item> FUNGAL_SYNAPSE_CORE =
             ITEMS.register("fungal_synapse_core", () -> new com.fib.fib.compat.lsobodymod.FungalBodyPartItem(
@@ -173,10 +173,7 @@ public class ModItems {
             ITEMS.register("cryo_sprayer", com.fib.fib.init.item.custom.CryoSprayerItem::new);
 
     public static final RegistryObject<Item> THERMAL_SUIT =
-            ITEMS.register("thermal_suit", com.fib.fib.item.curio.ThermalSuitItem::new);
-
-    public static final RegistryObject<Item> BLASPHEMOUS_EYE =
-            ITEMS.register("blasphemous_eye", com.fib.fib.item.curio.BlasphemousEyeItem::new);
+            ITEMS.register("thermal_suit", com.fib.fib.init.item.custom.curio.ThermalSuitItem::new);
 
     public static void register(IEventBus eventBus) {
         ITEMS.register(eventBus);

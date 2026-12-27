@@ -1,5 +1,7 @@
 package com.fib.fib.miscellaneous.turret;
 
+import com.fib.fib.init.damage.ModDamageTypes;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -192,7 +194,7 @@ public final class TurretSporeCompat {
             if (e.position().distanceToSqr(center) > r2) continue;
             ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
             if (key != null && "spore".equals(key.getNamespace())) {
-                e.hurt(TurretDamageTypes.freeze(level), 18.0F);
+                e.hurt(ModDamageTypes.freeze(level), 18.0F);
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), 200));
                 com.fib.fib.compat.sporecold.SporeColdManager.applyCryoRocketFrostbite(e);
             }

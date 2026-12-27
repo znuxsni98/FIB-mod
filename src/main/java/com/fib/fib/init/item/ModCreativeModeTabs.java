@@ -62,12 +62,11 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.THERMAL_SUIT.get());
                         {
                             ItemStack chargedSuit = new ItemStack(ModItems.THERMAL_SUIT.get());
-                            com.fib.fib.item.curio.ThermalSuitItem.setEnergy(
-                                    chargedSuit, com.fib.fib.item.curio.ThermalSuitItem.MAX_ENERGY);
+                            com.fib.fib.init.item.custom.curio.ThermalSuitItem.setEnergy(
+                                    chargedSuit, com.fib.fib.init.item.custom.curio.ThermalSuitItem.MAX_ENERGY);
                             pOutput.accept(chargedSuit);
                         }
                         pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
-                        pOutput.accept(ModItems.BLASPHEMOUS_EYE.get());
                         pOutput.accept(ModItems.FUNGAL_SYNAPSE_CORE.get());
                         pOutput.accept(ModItems.MYCELIAL_SHOULDER_TENDRIL.get());
                         pOutput.accept(ModItems.SPORE_BURST_GLAND.get());

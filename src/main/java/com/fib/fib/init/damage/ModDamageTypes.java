@@ -6,15 +6,18 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.Optional;
 
 /**
- * 自定义伤害类型。
+ * 全模组自定义伤害类型统一入口。
  *
  * <p>对应的 JSON 定义位于 {@code data/fib_mod/damage_type/*.json}。</p>
  *
@@ -22,34 +25,30 @@ import java.util.Optional;
  *   <li>{@link #NUKE} —— 核爆主体伤害（火球 / 爆轰 / 热辐射的普通伤害部分）</li>
  *   <li>{@link #NUKE_FIRE} —— 核爆火焰部分（受火焰保护影响）</li>
  *   <li>{@link #RADIATION} —— 辐射持续伤害</li>
- *   <li>{@link #TURRET} —— 炮塔子弹伤害。
- *       <b>这个类型打了 {@code minecraft:bypasses_cooldown} 标签</b>，
- *       否则加特林（1 tick/发）会被原版 10 tick 受击无敌帧吞掉 90% 的伤害。</li>
+ *   <li>{@link #TURRET} —— 炮塔子弹伤害（带 {@code minecraft:bypasses_cooldown} 标签）</li>
+ *   <li>{@link #HIGH_TEMP_FIRE} —— 地狱火铝热剂“高温火焰伤害”（与普通火焰区分）</li>
+ *   <li>{@link #TURRET_FREEZE} —— 寒冰火箭弹 / 清理者 / 低温武器的“冻结伤害”</li>
  * </ul>
  */
 public final class ModDamageTypes {
 
     /** 核爆普通伤害。 */
-    public static final ResourceKey<DamageType> NUKE =
-            key("nuke");
+    public static final ResourceKey<DamageType> NUKE = key("nuke");
 
     /** 核爆火焰伤害。 */
-    public static final ResourceKey<DamageType> NUKE_FIRE =
-            key("nuke_fire");
+    public static final ResourceKey<DamageType> NUKE_FIRE = key("nuke_fire");
 
     /** 辐射伤害。 */
-    public static final ResourceKey<DamageType> RADIATION =
-            key("radiation");
+    public static final ResourceKey<DamageType> RADIATION = key("radiation");
 
-    /**
-     * 炮塔子弹伤害。
-     *
-     * <p>对应 {@code data/fib_mod/damage_type/turret.json}，
-     * 并在 {@code data/minecraft/tags/damage_type/bypasses_cooldown.json}
-     * 中登记，从而绕过受击无敌帧。</p>
-     */
-    public static final ResourceKey<DamageType> TURRET =
-            key("turret");
+    /** 炮塔子弹伤害（绕过受击无敌帧）。 */
+    public static final ResourceKey<DamageType> TURRET = key("turret");
+
+    /** 地狱火铝热剂高温火焰伤害。 */
+    public static final ResourceKey<DamageType> HIGH_TEMP_FIRE = key("high_temp_fire");
+
+    /** 低温武器与寒冰火箭弹冻结伤害。 */
+    public static final ResourceKey<DamageType> TURRET_FREEZE = key("turret_freeze");
 
     private ModDamageTypes() {
     }
@@ -61,29 +60,33 @@ public final class ModDamageTypes {
     /**
      * 构造一个无归属的伤害源；若存档动态注册表缺少自定义伤害类型，
      * 则安全回退到原版类型，避免崩溃。
-     *
-     * @param level 伤害发生的维度（用于取注册表）
-     * @param key   伤害类型
      */
     public static DamageSource source(Level level, ResourceKey<DamageType> key) {
-        return source(level, key, null);
+        return source(level, key, null, null);
+    }
+
+    public static DamageSource source(Level level, ResourceKey<DamageType> key, @Nullable Entity causingEntity) {
+        return source(level, key, causingEntity, causingEntity);
     }
 
     public static DamageSource source(Level level, ResourceKey<DamageType> key,
-                                      @javax.annotation.Nullable net.minecraft.world.entity.Entity causingEntity) {
+                                      @Nullable Entity directEntity, @Nullable Entity causingEntity) {
         Registry<DamageType> registry = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
         Optional<Holder.Reference<DamageType>> holder = registry.getHolder(key);
         if (holder.isPresent()) {
-            return causingEntity != null ? new DamageSource(holder.get(), causingEntity) : new DamageSource(holder.get());
+            return createSource(holder.get(), directEntity, causingEntity);
         }
 
         ResourceKey<DamageType> fallbackKey;
         if (key == NUKE_FIRE) {
             fallbackKey = DamageTypes.IN_FIRE;
+        } else if (key == HIGH_TEMP_FIRE) {
+            fallbackKey = DamageTypes.LAVA;
+        } else if (key == TURRET_FREEZE) {
+            fallbackKey = DamageTypes.FREEZE;
         } else if (key == RADIATION) {
             fallbackKey = DamageTypes.MAGIC;
         } else if (key == TURRET) {
-            // 炮塔回退用箭矢（同为投射物伤害），仍保留合理观感
             fallbackKey = DamageTypes.ARROW;
         } else {
             fallbackKey = DamageTypes.EXPLOSION;
@@ -91,6 +94,30 @@ public final class ModDamageTypes {
         FIBMod.LOGGER.warn("[FIBMod] 存档动态注册表缺少伤害类型 {}，已回退至 {}",
                 key.location(), fallbackKey.location());
         var fbHolder = registry.getHolderOrThrow(fallbackKey);
-        return causingEntity != null ? new DamageSource(fbHolder, causingEntity) : new DamageSource(fbHolder);
+        return createSource(fbHolder, directEntity, causingEntity);
+    }
+
+    private static DamageSource createSource(Holder<DamageType> holder,
+                                             @Nullable Entity directEntity, @Nullable Entity causingEntity) {
+        if (directEntity != null || causingEntity != null) {
+            return new DamageSource(holder, directEntity, causingEntity);
+        }
+        return new DamageSource(holder);
+    }
+
+    public static DamageSource highTempFire(ServerLevel level) {
+        return source(level, HIGH_TEMP_FIRE);
+    }
+
+    public static DamageSource freeze(ServerLevel level) {
+        return source(level, TURRET_FREEZE);
+    }
+
+    public static DamageSource freeze(ServerLevel level, @Nullable Entity causingEntity) {
+        return source(level, TURRET_FREEZE, causingEntity, causingEntity);
+    }
+
+    public static DamageSource freeze(ServerLevel level, @Nullable Entity directEntity, @Nullable Entity causingEntity) {
+        return source(level, TURRET_FREEZE, directEntity, causingEntity);
     }
 }

@@ -1,7 +1,7 @@
 package com.fib.fib.client.render.item;
 
 import com.fib.fib.client.model.FleshSerumBeltModel;
-import com.fib.fib.item.curio.FleshSerumBeltItem;
+import com.fib.fib.init.item.custom.curio.FleshSerumBeltItem;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import software.bernie.geckolib.renderer.GeoItemRenderer;

@@ -1,4 +1,4 @@
-package com.fib.fib.item.curio;
+package com.fib.fib.init.item.custom.curio;
 
 import com.fib.fib.compat.sporecold.LsoTemperatureBridge;
 import net.minecraft.ChatFormatting;

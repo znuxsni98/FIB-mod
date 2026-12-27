@@ -1,7 +1,7 @@
 package com.fib.fib.client.model;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.item.curio.FleshSerumBeltItem;
+import com.fib.fib.init.item.custom.curio.FleshSerumBeltItem;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.model.GeoModel;
 
