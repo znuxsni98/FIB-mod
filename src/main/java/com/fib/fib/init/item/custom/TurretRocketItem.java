@@ -1,4 +1,6 @@
-package com.fib.fib.miscellaneous.turret;
+package com.fib.fib.init.item.custom;
+
+import com.fib.fib.miscellaneous.turret.TurretRocketKind;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

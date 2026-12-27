@@ -3,7 +3,6 @@ package com.fib.fib.init.blockentity;
 import com.fib.fib.compat.sporecold.CryoBombColdZoneManager;
 import com.fib.fib.compat.sporecold.SporeColdManager;
 import com.fib.fib.gui.container.menu.CryoBombMenu;
-import com.fib.fib.init.ModBlockEntities;
 import com.fib.fib.init.block.custom.CryoBombBlock;
 import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.init.entity.custom.CryoShrapnelEntity;

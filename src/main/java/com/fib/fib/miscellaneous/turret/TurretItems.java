@@ -1,11 +1,9 @@
 package com.fib.fib.miscellaneous.turret;
 
-import com.fib.fib.FIBMod;
+import com.fib.fib.init.item.ModItems;
+import com.fib.fib.init.item.custom.TurretRocketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.EnumMap;
@@ -16,32 +14,29 @@ import java.util.Map;
  */
 public final class TurretItems {
 
-    public static final DeferredRegister<Item> ITEMS =
-            DeferredRegister.create(ForgeRegistries.ITEMS, FIBMod.MOD_ID);
-
     /** 模块化炮塔（放置用）。 */
     public static final RegistryObject<Item> MODULAR_TURRET =
-            ITEMS.register("modular_turret",
+            ModItems.ITEMS.register("modular_turret",
                     () -> new ModularTurretItem(new Item.Properties().stacksTo(1)));
 
     /** 盖特地狱火防空机炮（放置用）。 */
     public static final RegistryObject<Item> HELLFIRE_TURRET =
-            ITEMS.register("hellfire_turret",
+            ModItems.ITEMS.register("hellfire_turret",
                     () -> new ModularTurretItem(new Item.Properties().stacksTo(1), true));
 
     /** 独立特种火箭弹：地狱火铝热火箭弹。 */
     public static final RegistryObject<Item> HELLFIRE_ROCKET =
-            ITEMS.register("hellfire_rocket",
+            ModItems.ITEMS.register("hellfire_rocket",
                     () -> new TurretRocketItem(TurretRocketKind.HELLFIRE, new Item.Properties().stacksTo(16)));
 
     /** 独立特种火箭弹：伞降照明火箭弹。 */
     public static final RegistryObject<Item> FLARE_ROCKET =
-            ITEMS.register("flare_rocket",
+            ModItems.ITEMS.register("flare_rocket",
                     () -> new TurretRocketItem(TurretRocketKind.FLARE, new Item.Properties().stacksTo(16)));
 
     /** 独立特种火箭弹：寒冰低温火箭弹。 */
     public static final RegistryObject<Item> CRYO_ROCKET =
-            ITEMS.register("cryo_rocket",
+            ModItems.ITEMS.register("cryo_rocket",
                     () -> new TurretRocketItem(TurretRocketKind.CRYO, new Item.Properties().stacksTo(16)));
 
     /** 五把武器物品。 */
@@ -55,12 +50,12 @@ public final class TurretItems {
     static {
         for (TurretWeaponId id : TurretWeaponId.values()) {
             String name = "turret_" + id.getId();
-            WEAPONS.put(id, ITEMS.register(name,
+            WEAPONS.put(id, ModItems.ITEMS.register(name,
                     () -> new TurretWeaponItem(id, new Item.Properties().stacksTo(1))));
         }
         for (TurretModule m : TurretModule.values()) {
             String name = "turret_module_" + m.getId();
-            MODULES.put(m, ITEMS.register(name,
+            MODULES.put(m, ModItems.ITEMS.register(name,
                     () -> new TurretModule.ModuleItem(m, new Item.Properties().stacksTo(1))));
         }
     }
@@ -217,6 +212,6 @@ public final class TurretItems {
     }
 
     public static void register(IEventBus bus) {
-        ITEMS.register(bus);
+        ModItems.ITEMS.register(bus);
     }
 }

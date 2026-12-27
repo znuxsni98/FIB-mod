@@ -1,4 +1,4 @@
-package com.fib.fib.init;
+package com.fib.fib.init.particle;
 
 import com.fib.fib.FIBMod;
 import net.minecraft.core.particles.ParticleType;

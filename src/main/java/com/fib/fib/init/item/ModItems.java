@@ -176,6 +176,7 @@ public class ModItems {
             ITEMS.register("thermal_suit", com.fib.fib.init.item.custom.curio.ThermalSuitItem::new);
 
     public static void register(IEventBus eventBus) {
+        com.fib.fib.miscellaneous.turret.TurretItems.init();
         ITEMS.register(eventBus);
     }
 }

@@ -1,6 +1,6 @@
 package com.fib.fib.gui.container.menu;
 
-import com.fib.fib.init.ModMenuTypes;
+import com.fib.fib.init.menu.ModMenuTypes;
 import com.fib.fib.init.item.custom.GrapplingHookGunItem;
 import com.fib.fib.init.item.custom.hook.HookUpgradeType;
 import com.fib.fib.init.item.custom.hook.IHookMaterial;

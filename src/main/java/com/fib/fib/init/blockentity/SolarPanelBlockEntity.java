@@ -1,7 +1,6 @@
 package com.fib.fib.init.blockentity;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.ModBlockEntities;
 import com.fib.fib.init.block.custom.Solar_Panel;
 import java.util.ArrayList;
 import java.util.List;

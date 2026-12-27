@@ -1,6 +1,6 @@
 package com.fib.fib.gui.container.menu;
 
-import com.fib.fib.init.ModMenuTypes;
+import com.fib.fib.init.menu.ModMenuTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;

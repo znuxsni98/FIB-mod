@@ -1,6 +1,6 @@
 package com.fib.fib.gui.container.menu;
 
-import com.fib.fib.init.ModMenuTypes;
+import com.fib.fib.init.menu.ModMenuTypes;
 import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import com.fib.fib.miscellaneous.turret.TurretAmmoBox;
 import com.fib.fib.miscellaneous.turret.TurretItems;

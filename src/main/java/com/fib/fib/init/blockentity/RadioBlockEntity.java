@@ -1,6 +1,5 @@
 package com.fib.fib.init.blockentity;
 
-import com.fib.fib.init.ModBlockEntities;
 import com.fib.fib.miscellaneous.turret.TurretNetworkSavedData;
 import com.fib.fib.network.ModMessages;
 import com.fib.fib.network.packet.RadioRadarDataPacket;

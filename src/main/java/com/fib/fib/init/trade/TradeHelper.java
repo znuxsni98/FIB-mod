@@ -1,6 +1,6 @@
 package com.fib.fib.init.trade;
 
-import com.fib.fib.init.Villager.ModVillager;
+import com.fib.fib.init.villager.ModVillager;
 import com.fib.fib.util.FIBUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.nbt.CompoundTag;

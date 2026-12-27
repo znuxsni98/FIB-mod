@@ -1,8 +1,8 @@
 package com.fib.fib;
 
-import com.fib.fib.init.ModBlockEntities;
-import com.fib.fib.init.ModMenuTypes;
-import com.fib.fib.init.Villager.ModVillager;
+import com.fib.fib.init.blockentity.ModBlockEntities;
+import com.fib.fib.init.menu.ModMenuTypes;
+import com.fib.fib.init.villager.ModVillager;
 import com.fib.fib.init.block.ModBlocks;
 import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.init.entity.ModEntities;
@@ -62,11 +62,10 @@ public class FIBMod {
         ModVillager.register(modEventBus);           // 村民职业与工作站
         ModMenuTypes.register(modEventBus);          // 容器菜单网络同步
         ModEntities.register(modEventBus);           // 生物与投射物实体
-        com.fib.fib.init.ModParticles.register(modEventBus);  // 核爆粒子
+        com.fib.fib.init.particle.ModParticles.register(modEventBus);  // 核爆粒子
         ModEffects.register(modEventBus);            // 状态药水效果
         ModPotions.register(modEventBus);            // 药水
         ModRecipes.register(modEventBus);            // 自定义合成与配方类型
-        com.fib.fib.miscellaneous.turret.TurretItems.register(modEventBus);  // 炮塔与五种武器物品
 
         // 4. 将本类注册到全局 FORGE 广播总线（用来接收诸如服务器开启等日常游戏事件）
         MinecraftForge.EVENT_BUS.register(this);

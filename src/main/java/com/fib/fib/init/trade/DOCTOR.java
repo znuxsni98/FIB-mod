@@ -1,7 +1,7 @@
 package com.fib.fib.init.trade;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.Villager.ModVillager;
+import com.fib.fib.init.villager.ModVillager;
 import net.minecraftforge.event.village.VillagerTradesEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;

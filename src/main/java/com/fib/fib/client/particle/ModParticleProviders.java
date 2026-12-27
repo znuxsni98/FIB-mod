@@ -1,7 +1,7 @@
 package com.fib.fib.client.particle;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.ModParticles;
+import com.fib.fib.init.particle.ModParticles;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;

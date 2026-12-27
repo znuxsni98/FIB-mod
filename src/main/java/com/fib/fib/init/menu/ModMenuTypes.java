@@ -1,4 +1,4 @@
-package com.fib.fib.init;
+package com.fib.fib.init.menu;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.gui.container.menu.CrateMenu;

@@ -1,7 +1,6 @@
 package com.fib.fib.init.blockentity;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.ModBlockEntities;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.utility.CreateLang;
 

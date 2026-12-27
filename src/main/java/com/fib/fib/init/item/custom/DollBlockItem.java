@@ -1,6 +1,6 @@
 package com.fib.fib.init.item.custom;
 
-import com.fib.fib.init.ModBlockEntities;
+import com.fib.fib.init.blockentity.ModBlockEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;

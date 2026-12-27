@@ -9,15 +9,15 @@ import com.fib.fib.client.render.entity.DimensionalCrackRenderer;
 import com.fib.fib.client.render.entity.FungalCultistRenderer;
 import com.fib.fib.client.render.entity.HajjiAuthorRenderer;
 import com.fib.fib.client.render.entity.IceBallRenderer;
-import com.fib.fib.client.render.item.GrapplingHook.GrapplingHookEnergyBarDecorator;
-import com.fib.fib.client.render.item.GrapplingHook.GrapplingHookOverlay;
+import com.fib.fib.client.render.item.grapplinghook.GrapplingHookEnergyBarDecorator;
+import com.fib.fib.client.render.item.grapplinghook.GrapplingHookOverlay;
 import com.fib.fib.gui.container.screen.CrateScreen;
 import com.fib.fib.gui.container.screen.IceMakerScreen;
 import com.fib.fib.gui.container.screen.TrashCanScreen;
 import com.fib.fib.gui.container.screen.corpse.Corpse1Screen;
 import com.fib.fib.gui.container.screen.corpse.Corpse2Screen;
-import com.fib.fib.init.ModBlockEntities;
-import com.fib.fib.init.ModMenuTypes;
+import com.fib.fib.init.blockentity.ModBlockEntities;
+import com.fib.fib.init.menu.ModMenuTypes;
 import com.fib.fib.init.entity.ModEntities;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.api.distmarker.Dist;
@@ -45,10 +45,6 @@ public class ClientSetup {
             top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
                     com.fib.fib.init.item.ModItems.FLESH_SERUM_BELT.get(),
                     FleshSerumBeltCurioRenderer::new
-            );
-            top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
-                    com.fib.fib.init.item.ModItems.BLASPHEMOUS_EYE.get(),
-                    com.fib.fib.client.render.curio.BlasphemousEyeHaloRenderer::new
             );
         });
     }

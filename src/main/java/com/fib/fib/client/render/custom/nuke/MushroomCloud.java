@@ -1,7 +1,7 @@
 package com.fib.fib.client.render.custom.nuke;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.init.ModParticles;
+import com.fib.fib.init.particle.ModParticles;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;

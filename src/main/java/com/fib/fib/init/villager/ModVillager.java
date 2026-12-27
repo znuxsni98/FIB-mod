@@ -1,4 +1,4 @@
-package com.fib.fib.init.Villager;
+package com.fib.fib.init.villager;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.util.FIBUtils;

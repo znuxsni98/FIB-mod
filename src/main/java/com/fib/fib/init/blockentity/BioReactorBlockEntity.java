@@ -2,7 +2,6 @@ package com.fib.fib.init.blockentity;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.fungified.SporeHierarchy;
-import com.fib.fib.init.ModBlockEntities;
 import com.fib.fib.init.block.custom.BioReactorBlock;
 import com.fib.fib.init.entity.custom.BioReactorSeatEntity;
 import com.fib.fib.init.entity.custom.CryoCleanerEntity;

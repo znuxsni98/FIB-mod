@@ -1,8 +1,7 @@
-package com.fib.fib.init;
+package com.fib.fib.init.blockentity;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.block.ModBlocks;
-import com.fib.fib.init.blockentity.*;
 import com.fib.fib.init.blockentity.corpse.Corpse1BlockEntity;
 import com.fib.fib.init.blockentity.corpse.Corpse2BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;

@@ -1,6 +1,5 @@
 package com.fib.fib.init.blockentity;
 
-import com.fib.fib.init.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;

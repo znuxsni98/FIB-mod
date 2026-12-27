@@ -1,7 +1,7 @@
 package com.fib.fib.init.block.custom;
 
 import com.fib.fib.init.blockentity.SolarPanelBlockEntity;
-import com.fib.fib.init.ModBlockEntities;
+import com.fib.fib.init.blockentity.ModBlockEntities;
 import com.fib.fib.init.block.base.HorizontalModelBlock;
 import com.fib.fib.init.item.ModItems;
 import com.simibubi.create.AllItems;

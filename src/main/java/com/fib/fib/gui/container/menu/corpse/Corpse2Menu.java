@@ -14,6 +14,6 @@ public class Corpse2Menu extends ChestMenu {
         this(containerId, playerInventory, new SimpleContainer(27));
     }
     public Corpse2Menu(int containerId, Inventory playerInventory, Container container) {
-        super(com.fib.fib.init.ModMenuTypes.CORPSE2_MENU.get(), containerId, playerInventory, container, 3);
+        super(com.fib.fib.init.menu.ModMenuTypes.CORPSE2_MENU.get(), containerId, playerInventory, container, 3);
     }
 }

@@ -1,6 +1,6 @@
 package com.fib.fib.gui.container.menu;
 
-import com.fib.fib.init.ModMenuTypes;
+import com.fib.fib.init.menu.ModMenuTypes;
 import com.fib.fib.init.block.ModBlocks;
 import com.fib.fib.init.blockentity.CryoBombBlockEntity;
 import net.minecraft.core.BlockPos;

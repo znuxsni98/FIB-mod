@@ -2,7 +2,6 @@ package com.fib.fib.init.blockentity;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.gui.container.menu.IceMakerMenu;
-import com.fib.fib.init.ModBlockEntities;
 import com.fib.fib.init.recipe.ModRecipes;
 import com.fib.fib.init.recipe.custom.IceMakerRecipe;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;

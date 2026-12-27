@@ -1,7 +1,7 @@
 package com.fib.fib.init.blockentity.corpse;
 
 import com.fib.fib.gui.container.menu.corpse.Corpse2Menu;
-import com.fib.fib.init.ModBlockEntities;
+import com.fib.fib.init.blockentity.ModBlockEntities;
 import net.minecraft.nbt.Tag;
 import com.fib.fib.init.block.custom.corpse.ICorpseSkinCarrier;
 import com.fib.fib.init.block.custom.corpse.CorpseSkinHelper;

@@ -1,4 +1,4 @@
-package com.fib.fib.client.render.item.GrapplingHook;
+package com.fib.fib.client.render.item.grapplinghook;
 
 import com.fib.fib.FIBMod;
 import com.fib.fib.init.entity.custom.GrapplingHookEntity;

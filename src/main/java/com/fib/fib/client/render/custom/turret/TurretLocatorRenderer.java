@@ -1,5 +1,7 @@
 package com.fib.fib.client.render.custom.turret;
 
+import com.fib.fib.FIBMod;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -29,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>功能对应草图「* 定位」：用青色方框包裹目标炮塔或实体，可隔方块透视；
  * 当玩家距离目标小于 {@link #AUTO_CLEAR_DISTANCE}（6 格）时自动取消，再次点击定位图标也可手动关闭。</p>
  */
-@Mod.EventBusSubscriber(value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class TurretLocatorRenderer {
 
     private static final double AUTO_CLEAR_DISTANCE = 6.0D;
