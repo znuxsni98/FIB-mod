@@ -185,13 +185,17 @@ public final class CallerLockManager {
             player.displayClientMessage(Component.translatable("fib_mod.caller.too_far"), true);
             return;
         }
-        // 方块存在校验：「指针指向的地方没有东西则不触发进度条和后续事件」
+        // 方块存在校验：「指针指向的地方没有东西则不触发进度条和后续事件」，禁止触发未加载区块同步加载
         ServerLevel level = (ServerLevel) player.level();
+        if (!level.isLoaded(pos)) {
+            player.displayClientMessage(Component.translatable("fib_mod.caller.no_target"), true);
+            return;
+        }
         BlockState state = level.getBlockState(pos);
         if (state.isAir()) {
             // 客户端偶尔会给出空气格（例如打到液体表面）：向下补一格再试
             BlockPos below = pos.below();
-            if (!level.getBlockState(below).isAir()) {
+            if (level.isLoaded(below) && !level.getBlockState(below).isAir()) {
                 st.target = below.immutable();
                 return;
             }

@@ -29,7 +29,7 @@ src/generated/resources/.cache/
 run-data/
 
 # Internal mentoring docs and editor configs (sent separately)
-docs/
+docs/*
+!docs/MODULE_CONVENTIONS.md
 .cursorrules
 CLAUDE.md
-

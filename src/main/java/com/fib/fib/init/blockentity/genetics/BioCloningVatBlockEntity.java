@@ -14,6 +14,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -70,12 +72,19 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
     public static final int ENERGY_PER_TICK = 50;
     public static final int MAX_PROGRESS = 120;
 
+    private static final TagKey<EntityType<?>> FORGE_BOSSES_TAG =
+            TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("forge", "bosses"));
+    private static final TagKey<EntityType<?>> COMMON_BOSSES_TAG =
+            TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("c", "bosses"));
+
     private static final Set<String> BLOCKED_BOSS_IDS = Set.of(
             "minecraft:ender_dragon",
             "minecraft:wither",
             "minecraft:warden",
             "minecraft:elder_guardian",
-            "minecraft:player"
+            "minecraft:player",
+            "spore:proto",
+            "fib_mod:hajji_author"
     );
 
     private final ItemStackHandler itemHandler = new ItemStackHandler(3) {
@@ -209,6 +218,8 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
 
         List<ResourceLocation> genes = new ArrayList<>();
         String sourceEntityId = null;
+        boolean consumeTemplate = false;
+        boolean consumeExtra = false;
 
         if (tpl.getItem() instanceof GeneBlueprintItem) {
             genes.addAll(GeneBlueprintItem.getGenes(tpl));
@@ -219,21 +230,30 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
         } else if (tpl.getItem() instanceof GeneSampleItem) {
             genes.addAll(GeneSampleItem.getGenes(tpl));
             sourceEntityId = GeneSampleItem.getSourceEntity(tpl);
-            tpl.shrink(1);
+            consumeTemplate = true;
         }
 
         if (extra.getItem() instanceof GeneSampleItem && GeneSampleItem.isIdentified(extra)) {
             genes.addAll(GeneSampleItem.getGenes(extra));
-            extra.shrink(1);
+            consumeExtra = true;
         }
-
-        bio.shrink(2);
 
         EntityType<?> entityType = resolveEntityType(sourceEntityId);
         Entity created = entityType.create(level);
         if (!(created instanceof LivingEntity living)) {
+            if (created != null) {
+                created.discard();
+            }
             return;
         }
+
+        if (consumeTemplate) {
+            tpl.shrink(1);
+        }
+        if (consumeExtra) {
+            extra.shrink(1);
+        }
+        bio.shrink(2);
 
         BlockPos spawnPos = pos.above();
         if (!level.getBlockState(spawnPos).isAir()) {
@@ -280,7 +300,7 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
             ResourceLocation rl = ResourceLocation.tryParse(entityId);
             if (rl != null && ForgeRegistries.ENTITY_TYPES.containsKey(rl)) {
                 EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(rl);
-                if (type != null) {
+                if (type != null && !type.is(FORGE_BOSSES_TAG) && !type.is(COMMON_BOSSES_TAG)) {
                     return type;
                 }
             }

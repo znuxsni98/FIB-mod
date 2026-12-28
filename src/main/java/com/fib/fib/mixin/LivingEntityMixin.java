@@ -4,14 +4,14 @@ import com.fib.fib.init.effect.FreezingMobEffect;
 import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.init.effect.RadiationMobEffect;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.entity.LivingEntity;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 冻结与辐射机制增强 Mixin。
@@ -59,24 +59,23 @@ public abstract class LivingEntityMixin {
     }
 
     /**
-     * 辐射强力禁疗（入口拦截）：3~5 级或 2 级移动状态下直接阻断 heal() 调用。
+     * 辐射强力禁疗（异常安全包装）：3~5 级或 2 级移动状态下直接阻断 heal() 调用；
+     * 使用 try/finally 包裹 ThreadLocal 深度计数，杜绝异常路径泄漏导致抑疗失效。
      */
-    @Inject(method = "heal", at = @At("HEAD"), cancellable = true)
-    private void fib$radiationBlockHeal(float amount, CallbackInfo ci) {
+    @WrapMethod(method = "heal")
+    private void fib$radiationWrapHeal(float amount, Operation<Void> original) {
         if (amount <= 0.0F) {
+            original.call(amount);
             return;
         }
         LivingEntity self = (LivingEntity) (Object) this;
         if (RadiationMobEffect.shouldCancelHealCompletely(self)) {
-            ci.cancel();
             return;
         }
         RadiationMobEffect.enterManagedHeal();
-    }
-
-    @Inject(method = "heal", at = @At("RETURN"))
-    private void fib$radiationExitHeal(float amount, CallbackInfo ci) {
-        if (amount > 0.0F) {
+        try {
+            original.call(amount);
+        } finally {
             RadiationMobEffect.exitManagedHeal();
         }
     }

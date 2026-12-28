@@ -7,6 +7,7 @@ import com.fib.fib.miscellaneous.turret.TurretNetworkSavedData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -25,6 +26,10 @@ import java.util.function.Supplier;
  * C2S：电台战术指令、多网络管理、三级权限、总黑白名单与 5 档策略控制包（v4）。
  */
 public class RadioCommandPacket {
+
+    private static final long MAX_NBT_BYTES = 262144L;
+    private static final int MAX_UUID_LIST_SIZE = 64;
+    private static final double MAX_RADIO_INTERACT_DIST_SQR = 64.0D * 64.0D;
 
     public enum Command {
         ASSIGN_TURRET,
@@ -96,7 +101,7 @@ public class RadioCommandPacket {
         this.extraOrdinal = buf.readVarInt();
         this.textArg = buf.readUtf(128);
         this.radioPos = buf.readBoolean() ? buf.readBlockPos() : null;
-        this.nbtArg = buf.readBoolean() ? buf.readNbt() : null;
+        this.nbtArg = buf.readBoolean() ? buf.readNbt(new NbtAccounter(MAX_NBT_BYTES)) : null;
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -114,6 +119,22 @@ public class RadioCommandPacket {
         if (this.nbtArg != null) buf.writeNbt(this.nbtArg);
     }
 
+    private static boolean canAccessRadio(ServerPlayer player, ServerLevel sl, @Nullable BlockPos pos) {
+        return pos != null
+                && sl.isLoaded(pos)
+                && player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= MAX_RADIO_INTERACT_DIST_SQR;
+    }
+
+    private static boolean canCommandTurret(ServerPlayer player, ServerLevel sl,
+                                            @Nullable TurretNetworkSavedData.NetworkEntry net,
+                                            UUID turretUuid) {
+        Entity te = sl.getEntity(turretUuid);
+        if (te instanceof AbstractTurretEntity turret && turret.canAccess(player)) {
+            return true;
+        }
+        return net != null && net.isMember(player.getUUID()) && net.members.containsKey(turretUuid);
+    }
+
     public boolean handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
         ctx.enqueueWork(() -> {
@@ -125,7 +146,8 @@ public class RadioCommandPacket {
             switch (this.command) {
                 case CREATE_NETWORK -> {
                     var created = data.createNetwork(this.textArg, player.getUUID(), player.getGameProfile().getName());
-                    if (this.radioPos != null && sl.getBlockEntity(this.radioPos) instanceof RadioBlockEntity rbe) {
+                    if (canAccessRadio(player, sl, this.radioPos)
+                            && sl.getBlockEntity(this.radioPos) instanceof RadioBlockEntity rbe) {
                         rbe.setPlayerSelectedNetwork(player.getUUID(), created.networkId);
                     }
                     if (this.turretUuid != null) {
@@ -143,7 +165,9 @@ public class RadioCommandPacket {
                     player.sendSystemMessage(Component.literal("§a已创建防御网络「" + created.displayName + "」"));
                 }
                 case SWITCH_NETWORK -> {
-                    if (this.radioPos != null && sl.getBlockEntity(this.radioPos) instanceof RadioBlockEntity rbe) {
+                    if (!canAccessRadio(player, sl, this.radioPos)) return;
+                    if (!this.networkId.isEmpty() && (net == null || !net.isMember(player.getUUID()))) return;
+                    if (sl.getBlockEntity(this.radioPos) instanceof RadioBlockEntity rbe) {
                         rbe.setPlayerSelectedNetwork(player.getUUID(), this.networkId);
                     }
                 }
@@ -261,11 +285,14 @@ public class RadioCommandPacket {
                     var policies = TurretNetworkSavedData.ListPolicy.values();
                     if (this.turretUuid != null && this.extraOrdinal >= 0 && this.extraOrdinal < policies.length) {
                         var pol = policies[this.extraOrdinal];
+                        boolean authorized = false;
                         Entity te = sl.getEntity(this.turretUuid);
                         if (te instanceof AbstractTurretEntity turret && turret.canAccess(player)) {
                             turret.setListPolicy(pol);
+                            authorized = true;
                         }
-                        if (net != null && net.members.containsKey(this.turretUuid)) {
+                        if (net != null && net.members.containsKey(this.turretUuid)
+                                && (authorized || net.canManageDevices(player.getUUID()))) {
                             net.members.get(this.turretUuid).listPolicy = pol;
                             data.setDirty();
                         }
@@ -291,12 +318,13 @@ public class RadioCommandPacket {
                     }
                 }
                 case ASSIGN_TURRET -> {
-                    if (this.turretUuid != null && this.targetUuid != null) {
+                    if (this.turretUuid != null && this.targetUuid != null
+                            && canCommandTurret(player, sl, net, this.turretUuid)) {
                         TurretFireLease.assignManual(sl, this.turretUuid, this.targetUuid, 0);
                     }
                 }
                 case UNASSIGN_TURRET -> {
-                    if (this.turretUuid != null) {
+                    if (this.turretUuid != null && canCommandTurret(player, sl, net, this.turretUuid)) {
                         TurretFireLease.releaseManual(this.turretUuid);
                         if (net != null) {
                             var snap = net.members.get(this.turretUuid);
@@ -307,19 +335,23 @@ public class RadioCommandPacket {
                     }
                 }
                 case ASSIGN_NETWORK_ALL -> {
-                    if (net != null && this.targetUuid != null) {
+                    if (net != null && net.isMember(player.getUUID()) && this.targetUuid != null) {
                         for (var m : net.members.values()) {
                             TurretFireLease.assignManual(sl, m.turretUuid, this.targetUuid, 0);
                         }
                     }
                 }
                 case RELEASE_TARGET_ALL -> {
-                    if (this.targetUuid != null) {
-                        TurretFireLease.releaseAllManualForTarget(this.targetUuid);
+                    if (net != null && net.isMember(player.getUUID()) && this.targetUuid != null) {
+                        for (var m : net.members.values()) {
+                            if (this.targetUuid.equals(TurretFireLease.getManualTarget(sl, m.turretUuid))) {
+                                TurretFireLease.releaseManual(m.turretUuid);
+                            }
+                        }
                     }
                 }
                 case SET_DOCTRINE -> {
-                    if (net != null) {
+                    if (net != null && net.isMember(player.getUUID())) {
                         var values = TurretNetworkSavedData.Doctrine.values();
                         if (this.extraOrdinal >= 0 && this.extraOrdinal < values.length) {
                             net.doctrine = values[this.extraOrdinal];
@@ -328,14 +360,14 @@ public class RadioCommandPacket {
                     }
                 }
                 case TOGGLE_GLOBAL_CEASEFIRE -> {
-                    if (net != null) {
+                    if (net != null && net.isMember(player.getUUID())) {
                         net.globalCeasefire = !net.globalCeasefire;
                         data.setDirty();
                         com.fib.fib.compat.sentryarm.SentryArmRadioCompat.applyImmediateCeasefire(sl, net);
                     }
                 }
                 case MARK_TARGET -> {
-                    if (net != null && this.targetUuid != null) {
+                    if (net != null && net.isMember(player.getUUID()) && this.targetUuid != null) {
                         Entity e = sl.getEntity(this.targetUuid);
                         if (e instanceof LivingEntity le && le.isAlive()) {
                             var mt = new TurretNetworkSavedData.MarkedTarget();
@@ -360,7 +392,7 @@ public class RadioCommandPacket {
                     }
                 }
                 case TACTICAL_ATTACK -> {
-                    if (net == null || this.nbtArg == null) return;
+                    if (net == null || !net.isMember(player.getUUID()) || this.nbtArg == null) return;
                     var turretUuids = readUuidList(this.nbtArg, "TurretUuids");
                     var targetUuids = readUuidList(this.nbtArg, "TargetUuids");
                     if (targetUuids.isEmpty() && this.targetUuid != null) {
@@ -374,7 +406,7 @@ public class RadioCommandPacket {
                         }
                     }
                     java.util.List<AbstractTurretEntity> candidates = resolveCandidateTurrets(
-                            sl, net, turretUuids,
+                            sl, net, player, turretUuids,
                             targets.isEmpty() ? player.position() : targets.get(0).position());
                     java.util.List<TurretNetworkSavedData.MemberSnapshot> sentryCandidates = new java.util.ArrayList<>();
                     if (!turretUuids.isEmpty()) {
@@ -414,25 +446,27 @@ public class RadioCommandPacket {
                             new RadioCommandResultPacket(accepted, candidates.size() + sentryCandidates.size()), player);
                 }
                 case SCAN_SENTRY_ARMS -> {
-                    if (net != null) {
+                    if (net != null && net.canManageDevices(player.getUUID())
+                            && canAccessRadio(player, sl, this.radioPos)) {
                         com.fib.fib.compat.sentryarm.SentryArmRadioCompat.scanAndEnrollNearby(
                                 sl, this.radioPos, net, data, player);
                     }
                 }
                 case TACTICAL_ROCKET_STRIKE -> {
-                    if (net == null || this.nbtArg == null) return;
+                    if (net == null || !net.isMember(player.getUUID()) || this.nbtArg == null) return;
                     var turretUuids = readUuidList(this.nbtArg, "TurretUuids");
                     var kind = com.fib.fib.miscellaneous.turret.TurretRocketKind.byOrdinal(this.extraOrdinal);
-                    net.minecraft.world.phys.Vec3 tgtPos = new net.minecraft.world.phys.Vec3(
-                            this.nbtArg.getDouble("TargetX"),
-                            this.nbtArg.getDouble("TargetY"),
-                            this.nbtArg.getDouble("TargetZ"));
+                    double tx = this.nbtArg.getDouble("TargetX");
+                    double ty = this.nbtArg.getDouble("TargetY");
+                    double tz = this.nbtArg.getDouble("TargetZ");
+                    if (!Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(tz)) return;
+                    net.minecraft.world.phys.Vec3 tgtPos = new net.minecraft.world.phys.Vec3(tx, ty, tz);
                     LivingEntity tgtEntity = null;
                     if (this.targetUuid != null && sl.getEntity(this.targetUuid) instanceof LivingEntity le && le.isAlive()) {
                         tgtEntity = le;
                         tgtPos = le.getBoundingBox().getCenter();
                     }
-                    java.util.List<AbstractTurretEntity> candidates = resolveCandidateTurrets(sl, net, turretUuids, tgtPos);
+                    java.util.List<AbstractTurretEntity> candidates = resolveCandidateTurrets(sl, net, player, turretUuids, tgtPos);
                     int accepted = 0;
                     for (AbstractTurretEntity turret : candidates) {
                         if (!turret.isAlive() || turret.isRemoved()) continue;
@@ -460,7 +494,8 @@ public class RadioCommandPacket {
         java.util.List<UUID> out = new java.util.ArrayList<>();
         if (!tag.contains(key, net.minecraft.nbt.Tag.TAG_LIST)) return out;
         var list = tag.getList(key, net.minecraft.nbt.Tag.TAG_INT_ARRAY);
-        for (int i = 0; i < list.size(); i++) {
+        int limit = Math.min(list.size(), MAX_UUID_LIST_SIZE);
+        for (int i = 0; i < limit; i++) {
             out.add(net.minecraft.nbt.NbtUtils.loadUUID(list.get(i)));
         }
         return out;
@@ -469,13 +504,15 @@ public class RadioCommandPacket {
     private static java.util.List<AbstractTurretEntity> resolveCandidateTurrets(
             ServerLevel sl,
             TurretNetworkSavedData.NetworkEntry net,
+            ServerPlayer player,
             java.util.List<UUID> selectedUuids,
             net.minecraft.world.phys.Vec3 sortCenter) {
         java.util.List<AbstractTurretEntity> list = new java.util.ArrayList<>();
         if (!selectedUuids.isEmpty()) {
             for (UUID uid : selectedUuids) {
                 Entity e = sl.getEntity(uid);
-                if (e instanceof AbstractTurretEntity t && t.isAlive()) {
+                if (e instanceof AbstractTurretEntity t && t.isAlive()
+                        && (net.members.containsKey(uid) || t.canAccess(player))) {
                     list.add(t);
                 }
             }

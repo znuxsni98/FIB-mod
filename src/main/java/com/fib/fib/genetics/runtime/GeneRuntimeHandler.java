@@ -102,22 +102,20 @@ public final class GeneRuntimeHandler {
                 }
             }
 
-            // 清理已移除基因残留的修饰器
-            for (GeneDefinition def : GeneRegistry.all()) {
-                List<GeneDefinition.AttributeEntry> entries = def.getAttributes();
-                for (int i = 0; i < entries.size(); i++) {
-                    UUID uuid = modifierUuid(def.getId(), i);
-                    if (activeUuids.contains(uuid)) {
-                        continue;
+            // 清理已移除或数据包 /reload 后删改基因残留的修饰器
+            for (Attribute attr : ForgeRegistries.ATTRIBUTES.getValues()) {
+                AttributeInstance instance = entity.getAttribute(attr);
+                if (instance == null) {
+                    continue;
+                }
+                List<UUID> staleUuids = new java.util.ArrayList<>();
+                for (AttributeModifier mod : instance.getModifiers()) {
+                    if (mod.getName().startsWith("fib_gene:") && !activeUuids.contains(mod.getId())) {
+                        staleUuids.add(mod.getId());
                     }
-                    Attribute attr = ForgeRegistries.ATTRIBUTES.getValue(entries.get(i).attributeId());
-                    if (attr == null) {
-                        continue;
-                    }
-                    AttributeInstance instance = entity.getAttribute(attr);
-                    if (instance != null && instance.getModifier(uuid) != null) {
-                        instance.removeModifier(uuid);
-                    }
+                }
+                for (UUID stale : staleUuids) {
+                    instance.removeModifier(stale);
                 }
             }
 
@@ -135,6 +133,8 @@ public final class GeneRuntimeHandler {
             SyncGeneDataPacket pkt = new SyncGeneDataPacket(entity.getId(), data.serializeNBT());
             if (entity instanceof ServerPlayer sp) {
                 ModMessages.sendToTrackingAndSelf(pkt, sp);
+            } else {
+                ModMessages.sendToTracking(pkt, entity);
             }
         });
     }
@@ -375,7 +375,7 @@ public final class GeneRuntimeHandler {
         }
         for (GeneSlot slot : data.getSlots()) {
             GeneDefinition def = GeneRegistry.get(slot.getDominant());
-            if (def == null || def.getActiveSkillId() == null) {
+            if (def == null || def.getActiveSkillId() == null || !def.getHostFilter().matches(player)) {
                 continue;
             }
             if ("ender_blink".equals(def.getActiveSkillId())) {

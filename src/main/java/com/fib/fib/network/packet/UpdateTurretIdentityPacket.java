@@ -15,6 +15,8 @@ import java.util.function.Supplier;
  */
 public class UpdateTurretIdentityPacket {
 
+    private static final double MAX_INTERACT_DIST_SQR = 64.0D * 64.0D;
+
     private final int turretEntityId;
     private final String newName;
     private final String newNetworkId;
@@ -45,16 +47,42 @@ public class UpdateTurretIdentityPacket {
             if (!(player.level().getEntity(this.turretEntityId) instanceof AbstractTurretEntity turret)) {
                 return;
             }
+            if (!turret.canAccess(player) || player.distanceToSqr(turret) > MAX_INTERACT_DIST_SQR) {
+                return;
+            }
             if (!this.newName.isEmpty()) {
                 turret.setCustomName(Component.literal(this.newName));
             }
             if (player.level() instanceof ServerLevel sl) {
                 var data = TurretNetworkSavedData.get(sl);
-                var net = data.getOrCreateNetwork(this.newNetworkId);
-                var snap = net.members.get(turret.getUUID());
-                if (snap != null && !this.newName.isEmpty()) {
-                    snap.name = this.newName;
-                    data.setDirty();
+                var net = data.getNetwork(this.newNetworkId);
+                if (net != null && net.canManageDevices(player.getUUID())) {
+                    if (!this.newNetworkId.equals(turret.getNetworkId())) {
+                        var snap = new TurretNetworkSavedData.MemberSnapshot(turret.getUUID());
+                        snap.name = this.newName.isEmpty()
+                                ? (turret.getTurretAlias().isBlank() ? "炮塔" : turret.getTurretAlias())
+                                : this.newName;
+                        snap.pos = turret.blockPosition();
+                        snap.listPolicy = turret.getListPolicy();
+                        if (data.assignTurretToNetwork(net.networkId, snap, sl.getGameTime())) {
+                            turret.setNetworkId(net.networkId);
+                        }
+                    } else {
+                        var snap = net.members.get(turret.getUUID());
+                        if (snap != null && !this.newName.isEmpty()) {
+                            snap.name = this.newName;
+                            data.setDirty();
+                        }
+                    }
+                } else {
+                    var currentNet = data.getNetwork(turret.getNetworkId());
+                    if (currentNet != null) {
+                        var snap = currentNet.members.get(turret.getUUID());
+                        if (snap != null && !this.newName.isEmpty()) {
+                            snap.name = this.newName;
+                            data.setDirty();
+                        }
+                    }
                 }
             }
         });

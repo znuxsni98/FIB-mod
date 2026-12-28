@@ -40,7 +40,7 @@ public class FIBMod {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     /** 调试模式开关（可由 /fibnuke debug 运行时切换）。 */
-    public static boolean DEBUG = true;
+    public static boolean DEBUG = false;
 
     /**
      * 模组主构造函数。

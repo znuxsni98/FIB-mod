@@ -76,3 +76,16 @@ versionRange="[4.4,)"
 ordering="NONE"
 side="BOTH"
 
+[[dependencies."${mod_id}"]]
+modId="curios"
+mandatory=true
+versionRange="[5.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies."${mod_id}"]]
+modId="tacz"
+mandatory=true
+versionRange="[1.0,)"
+ordering="NONE"
+side="BOTH"

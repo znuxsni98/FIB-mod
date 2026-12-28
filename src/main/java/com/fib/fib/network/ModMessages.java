@@ -9,6 +9,7 @@ import com.fib.fib.network.packet.HookQuickShootPacket;
 import com.fib.fib.network.packet.SyncPlayerMotionPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
@@ -313,5 +314,9 @@ public class ModMessages {
 
     public static <MSG> void sendToTrackingAndSelf(MSG message, ServerPlayer player) {
         INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), message);
+    }
+
+    public static <MSG> void sendToTracking(MSG message, Entity entity) {
+        INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), message);
     }
 }

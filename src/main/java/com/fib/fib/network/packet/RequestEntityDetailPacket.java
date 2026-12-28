@@ -24,6 +24,8 @@ import java.util.function.Supplier;
  */
 public class RequestEntityDetailPacket {
 
+    private static final double MAX_QUERY_DIST_SQR = 256.0D * 256.0D;
+
     private final int entityId;
     private final String networkId;
 
@@ -47,8 +49,12 @@ public class RequestEntityDetailPacket {
         ctx.enqueueWork(() -> {
             ServerPlayer player = ctx.getSender();
             if (player == null || !(player.level() instanceof ServerLevel sl)) return;
+            var net = TurretNetworkSavedData.get(sl).getNetwork(this.networkId);
+            if (net == null || !net.isMember(player.getUUID())) return;
+
             Entity entity = sl.getEntity(this.entityId);
             if (!(entity instanceof LivingEntity le)) return;
+            if (player.distanceToSqr(le) > MAX_QUERY_DIST_SQR) return;
 
             float hp = le.getHealth();
             float maxHp = le.getMaxHealth();
@@ -75,7 +81,6 @@ public class RequestEntityDetailPacket {
             }
 
             // 汇总射程内网络炮塔对该目标的分配状态
-            var net = TurretNetworkSavedData.get(sl).getOrCreateNetwork(this.networkId);
             List<UUID> activeShooters = TurretFireLease.getShootersOf(sl, le.getUUID());
             List<SyncEntityDetailPacket.TurretAssignEntry> assigns = new ArrayList<>();
             long now = sl.getGameTime();

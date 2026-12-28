@@ -92,6 +92,10 @@ public final class FibEyeQuotes {
     }
 
     private static void registerAllQuotes() {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            // EnigmaticLegacy 的 Quote/Subtitles 位于 .client 包，避免专用服在公共路径触发客户端类初始化崩溃
+            return;
+        }
         try {
             Class<?> quoteClass = Class.forName("com.aizistral.enigmaticlegacy.client.Quote");
             Class<?> subtitlesClass = Class.forName("com.aizistral.enigmaticlegacy.client.Subtitles");

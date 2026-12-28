@@ -1,5 +1,7 @@
 package com.fib.fib.genetics.network;
 
+import com.fib.fib.gui.container.menu.genetics.GeneSequencerMenu;
+import com.fib.fib.gui.container.menu.genetics.GeneSplicerMenu;
 import com.fib.fib.init.blockentity.genetics.GeneSequencerBlockEntity;
 import com.fib.fib.init.blockentity.genetics.GeneSplicerBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -44,17 +46,28 @@ public class GeneMachineActionPacket {
             if (player == null) {
                 return;
             }
-            if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) > 64.0D) {
+            if (!player.level().isLoaded(pos)
+                    || player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) > 64.0D) {
                 return;
             }
             BlockEntity be = player.level().getBlockEntity(pos);
             if (be instanceof GeneSplicerBlockEntity splicer) {
+                if (!(player.containerMenu instanceof GeneSplicerMenu menu)
+                        || menu.blockEntity == null
+                        || !pos.equals(menu.blockEntity.getBlockPos())) {
+                    return;
+                }
                 if (action == ACTION_SPLICER_PURGE) {
                     splicer.setMode(GeneSplicerBlockEntity.MODE_PURGE);
                 } else if (action == ACTION_SPLICER_DISSECT) {
                     splicer.setMode(GeneSplicerBlockEntity.MODE_DISSECT);
                 }
             } else if (be instanceof GeneSequencerBlockEntity sequencer && action == ACTION_SEQUENCER_COPY) {
+                if (!(player.containerMenu instanceof GeneSequencerMenu menu)
+                        || menu.blockEntity == null
+                        || !pos.equals(menu.blockEntity.getBlockPos())) {
+                    return;
+                }
                 sequencer.triggerBlueprintCopy();
             }
         });

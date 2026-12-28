@@ -27,6 +27,7 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.SnowGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -596,20 +597,28 @@ public final class MindControlManager {
         }
     }
 
+    @Nullable
+    private static UUID getControllerUuid(Entity entity) {
+        ControlledMobEntry mobEntry = CONTROLLED_MOBS.get(entity.getUUID());
+        if (mobEntry != null) return mobEntry.ownerUuid;
+        ControlledPlayerEntry plEntry = CONTROLLED_PLAYERS.get(entity.getUUID());
+        return plEntry != null ? plEntry.ownerUuid : null;
+    }
+
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
         LivingEntity victim = event.getEntity();
         Entity attacker = event.getSource().getEntity();
-        if (victim.level().isClientSide || attacker == null) return;
+        if (victim.level().isClientSide || attacker == null || victim == attacker) return;
+        if (CONTROLLED_MOBS.isEmpty() && CONTROLLED_PLAYERS.isEmpty()) return;
 
-        // 同主人受控单位与主人之间免疫误伤
-        for (ControlledMobEntry e : CONTROLLED_MOBS.values()) {
-            boolean victimFriendly = victim.getUUID().equals(e.ownerUuid) || isControlledBy(victim, e.ownerUuid);
-            boolean attackerFriendly = attacker.getUUID().equals(e.ownerUuid) || isControlledBy(attacker, e.ownerUuid);
-            if (victimFriendly && attackerFriendly && victim != attacker) {
-                event.setCanceled(true);
-                return;
-            }
+        // O(1) 判定：同主人受控单位与主人之间免疫误伤
+        UUID victimOwner = getControllerUuid(victim);
+        UUID attackerOwner = getControllerUuid(attacker);
+        boolean friendly = (victimOwner != null && (victimOwner.equals(attacker.getUUID()) || victimOwner.equals(attackerOwner)))
+                || (attackerOwner != null && attackerOwner.equals(victim.getUUID()));
+        if (friendly) {
+            event.setCanceled(true);
         }
     }
 
@@ -617,9 +626,11 @@ public final class MindControlManager {
     public static void onItemToss(ItemTossEvent event) {
         Player p = event.getPlayer();
         if (p != null && !p.level().isClientSide && isMindControlledPlayer(p.getUUID())) {
-            // 防止被控玩家被恶意丢弃装备
-            event.setCanceled(true);
-            p.getInventory().add(event.getEntity().getItem());
+            // 防止被控玩家被恶意丢弃装备；仅当背包能容纳时回收并取消丢弃，避免满背包吞物品
+            ItemStack tossed = event.getEntity().getItem();
+            if (!tossed.isEmpty() && p.getInventory().add(tossed.copy())) {
+                event.setCanceled(true);
+            }
         }
     }
 
@@ -640,6 +651,7 @@ public final class MindControlManager {
         if (p instanceof ServerPlayer sp) {
             releasePlayer(sp.getUUID(), sp, sp.level().getGameTime(), false);
             releaseAllByOwner(sp);
+            PLAYER_IMMUNITY_UNTIL.remove(sp.getUUID());
         }
     }
 

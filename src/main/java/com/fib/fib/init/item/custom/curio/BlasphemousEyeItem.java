@@ -1,4 +1,4 @@
-package com.fib.fib.item.curio;
+package com.fib.fib.init.item.custom.curio;
 
 import com.fib.fib.compat.enigmaticeye.BlasphemousEyeEvents;
 import com.google.common.collect.HashMultimap;

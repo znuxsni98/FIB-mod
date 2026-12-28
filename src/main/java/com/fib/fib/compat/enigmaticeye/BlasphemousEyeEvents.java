@@ -1,7 +1,7 @@
 package com.fib.fib.compat.enigmaticeye;
 
 import com.fib.fib.FIBMod;
-import com.fib.fib.item.curio.BlasphemousEyeItem;
+import com.fib.fib.init.item.custom.curio.BlasphemousEyeItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.BlockPos;

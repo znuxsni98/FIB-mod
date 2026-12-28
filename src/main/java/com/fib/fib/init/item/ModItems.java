@@ -142,6 +142,9 @@ public class ModItems {
             ITEMS.register("nuke_caller", () -> new com.fib.fib.init.item.custom.NukeCallerItem(
                     new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<Item> BLASPHEMOUS_EYE =
+            ITEMS.register("blasphemous_eye", com.fib.fib.init.item.custom.curio.BlasphemousEyeItem::new);
+
     public static final RegistryObject<Item> FLESH_SERUM_BELT =
             ITEMS.register("flesh_serum_belt", com.fib.fib.init.item.custom.curio.FleshSerumBeltItem::new);
 

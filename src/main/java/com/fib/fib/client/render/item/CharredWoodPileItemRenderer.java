@@ -39,4 +39,18 @@ public class CharredWoodPileItemRenderer extends GeoItemRenderer<CharredWoodPile
             ItemDisplayTransform.applyWoodPile(poseStack, ctx, large);
         }
     }
+
+    public static net.minecraftforge.client.extensions.common.IClientItemExtensions createClientExtensions() {
+        return new net.minecraftforge.client.extensions.common.IClientItemExtensions() {
+            private net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer renderer;
+
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (this.renderer == null) {
+                    this.renderer = new CharredWoodPileItemRenderer();
+                }
+                return this.renderer;
+            }
+        };
+    }
 }

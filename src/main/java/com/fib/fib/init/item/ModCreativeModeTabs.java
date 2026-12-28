@@ -66,6 +66,7 @@ public class ModCreativeModeTabs {
                                     chargedSuit, com.fib.fib.init.item.custom.curio.ThermalSuitItem.MAX_ENERGY);
                             pOutput.accept(chargedSuit);
                         }
+                        pOutput.accept(ModItems.BLASPHEMOUS_EYE.get());
                         pOutput.accept(ModItems.FLESH_SERUM_BELT.get());
                         pOutput.accept(ModItems.FUNGAL_SYNAPSE_CORE.get());
                         pOutput.accept(ModItems.MYCELIAL_SHOULDER_TENDRIL.get());

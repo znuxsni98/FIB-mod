@@ -149,7 +149,8 @@ public class BlockInteractionManager {
         BlockState state = level.getBlockState(pos);
         ItemStack held = player.getMainHandItem();
 
-        BlockInteractionRule rule = null;
+        BlockInteractionRule authoritative = BlockInteractionRegistry.INSTANCE.findMatchingRule(level, pos, state, player, held);
+        BlockInteractionRule rule = authoritative;
         if (requestedRuleId != null) {
             BlockInteractionRule candidate = BlockInteractionRegistry.INSTANCE.getRule(false, requestedRuleId);
             if (candidate != null
@@ -164,11 +165,11 @@ public class BlockInteractionManager {
                     );
                     return;
                 }
-                rule = candidate;
+                // 仅当客户端指定规则优先级不低于服务端最高优先级匹配规则时采纳，防止绕过高优先级规则
+                if (authoritative == null || candidate.priority >= authoritative.priority) {
+                    rule = candidate;
+                }
             }
-        }
-        if (rule == null) {
-            rule = BlockInteractionRegistry.INSTANCE.findMatchingRule(level, pos, state, player, held);
         }
         if (rule == null) return;
 

@@ -1,9 +1,10 @@
 package com.fib.fib.init.item.custom;
 
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.fml.DistExecutor;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -12,17 +13,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.function.Consumer;
 
 /**
- * 碳化木堆的方块物品。
- *
- * <p>普通 {@code BlockItem} 在物品栏里会画成「方块的 2D 图标」，
- * 而木堆的方块模型是空的（真正的几何由 GeckoLib 方块实体渲染），
- * 所以图标会退化成一个平面贴图。</p>
- *
- * <p>这里实现 {@link GeoItem} 并挂上 {@code GeoItemRenderer}，
- * 让物品栏 / 手持 / 掉落物都显示同一个 3D 模型。</p>
- *
- * <p>前提：{@code models/item/*.json} 必须是 {@code builtin/entity}，
- * 否则 Forge 不会走自定义渲染这条路。</p>
+ * 碳化木堆的方块物品（客户端渲染器通过 DistExecutor 严格隔离，确保专用服安全）。
  */
 public class CharredWoodPileItem extends BlockItem implements GeoItem {
 
@@ -52,16 +43,7 @@ public class CharredWoodPileItem extends BlockItem implements GeoItem {
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-            private BlockEntityWithoutLevelRenderer renderer;
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new com.fib.fib.client.render.item.CharredWoodPileItemRenderer();
-                }
-                return this.renderer;
-            }
-        });
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> consumer.accept(
+                com.fib.fib.client.render.item.CharredWoodPileItemRenderer.createClientExtensions()));
     }
 }

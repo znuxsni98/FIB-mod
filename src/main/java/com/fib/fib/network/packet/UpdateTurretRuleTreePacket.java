@@ -3,6 +3,7 @@ package com.fib.fib.network.packet;
 import com.fib.fib.init.entity.custom.AbstractTurretEntity;
 import com.fib.fib.network.ModMessages;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -15,6 +16,9 @@ import java.util.function.Supplier;
  */
 public class UpdateTurretRuleTreePacket {
 
+    private static final long MAX_NBT_BYTES = 262144L;
+    private static final double MAX_INTERACT_DIST_SQR = 64.0D * 64.0D;
+
     private final int turretEntityId;
     private final CompoundTag ruleTreeTag;
 
@@ -25,7 +29,7 @@ public class UpdateTurretRuleTreePacket {
 
     public UpdateTurretRuleTreePacket(FriendlyByteBuf buf) {
         this.turretEntityId = buf.readVarInt();
-        CompoundTag t = buf.readNbt();
+        CompoundTag t = buf.readNbt(new NbtAccounter(MAX_NBT_BYTES));
         this.ruleTreeTag = t == null ? new CompoundTag() : t;
     }
 
@@ -40,6 +44,9 @@ public class UpdateTurretRuleTreePacket {
             ServerPlayer player = ctx.getSender();
             if (player == null) return;
             if (!(player.level().getEntity(this.turretEntityId) instanceof AbstractTurretEntity turret)) {
+                return;
+            }
+            if (!turret.canAccess(player) || player.distanceToSqr(turret) > MAX_INTERACT_DIST_SQR) {
                 return;
             }
             // 关键修复：真正写入炮塔实体的 ruleTree 并投影回 Set，标记持久化！

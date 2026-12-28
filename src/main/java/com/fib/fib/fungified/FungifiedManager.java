@@ -65,6 +65,14 @@ public final class FungifiedManager {
 
     private FungifiedManager() {}
 
+    public static void clearPlayerRuntimeCache(UUID playerUuid) {
+        LAST_DEVOUR_TICK.remove(playerUuid);
+    }
+
+    public static void clearAllRuntimeCaches() {
+        LAST_DEVOUR_TICK.clear();
+    }
+
     public static void sync(ServerPlayer player) {
         FungifiedDataProvider.get(player).ifPresent(data ->
                 ModMessages.sendToPlayer(new SyncFungifiedDataPacket(
