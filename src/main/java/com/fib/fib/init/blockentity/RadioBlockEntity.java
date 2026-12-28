@@ -192,8 +192,8 @@ public class RadioBlockEntity extends BlockEntity {
                     typeId = rl.toString();
                     modId = rl.getNamespace();
                 }
-            } catch (Throwable e) {
-                com.fib.fib.FIBMod.LOGGER.debug("Failed to resolve entity registry key for radar: {}", e.getMessage());
+            } catch (Throwable t) {
+                com.fib.fib.FIBMod.LOGGER.debug("Failed to resolve entity registry key for radar: {}", t.getMessage());
             }
 
             out.add(new RadioRadarDataPacket.RadarEntityEntry(

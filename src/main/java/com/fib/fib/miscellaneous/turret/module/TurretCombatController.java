@@ -70,9 +70,9 @@ public final class TurretCombatController {
         float curPitch = turret.getServerAimPitchPublic();
 
         if (this.sweepTimer <= 0) {
-            float delta = (turret.getRandom().nextFloat() * 2.0F - 1.0F) * 90.0F;
+            float delta = (level.getRandom().nextFloat() * 2.0F - 1.0F) * 90.0F;
             this.sweepTargetYaw = curYaw + delta;
-            this.sweepTimer = 40 + turret.getRandom().nextInt(60);
+            this.sweepTimer = 40 + level.getRandom().nextInt(60);
         }
         this.sweepTimer--;
 

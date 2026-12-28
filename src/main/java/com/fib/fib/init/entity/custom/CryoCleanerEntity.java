@@ -289,7 +289,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
         if (!level().isClientSide) {
             if (projectileDodgeCooldown > 0) {
                 projectileDodgeCooldown--;
-            } else if (this.tickCount % 2 == 0) {
+            } else if (this.tickCount % 5 == 0 && (this.getTarget() != null || this.getLastHurtByMob() != null)) {
                 tryDodgeIncomingProjectiles();
             }
             if (getThrowTicks() > 0) {
@@ -392,9 +392,10 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
     }
 
     private void spawnClientSprayParticles() {
+        if (this.tickCount % 2 != 0) return;
         Vec3 look = this.getViewVector(1.0F);
         Vec3 muzzle = this.getEyePosition().add(look.scale(0.85D)).add(0.0D, -0.25D, 0.0D);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             double spreadX = (this.random.nextDouble() - 0.5D) * 0.14D;
             double spreadY = (this.random.nextDouble() - 0.5D) * 0.14D;
             double spreadZ = (this.random.nextDouble() - 0.5D) * 0.14D;
@@ -513,7 +514,16 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
                                                  MobSpawnType reason,
                                                  BlockPos pos,
                                                  RandomSource random) {
-        return level.getRawBrightness(pos, 0) > 8 && checkMobSpawnRules(type, level, reason, pos, random);
+        if (level.getRawBrightness(pos, 0) <= 8 || !checkMobSpawnRules(type, level, reason, pos, random)) {
+            return false;
+        }
+        // 自然生成时限制 32 格内同类数量，避免平原/明亮区域成片堆积
+        if (reason == MobSpawnType.NATURAL || reason == MobSpawnType.CHUNK_GENERATION) {
+            AABB densityBox = new AABB(pos).inflate(32.0D, 16.0D, 32.0D);
+            int nearby = level.getEntitiesOfClass(CryoCleanerEntity.class, densityBox, Entity::isAlive).size();
+            return nearby < 4;
+        }
+        return true;
     }
 
     // ==================== 战斗 AI：低温喷射器 + 冰冻手雷 ====================
@@ -609,6 +619,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
 
         CryoCleanInfectionGoal(CryoCleanerEntity mob) {
             this.mob = mob;
+            this.scanCooldown = 40 + mob.getRandom().nextInt(60);
             this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
         }
 
@@ -620,7 +631,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
                 scanCooldown--;
                 return false;
             }
-            scanCooldown = 40;
+            scanCooldown = 100 + mob.getRandom().nextInt(40);
             if (!(mob.level() instanceof ServerLevel sl)) return false;
 
             targetPos = findNearestInfectionBlock(sl, mob.blockPosition());
@@ -650,7 +661,7 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
             mob.setCleaning(false);
             targetPos = null;
             cleanTicks = 0;
-            scanCooldown = 80;
+            scanCooldown = 140 + mob.getRandom().nextInt(40);
             mob.getNavigation().stop();
         }
 
@@ -697,16 +708,23 @@ public class CryoCleanerEntity extends PathfinderMob implements GeoEntity {
         private BlockPos findNearestInfectionBlock(ServerLevel level, BlockPos origin) {
             BlockPos best = null;
             double bestDistSqr = Double.MAX_VALUE;
-            int radius = 12;
-            // 抽样 + 近距步进扫描，兼顾性能与响应速度
+            int radius = 8;
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            int ox = origin.getX();
+            int oy = origin.getY();
+            int oz = origin.getZ();
+            // 抽样 + 近距步进扫描 + 列级区块加载检查 + MutableBlockPos 零分配
             for (int dx = -radius; dx <= radius; dx += 2) {
+                int x = ox + dx;
                 for (int dz = -radius; dz <= radius; dz += 2) {
-                    for (int dy = -3; dy <= 4; dy++) {
-                        BlockPos pos = origin.offset(dx, dy, dz);
-                        double d2 = origin.distSqr(pos);
+                    int z = oz + dz;
+                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    for (int dy = -2; dy <= 3; dy++) {
+                        cursor.set(x, oy + dy, z);
+                        double d2 = origin.distSqr(cursor);
                         if (d2 >= bestDistSqr) continue;
-                        if (TurretSporeCompat.isPurifiableSporeBlock(level, pos)) {
-                            best = pos;
+                        if (TurretSporeCompat.isPurifiableSporeState(level.getBlockState(cursor))) {
+                            best = cursor.immutable();
                             bestDistSqr = d2;
                         }
                     }

@@ -48,28 +48,47 @@ public final class TurretSporeCompat {
             "lump", "rotten_branch", "rotten_bush", "rotten_crops", "rotten_fern", "rotten_grass"
     );
 
+    private static final boolean SPORE_LOADED = ModList.get().isLoaded("spore");
     private static volatile boolean cduMapInit = false;
     private static Map<Block, Block> cachedCduMap = Map.of();
+    private static final java.util.concurrent.ConcurrentHashMap<Block, Boolean> PURIFIABLE_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     private TurretSporeCompat() {
     }
 
     public static boolean isSporeLoaded() {
-        return ModList.get().isLoaded("spore");
+        return SPORE_LOADED;
     }
 
     /**
      * 判断指定位置的方块是否为可被类 CDU 净化的 Spore 污染方块。
      */
     public static boolean isPurifiableSporeBlock(ServerLevel level, BlockPos pos) {
-        if (!isSporeLoaded() || !level.isLoaded(pos)) {
+        if (!SPORE_LOADED || !level.isLoaded(pos)) {
             return false;
         }
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir()) {
+        return isPurifiableSporeState(level.getBlockState(pos));
+    }
+
+    /**
+     * 快速判断方块状态是否可净化（跳过位置加载检查，适合扫描循环复用）。
+     */
+    public static boolean isPurifiableSporeState(BlockState state) {
+        if (!SPORE_LOADED || state.isAir()) {
             return false;
         }
         Block b = state.getBlock();
+        Boolean cached = PURIFIABLE_CACHE.get(b);
+        if (cached != null) {
+            return cached;
+        }
+        boolean result = computeIsPurifiable(state, b);
+        PURIFIABLE_CACHE.put(b, result);
+        return result;
+    }
+
+    private static boolean computeIsPurifiable(BlockState state, Block b) {
         if (getCduBlockMap().containsKey(b)) {
             return true;
         }

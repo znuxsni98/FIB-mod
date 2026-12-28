@@ -69,7 +69,7 @@ public final class GeneRuntimeHandler {
 
             for (GeneSlot slot : data.getSlots()) {
                 GeneDefinition def = GeneRegistry.get(slot.getDominant());
-                if (def == null || !def.getHostFilter().matches(entity)) {
+                if (def == null || !def.getHostFilter().allows(entity)) {
                     continue;
                 }
                 List<GeneDefinition.AttributeEntry> entries = def.getAttributes();
@@ -162,7 +162,7 @@ public final class GeneRuntimeHandler {
 
             for (GeneSlot slot : data.getSlots()) {
                 GeneDefinition def = GeneRegistry.get(slot.getDominant());
-                if (def == null || !def.getHostFilter().matches(entity)) {
+                if (def == null || !def.getHostFilter().allows(entity)) {
                     continue;
                 }
                 if (def.isWeakImmunity()) {
@@ -280,7 +280,7 @@ public final class GeneRuntimeHandler {
             boolean chillAttacker = false;
             for (GeneSlot slot : data.getSlots()) {
                 GeneDefinition def = GeneRegistry.get(slot.getDominant());
-                if (def == null || !def.getHostFilter().matches(defender)) {
+                if (def == null || !def.getHostFilter().allows(defender)) {
                     continue;
                 }
                 if (isFire && def.getFireDamageMultiplier() != 1.0F) {
@@ -308,7 +308,7 @@ public final class GeneRuntimeHandler {
             GeneDataProvider.get(attacker).ifPresent(data -> {
                 for (GeneSlot slot : data.getSlots()) {
                     GeneDefinition def = GeneRegistry.get(slot.getDominant());
-                    if (def != null && def.isPoisonOnMelee() && def.getHostFilter().matches(attacker)) {
+                    if (def != null && def.isPoisonOnMelee() && def.getHostFilter().allows(attacker)) {
                         defender.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
                         break;
                     }
@@ -375,7 +375,7 @@ public final class GeneRuntimeHandler {
         }
         for (GeneSlot slot : data.getSlots()) {
             GeneDefinition def = GeneRegistry.get(slot.getDominant());
-            if (def == null || def.getActiveSkillId() == null || !def.getHostFilter().matches(player)) {
+            if (def == null || def.getActiveSkillId() == null || !def.getHostFilter().allows(player)) {
                 continue;
             }
             if ("ender_blink".equals(def.getActiveSkillId())) {

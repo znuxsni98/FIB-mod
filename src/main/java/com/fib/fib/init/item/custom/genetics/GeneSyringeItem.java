@@ -172,7 +172,7 @@ public class GeneSyringeItem extends Item {
             if (def == null) {
                 continue;
             }
-            if (!def.getHostFilter().matches(target)) {
+            if (!def.getHostFilter().allows(target)) {
                 skippedHost++;
                 continue;
             }

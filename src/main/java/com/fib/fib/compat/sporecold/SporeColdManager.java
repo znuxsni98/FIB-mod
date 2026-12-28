@@ -236,6 +236,8 @@ public final class SporeColdManager {
 
     // ==================== 寒冰火箭弹联动接口 ====================
 
+    private static final int MAX_CRYO_ZONES_PER_DIM = 48;
+
     /**
      * 在寒冰火箭弹爆心登记一个临时局部低温场，叠加进 Spore 有效环境温度计算。
      */
@@ -247,8 +249,21 @@ public final class SporeColdManager {
         double radius = Math.max(2.0D, explosionRadius * cfg.cryoRocket.cryoZoneRadiusMultiplier);
         long now = level.getGameTime();
         long expire = now + cfg.cryoRocket.cryoZoneDurationTicks;
-        CRYO_ZONES.computeIfAbsent(level.dimension(), k -> new CopyOnWriteArrayList<>())
-                .add(new CryoZone(center, radius, now, expire, cfg.cryoRocket.cryoZoneTempDrop));
+        List<CryoZone> zones = CRYO_ZONES.computeIfAbsent(level.dimension(), k -> new CopyOnWriteArrayList<>());
+        double mergeDist = Math.max(4.0D, radius * 0.8D);
+        double mergeDistSqr = mergeDist * mergeDist;
+        for (CryoZone existing : zones) {
+            if (now < existing.expireTick && existing.center.distanceToSqr(center) <= mergeDistSqr) {
+                return;
+            }
+        }
+        if (zones.size() >= MAX_CRYO_ZONES_PER_DIM) {
+            zones.removeIf(z -> now >= z.expireTick);
+            if (zones.size() >= MAX_CRYO_ZONES_PER_DIM) {
+                zones.remove(0);
+            }
+        }
+        zones.add(new CryoZone(center, radius, now, expire, cfg.cryoRocket.cryoZoneTempDrop));
     }
 
     /**

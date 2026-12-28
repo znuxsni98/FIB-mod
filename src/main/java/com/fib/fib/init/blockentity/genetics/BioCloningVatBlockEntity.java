@@ -265,7 +265,7 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
         GeneDataProvider.get(living).ifPresent(data -> {
             for (ResourceLocation geneId : genes) {
                 GeneDefinition def = GeneRegistry.get(geneId);
-                if (def != null && def.getHostFilter().matches(living)) {
+                if (def != null && def.getHostFilter().allows(living)) {
                     data.addOrUpgradeGene(geneId);
                 }
             }

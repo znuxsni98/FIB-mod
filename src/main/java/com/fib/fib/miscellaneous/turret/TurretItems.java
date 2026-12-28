@@ -211,7 +211,6 @@ public final class TurretItems {
         }
     }
 
-    public static void register(IEventBus bus) {
-        ModItems.ITEMS.register(bus);
+    public static void init() {
     }
 }

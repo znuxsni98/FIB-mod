@@ -278,7 +278,7 @@ public final class TurretManualControlModule {
         coal.setOwner(turret);
         sl.addFreshEntity(coal);
         sl.playSound(null, turret.blockPosition(), SoundEvents.FIRECHARGE_USE,
-                SoundSource.NEUTRAL, 0.95F, 0.72F + turret.getRandom().nextFloat() * 0.16F);
+                SoundSource.NEUTRAL, 0.95F, 0.72F + sl.getRandom().nextFloat() * 0.16F);
         Vec3 muzzle = defaultFrom.add(norm.scale(0.8D));
         sl.sendParticles(ParticleTypes.LARGE_SMOKE, muzzle.x, muzzle.y, muzzle.z, 3, 0.08, 0.08, 0.08, 0.02);
         sl.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 4, 0.06, 0.06, 0.06, 0.03);

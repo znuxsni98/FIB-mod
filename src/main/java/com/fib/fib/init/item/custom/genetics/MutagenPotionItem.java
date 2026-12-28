@@ -77,7 +77,7 @@ public class MutagenPotionItem extends Item {
             int affected = 0;
             if (def != null) {
                 for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area)) {
-                    if (target == player || !def.getHostFilter().matches(target)) {
+                    if (target == player || !def.getHostFilter().allows(target)) {
                         continue;
                     }
                     IGeneData data = GeneDataProvider.get(target).orElse(null);
@@ -108,7 +108,7 @@ public class MutagenPotionItem extends Item {
             List<GeneDefinition> goodPool = new ArrayList<>();
             List<GeneDefinition> badPool = new ArrayList<>();
             for (GeneDefinition def : GeneRegistry.all()) {
-                if (!def.getHostFilter().matches(player) || !def.getRequiresGenes().isEmpty()) {
+                if (!def.getHostFilter().allows(player) || !def.getRequiresGenes().isEmpty()) {
                     continue;
                 }
                 if (def.getKind() == GeneKind.NEGATIVE) {
