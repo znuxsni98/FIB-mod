@@ -1,9 +1,13 @@
 package com.fib.fib.miscellaneous.turret.module;
 
 import com.fib.fib.init.entity.custom.AbstractTurretEntity;
+import com.fib.fib.miscellaneous.turret.TurretFireLease;
 import com.fib.fib.miscellaneous.turret.TurretItems;
 import com.fib.fib.miscellaneous.turret.TurretRuleTree;
 import com.fib.fib.miscellaneous.turret.TurretSmartChip;
+import com.fib.fib.miscellaneous.turret.TurretSpatialCache;
+import com.fib.fib.miscellaneous.turret.TurretTargetMark;
+import com.fib.fib.miscellaneous.turret.TurretWeaponId;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,13 +16,164 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
- * 炮塔索敌策略、友方保护与弹道遮挡判定组件。
+ * 炮塔索敌评分、扇区探测、目标有效性校验、友方保护与弹道遮挡判定组件。
  */
 public final class TurretTargetingEngine {
 
+    private static final double DETECT_VERTICAL_RANGE = 128.0D;
+    private static final double LEASED_TARGET_PENALTY = 32.0D;
+
+    private record ScoredTarget(LivingEntity entity, double score) {
+    }
+
     private TurretTargetingEngine() {
+    }
+
+    /** 扇区 + 全向近感圈探测、智能评分、友伤避让与前 32 候选视线筛选。 */
+    @Nullable
+    public static LivingEntity findTargetInSector(AbstractTurretEntity turret,
+                                                  ServerLevel level,
+                                                  TurretWeaponId weapon,
+                                                  Map<UUID, Long> abandonedTargets) {
+        double sectorR = weapon.sectorRadius * turret.sectorRadiusMultiplier();
+        double detectR = weapon.detectRadius * turret.detectRadiusMultiplier();
+        double r = Math.max(sectorR, detectR);
+
+        double vy = Math.min(r, DETECT_VERTICAL_RANGE);
+        Vec3 selfPos = turret.position();
+        double maxXZ2 = r * r;
+        List<LivingEntity> rawNearby = TurretSpatialCache.queryLiving(
+                level, selfPos.x, selfPos.y, selfPos.z, r, vy);
+        List<LivingEntity> candidates = new ArrayList<>();
+        for (LivingEntity e : rawNearby) {
+            if (!e.isAlive() || e.isSpectator()) continue;
+            double dx = e.getX() - selfPos.x;
+            double dz = e.getZ() - selfPos.z;
+            if (dx * dx + dz * dz > maxXZ2) continue;
+            if (Math.abs(e.getY() - selfPos.y) > vy) continue;
+            if (turret.isHostileToTurretPublic(e)) {
+                candidates.add(e);
+            }
+        }
+
+        boolean smart = turret.hasSmartModule();
+        Player owner = turret.getOwner();
+        double minR = turret.effectiveMinRangePublic(weapon);
+        double maxR = turret.effectiveDamageRangePublic(weapon);
+
+        List<ScoredTarget> scored = new ArrayList<>();
+        long nowTickForAbandon = level.getGameTime();
+        if (!abandonedTargets.isEmpty()) {
+            abandonedTargets.entrySet().removeIf(en -> nowTickForAbandon >= en.getValue());
+        }
+        Vec3 muzzle = turret.muzzlePositionPublic();
+        for (LivingEntity e : candidates) {
+            double d2 = e.distanceToSqr(turret);
+            boolean near = d2 <= detectR * detectR;
+            boolean sector = d2 <= sectorR * sectorR && inSectorFromBase(turret, e, weapon);
+            if (!near && !sector) {
+                continue;
+            }
+            Long abandonUntil = abandonedTargets.get(e.getUUID());
+            if (abandonUntil != null && nowTickForAbandon < abandonUntil) {
+                continue;
+            }
+            double score = smart
+                    ? TurretSmartChip.targetScore(e, selfPos, owner, turret.isAntiAirProfilePublic())
+                    : d2;
+            int blPrio = getBlacklistPriority(turret, e);
+            if (blPrio > 0) {
+                score -= blPrio * 10_000.0D;
+            }
+            if (isLineOfFireBlockedByProtectedFriendly(turret, level, muzzle, e.getEyePosition(), e, 2, 0.0D)) {
+                score += 50_000.0D;
+            }
+            if (smart && turret.getSettings().isNetworkShare()
+                    && TurretFireLease.shouldDeprioritize(level, turret.getUUID(), e)) {
+                score += LEASED_TARGET_PENALTY;
+            }
+            scored.add(new ScoredTarget(e, score));
+        }
+
+        if (scored.isEmpty()) {
+            return null;
+        }
+        scored.sort(Comparator.comparingDouble(t -> t.score));
+
+        LivingEntity bestFireable = null;
+        LivingEntity bestVisibleTrack = null;
+        int losChecked = 0;
+        double blastR = (weapon == TurretWeaponId.ROCKET || turret.getAmmoType().explosive) ? 3.0D : 0.0D;
+        for (ScoredTarget t : scored) {
+            LivingEntity e = t.entity;
+            if (losChecked >= 32) {
+                break;
+            }
+            losChecked++;
+            Vec3 eye = e.getEyePosition();
+            if (!turret.isReachablePitchPublic(weapon, eye)
+                    && !turret.isReachablePitchPublic(weapon, e.getBoundingBox().getCenter())) {
+                continue;
+            }
+            if (!turret.hasClearShotToEntityPublic(level, e, eye)) {
+                continue;
+            }
+            if (isLineOfFireBlockedByProtectedFriendly(turret, level, muzzle, eye, e, 3, blastR)) {
+                continue;
+            }
+            double dist = muzzle.distanceTo(eye);
+            if (dist >= minR && dist <= maxR) {
+                bestFireable = e;
+                break;
+            }
+            if (bestVisibleTrack == null) {
+                bestVisibleTrack = e;
+            }
+        }
+
+        if (smart) {
+            long now = level.getGameTime();
+            List<TurretTargetMark.Mark> marks = new ArrayList<>(scored.size());
+            for (ScoredTarget t : scored) {
+                marks.add(new TurretTargetMark.Mark(t.entity.getUUID(), t.score, now));
+            }
+            TurretTargetMark.mark(turret.getUUID(), marks);
+        }
+
+        return bestFireable != null ? bestFireable : bestVisibleTrack;
+    }
+
+    public static boolean inSectorFromBase(AbstractTurretEntity turret, LivingEntity e, TurretWeaponId weapon) {
+        Vec3 toTarget = e.position().subtract(turret.position()).normalize();
+        double yawRad = Math.toRadians(turret.getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yawRad), 0.0D, Math.cos(yawRad)).normalize();
+        Vec3 toFlat = new Vec3(toTarget.x, 0.0D, toTarget.z);
+        if (toFlat.lengthSqr() < 1e-6D) {
+            return true;
+        }
+        return forward.dot(toFlat.normalize())
+                >= Math.cos(Math.toRadians(weapon.sectorHalfAngleDeg));
+    }
+
+    public static boolean isTargetValid(AbstractTurretEntity turret, LivingEntity e, TurretWeaponId weapon) {
+        if (!e.isAlive() || e.isSpectator()) {
+            return false;
+        }
+        if (!turret.isHostileToTurretPublic(e)) {
+            return false;
+        }
+        double d2 = e.distanceToSqr(turret);
+        double far = Math.max(
+                weapon.sectorRadius * turret.sectorRadiusMultiplier(),
+                weapon.detectRadius * turret.detectRadiusMultiplier());
+        return d2 <= far * far;
     }
 
     public static boolean shouldPreferCoalBallFor(AbstractTurretEntity turret, @Nullable LivingEntity target) {

@@ -9,6 +9,7 @@ import com.fib.fib.miscellaneous.turret.TurretItems;
 import com.fib.fib.miscellaneous.turret.TurretState;
 import com.fib.fib.miscellaneous.turret.TurretTargetMark;
 import com.fib.fib.miscellaneous.turret.TurretWeaponId;
+import com.fib.fib.miscellaneous.turret.module.TurretEnergyAmmoModule;
 import com.fib.fib.miscellaneous.turret.module.TurretGoggleFormatter;
 import com.fib.fib.miscellaneous.turret.module.TurretHeatController;
 import com.fib.fib.miscellaneous.turret.module.TurretManualControlModule;
@@ -1039,35 +1040,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     }
 
     private void drawPowerFromNeighbors(ServerLevel level) {
-        if (this.energy.getEnergyStored() >= energyCapacity()) {
-            return;
-        }
-        BlockPos center = this.blockPosition();
-        int r = POWER_SCAN_RADIUS;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -1, -r), center.offset(r, 1, r))) {
-            if (this.energy.getEnergyStored() >= energyCapacity()) {
-                return;
-            }
-            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-            if (be == null) {
-                continue;
-            }
-            be.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY,
-                    null).ifPresent(src -> {
-                if (!src.canExtract() || src.getEnergyStored() <= 0) {
-                    return;
-                }
-                int want = Math.min(ENERGY_RECEIVE, energyCapacity() - this.energy.getEnergyStored());
-                int got = src.extractEnergy(want, true);
-                if (got <= 0) {
-                    return;
-                }
-                int accepted = this.energy.receiveEnergy(got, false);
-                if (accepted > 0) {
-                    src.extractEnergy(accepted, false);
-                }
-            });
-        }
+        TurretEnergyAmmoModule.drawPowerFromNeighbors(this, level, POWER_SCAN_RADIUS, ENERGY_RECEIVE);
     }
 
     /**
@@ -1123,72 +1096,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * @return 实际搬运的格数（0 = 没找到可用弹药）
      */
     private int pullAmmoFromNeighbors(ServerLevel level) {
-        int movedCells = 0;
-        BlockPos center = this.blockPosition();
-        int r = POWER_SCAN_RADIUS;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -1, -r), center.offset(r, 1, r))) {
-            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-            if (be == null) {
-                continue;
-            }
-            var cap = be.getCapability(
-                    net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null);
-            if (cap.isPresent()) {
-                movedCells += pullFromHandler(cap.orElse(null));
-            }
-            if (movedCells >= SLOT_AMMO_COUNT) {
-                break;
-            }
-        }
-        return movedCells;
-    }
-
-    /** 从某个物品处理器里搬弹药。 */
-    private int pullFromHandler(net.minecraftforge.items.IItemHandler src) {
-        if (src == null) {
-            return 0;
-        }
-        int moved = 0;
-        int slots = this.inventory.getSlots();
-        for (int si = 0; si < src.getSlots(); si++) {
-            var stack = src.getStackInSlot(si);
-            if (stack.isEmpty() || !TurretItems.isAmmoFor(stack, getWeaponId())) {
-                continue;
-            }
-            // 找一个能放的同种弹药槽（空的，或同物品且未满）
-            for (int di = SLOT_AMMO_START; di < slots; di++) {
-                var dst = this.inventory.getStackInSlot(di);
-                if (!dst.isEmpty() && !net.minecraft.world.item.ItemStack.isSameItemSameTags(dst, stack)) {
-                    continue;
-                }
-                int slotLimit = com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(stack)
-                        ? stack.getMaxStackSize()
-                        : AMMO_STACK_LIMIT;
-                int room = dst.isEmpty() ? slotLimit : slotLimit - dst.getCount();
-                if (room <= 0) {
-                    continue;
-                }
-                int take = Math.min(room, stack.getCount());
-                var extracted = src.extractItem(si, take, true);
-                if (extracted.isEmpty()) {
-                    continue;
-                }
-                var real = src.extractItem(si, extracted.getCount(), false);
-                if (real.isEmpty()) {
-                    continue;
-                }
-                if (dst.isEmpty()) {
-                    this.inventory.setStackInSlot(di, real);
-                } else {
-                    var copy = dst.copy();
-                    copy.grow(real.getCount());
-                    this.inventory.setStackInSlot(di, copy);
-                }
-                moved++;
-                break;
-            }
-        }
-        return moved;
+        return TurretEnergyAmmoModule.pullAmmoFromNeighbors(this, level, POWER_SCAN_RADIUS);
     }
 
     /**
@@ -2317,181 +2225,18 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * <p>另外，<b>近感圈是全向的</b>，任何方向 20 格内都能发现——这条保证绕后也不瞎。</p>
      */
     private LivingEntity findTargetInSector(ServerLevel level, TurretWeaponId weapon) {
-        // 应用模块修正（智能模块 / 热成像）
-        double sectorR = weapon.sectorRadius * sectorRadiusMultiplier();
-        double detectR = weapon.detectRadius * detectRadiusMultiplier();
-        double r = Math.max(sectorR, detectR);
-
-        // 【垂直裁剪】地狱火的探测半径是 144 格，若用 inflate(r, r, r)
-        // 就是一个 288³ 的立方体查询 —— 实体密集时会明显掉 tick。
-        //
-        // 垂直方向单独限制到 ±DETECT_VERTICAL_RANGE：
-        // 地面目标不需要那么高的盒子，而防空目标（幻翼/恶魂/飞行怪）
-        // 也很少悬在 128 格以上的正上方。这是一个「几乎不丢目标、但省很多」的折中。
-        double vy = Math.min(r, DETECT_VERTICAL_RANGE);
-        Vec3 selfPos = this.position();
-        double maxXZ2 = r * r;
-        List<LivingEntity> rawNearby = com.fib.fib.miscellaneous.turret.TurretSpatialCache.queryLiving(
-                level, selfPos.x, selfPos.y, selfPos.z, r, vy);
-        List<LivingEntity> candidates = new java.util.ArrayList<>();
-        for (LivingEntity e : rawNearby) {
-            if (!e.isAlive() || e.isSpectator()) continue;
-            double dx = e.getX() - selfPos.x;
-            double dz = e.getZ() - selfPos.z;
-            if (dx * dx + dz * dz > maxXZ2) continue;
-            if (Math.abs(e.getY() - selfPos.y) > vy) continue;
-            if (isHostileToTurret(e)) {
-                candidates.add(e);
-            }
-        }
-
-        // 智能芯片启用「攻击玩家者优先 / 灾厄优先 / 残血补刀」的评分
-        boolean smart = hasSmartModule();
-        Player owner = getOwner();
-        Vec3 pos = this.position();
-        double minR = effectiveMinRange(weapon);
-        double maxR = effectiveDamageRange(weapon);
-        double minR2 = minR * minR;
-        double maxR2 = maxR * maxR;
-
-        java.util.List<ScoredTarget> scored = new java.util.ArrayList<>();
-        long nowTickForAbandon = level.getGameTime();
-        if (!this.abandonedTargets.isEmpty()) {
-            this.abandonedTargets.entrySet().removeIf(en -> nowTickForAbandon >= en.getValue());
-        }
-        for (LivingEntity e : candidates) {
-            double d2 = e.distanceToSqr(this);
-            boolean near = d2 <= detectR * detectR;
-            boolean sector = d2 <= sectorR * sectorR && inSectorFromBase(e, weapon);
-            if (!near && !sector) {
-                continue;
-            }
-            if (isAbandonedRecently(e, nowTickForAbandon)) {
-                continue;
-            }
-            double score = smart
-                    ? TurretSmartChip.targetScore(e, pos, owner, isAntiAirProfile())
-                    : d2;
-            int blPrio = getBlacklistPriority(e);
-            if (blPrio > 0) {
-                score -= blPrio * 10_000.0D;
-            }
-            if (isLineOfFireBlockedByProtectedFriendly(level, muzzlePosition(), e.getEyePosition(), e, 2, 0.0D)) {
-                score += 50_000.0D;
-            }
-            if (smart && this.settings.isNetworkShare()
-                    && TurretFireLease.shouldDeprioritize(level, this.getUUID(), e)) {
-                score += LEASED_TARGET_PENALTY;
-            }
-            scored.add(new ScoredTarget(e, score));
-        }
-
-        if (scored.isEmpty()) {
-            return null;
-        }
-        scored.sort(java.util.Comparator.comparingDouble(t -> t.score));
-
-        // 优先挑选「在有效射程内、俯仰可达且视线通畅」的最高优先级目标（最多对前 32 个高优候选做校验）
-        LivingEntity bestFireable = null;
-        LivingEntity bestVisibleTrack = null;
-        int losChecked = 0;
-        for (ScoredTarget t : scored) {
-            LivingEntity e = t.entity;
-            if (losChecked >= 32) {
-                break;
-            }
-            losChecked++;
-            Vec3 eye = e.getEyePosition();
-            if (!isReachablePitch(weapon, eye) && !isReachablePitch(weapon, e.getBoundingBox().getCenter())) {
-                continue;
-            }
-            if (!hasClearShotToEntity(level, e, eye)) {
-                continue;
-            }
-            double blastR = (weapon == TurretWeaponId.ROCKET || getAmmoType().explosive) ? 3.0D : 0.0D;
-            if (isLineOfFireBlockedByProtectedFriendly(level, muzzlePosition(), eye, e, 3, blastR)) {
-                continue;
-            }
-            double dist = muzzlePosition().distanceTo(eye);
-            if (dist >= minR && dist <= maxR) {
-                bestFireable = e;
-                break;
-            }
-            if (bestVisibleTrack == null) {
-                bestVisibleTrack = e;
-            }
-        }
-
-        if (smart) {
-            long now = level.getGameTime();
-            java.util.List<TurretTargetMark.Mark> marks = new java.util.ArrayList<>(scored.size());
-            for (ScoredTarget t : scored) {
-                marks.add(new TurretTargetMark.Mark(t.entity.getUUID(), t.score, now));
-            }
-            TurretTargetMark.mark(this.getUUID(), marks);
-        }
-
-        // 彻底杜绝锁定被实心墙挡死或处于俯仰死区的不可达目标
-        return bestFireable != null ? bestFireable : bestVisibleTrack;
-    }
-
-    /** 探测时允许的最大垂直高度差（格）。见 {@link #findTargetInSector} 的垂直裁剪说明。 */
-    private static final double DETECT_VERTICAL_RANGE = 128.0D;
-
-    /**
-     * 被其他炮塔租走的目标的<b>评分惩罚</b>（等价于「看起来远了多少格」）。
-     *
-     * <p>取 32：足以让本塔在还有别的目标时优先选别人，
-     * 又不会大到「宁可发呆也不打」—— 没有别的目标时它依然是候选。
-     * 这就是「低优先级 ≠ 不能攻击」的落地方式。</p>
-     */
-    private static final double LEASED_TARGET_PENALTY = 32.0D;
-
-    /** 带评分的候选目标（扫描中间产物）。 */
-    private record ScoredTarget(LivingEntity entity, double score) {
+        return TurretTargetingEngine.findTargetInSector(this, level, weapon, this.abandonedTargets);
     }
 
     /**
      * 目标是否在「以底座朝向为中心」的远视锥内。
-     *
-     * <p>用 {@code getYRot()}（底座朝向，放置时固定）而不是 {@code aimYaw}
-     * （扫视中的临时角度），否则发现目标会依赖扫视运气。</p>
      */
     private boolean inSectorFromBase(LivingEntity e, TurretWeaponId weapon) {
-        Vec3 toTarget = e.position().subtract(this.position()).normalize();
-        // 底座朝向的水平前向量（水平面，忽略俯仰）
-        double yawRad = Math.toRadians(this.getYRot());
-        Vec3 forward = new Vec3(-Math.sin(yawRad), 0.0D, Math.cos(yawRad)).normalize();
-        Vec3 toFlat = new Vec3(toTarget.x, 0.0D, toTarget.z);
-        if (toFlat.lengthSqr() < 1e-6D) {
-            return true;   // 正上/正下方，算在圈内
-        }
-        return forward.dot(toFlat.normalize())
-                >= Math.cos(Math.toRadians(weapon.sectorHalfAngleDeg));
+        return TurretTargetingEngine.inSectorFromBase(this, e, weapon);
     }
 
     private boolean isTargetValid(LivingEntity e, TurretWeaponId weapon) {
-        if (!e.isAlive() || e.isSpectator()) {
-            return false;
-        }
-        if (!isHostileToTurret(e)) {
-            return false;
-        }
-        double d2 = e.distanceToSqr(this);
-        // 【必须乘倍率】findTargetInSector() 在探测时乘了 sectorRadiusMultiplier() /
-        // detectRadiusMultiplier()（地狱火是 ×3），但旧校验这里漏乘 ——
-        // 于是「放大后的范围内刚发现的目标，下一 tick 立刻超距失效」，
-        // 表现为炮塔反复锁定又反复丢失、几乎不开火。
-        //
-        // 【有意与 AABB 不同】这里用**完整球距离**，不套用
-        // findTargetInSector 里的垂直裁剪（DETECT_VERTICAL_RANGE）。
-        // 原因：那个裁剪只是为了让 AABB 查询别太贵；
-        // 而「已经锁定的高空目标」不该因为查询优化而被丢掉 ——
-        // 防空炮追着正上方爬升的幻翼继续打，才是期望行为。
-        double far = Math.max(
-                weapon.sectorRadius * sectorRadiusMultiplier(),
-                weapon.detectRadius * detectRadiusMultiplier());
-        return d2 <= far * far;
+        return TurretTargetingEngine.isTargetValid(this, e, weapon);
     }
 
     /**
@@ -3009,14 +2754,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     }
 
     protected boolean hasAllTypeCreativeBox() {
-        int slots = this.inventory.getSlots();
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack s = this.inventory.getStackInSlot(i);
-            if (!s.isEmpty() && com.fib.fib.miscellaneous.turret.TurretAmmoBox.isAllTypeCreative(s)) {
-                return true;
-            }
-        }
-        return false;
+        return TurretEnergyAmmoModule.hasAllTypeCreativeBox(this.inventory);
     }
 
     /** 手动模式发射煤球弹（向相机准星落点汇聚，消除枪口视差偏移）。 */
@@ -3074,6 +2812,12 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     public double effectiveDamageRangePublic(TurretWeaponId weapon) { return effectiveDamageRange(weapon); }
     public int energyCapacityPublic() { return energyCapacity(); }
     public String weaponSummaryPublic(TurretWeaponId w, boolean hasWeapon) { return weaponSummary(w, hasWeapon); }
+    public double effectiveMinRangePublic(TurretWeaponId weapon) { return effectiveMinRange(weapon); }
+    public boolean isAntiAirProfilePublic() { return isAntiAirProfile(); }
+    public boolean isReachablePitchPublic(TurretWeaponId weapon, Vec3 aimPoint) { return isReachablePitch(weapon, aimPoint); }
+    public boolean hasClearShotToEntityPublic(ServerLevel level, LivingEntity target, Vec3 aimPoint) {
+        return hasClearShotToEntity(level, target, aimPoint);
+    }
 
     /** 黑名单玩家 UUID。 */
     private final java.util.Set<java.util.UUID> playerBlacklist = new java.util.HashSet<>();
@@ -3288,57 +3032,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 于是出现「扣了 308、却打出一颗煤球」或者反过来的错配。</p>
      */
     protected boolean consumeAmmo(ServerLevel level, boolean preferCoalBall) {
-        // 用 handler 的实际槽数（getSlots）而不是常量 ——
-        // 旧存档里的实体 handler 仍是旧尺寸（18），用常量会越界崩服。
-        int slots = this.inventory.getSlots();
-
-        if (preferCoalBall) {
-            // ---------- 优先：煤球弹盒 ----------
-            for (int i = SLOT_AMMO_START; i < slots; i++) {
-                ItemStack stack = this.inventory.getStackInSlot(i);
-                if (!stack.isEmpty()
-                        && com.fib.fib.miscellaneous.turret.TurretAmmoBox.isCoalBallBox(stack)
-                        && com.fib.fib.miscellaneous.turret.TurretAmmoBox
-                                .consumeOne(level, stack)) {
-                    return true;
-                }
-            }
-            // ---------- 其次：散装的煤球弹物品 ----------
-            for (int i = SLOT_AMMO_START; i < slots; i++) {
-                ItemStack ammo = this.inventory.getStackInSlot(i);
-                if (TurretItems.isCoalBall(ammo)) {
-                    ItemStack copy = ammo.copy();
-                    copy.shrink(1);
-                    this.inventory.setStackInSlot(i, copy.isEmpty() ? ItemStack.EMPTY : copy);
-                    return true;
-                }
-            }
-            // 煤球弹用完了 → 继续往下走，回落到常规弹药
-        }
-
-        // 第一遍：优先弹药盒（一盒抵多格，节省空间）
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack stack = this.inventory.getStackInSlot(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBoxFor(stack, getWeaponId())
-                    && com.fib.fib.miscellaneous.turret.TurretAmmoBox.consumeOne(level, stack)) {
-                return true;
-            }
-        }
-        // 第二遍：普通弹药（每发消耗 1 个物品）
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack ammo = this.inventory.getStackInSlot(i);
-            // 只吃当前武器对应的 TACZ 弹药，避免把任意物品当子弹消耗
-            if (!ammo.isEmpty() && TurretItems.isAmmoFor(ammo, getWeaponId())) {
-                ItemStack copy = ammo.copy();
-                copy.shrink(1);
-                this.inventory.setStackInSlot(i, copy.isEmpty() ? ItemStack.EMPTY : copy);
-                return true;
-            }
-        }
-        return false;
+        return TurretEnergyAmmoModule.consumeAmmo(this.inventory, getWeaponId(), level, preferCoalBall);
     }
 
     /**
@@ -3352,46 +3046,14 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 弹药槽里是否还有当前武器能用的弹药。 */
     public boolean hasAmmo() {
-        int slots = this.inventory.getSlots();
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack ammo = this.inventory.getStackInSlot(i);
-            if (ammo.isEmpty()) {
-                continue;
-            }
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBoxFor(ammo, getWeaponId())
-                    && com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(ammo)) {
-                return true;
-            }
-            if (TurretItems.isAmmoFor(ammo, getWeaponId())) {
-                return true;
-            }
-        }
-        return false;
+        return TurretEnergyAmmoModule.hasAmmo(this.inventory, getWeaponId());
     }
 
     /**
-     * 弹药槽里当前武器可用弹药的总发数。
-     *
-     * <p>同时统计<b>弹药盒</b>：旧实现只数普通弹药物品，
-     * 放进万能无限盒后仍然显示「弹药 0」并让玩家以为装填失败。</p>
+     * 弹药槽里当前武器可用弹药的总发数（含弹药盒）。
      */
     public int ammoCount() {
-        int n = 0;
-        int slots = this.inventory.getSlots();
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack ammo = this.inventory.getStackInSlot(i);
-            if (ammo.isEmpty()) {
-                continue;
-            }
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBoxFor(ammo, getWeaponId())) {
-                n += com.fib.fib.miscellaneous.turret.TurretAmmoBox.count(ammo);
-                continue;
-            }
-            if (TurretItems.isAmmoFor(ammo, getWeaponId())) {
-                n += ammo.getCount();
-            }
-        }
-        return n;
+        return TurretEnergyAmmoModule.ammoCount(this.inventory, getWeaponId());
     }
 
     /**
@@ -3411,114 +3073,19 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         String label = ammoLabelOfSlots();
         this.entityData.set(DATA_AMMO_LABEL, label == null ? "" : label);
         this.entityData.set(DATA_AMMO_MOD, getAmmoType().ordinal());
-
-        int[] rCounts = new int[4];
-        String[] rIds = new String[]{"", "", "", ""};
-        int slots = this.inventory.getSlots();
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack s = this.inventory.getStackInSlot(i);
-            if (s.isEmpty()) continue;
-            var rk = classifyRocketItem(s);
-            if (rk != null) {
-                int idx = rk.ordinal();
-                if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(s)) {
-                    rCounts[idx] += com.fib.fib.miscellaneous.turret.TurretAmmoBox.isInfinite(s)
-                            ? 999 : com.fib.fib.miscellaneous.turret.TurretAmmoBox.count(s);
-                } else {
-                    rCounts[idx] += s.getCount();
-                }
-                if (rIds[idx].isEmpty()) {
-                    var key = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(s.getItem());
-                    if (key != null) rIds[idx] = key.toString();
-                }
-            }
-        }
-        String sync = rCounts[0] + "," + rCounts[1] + "," + rCounts[2] + "," + rCounts[3]
-                + "|" + rIds[0] + "|" + rIds[1] + "|" + rIds[2] + "|" + rIds[3];
-        this.entityData.set(DATA_ROCKET_SYNC, sync);
+        this.entityData.set(DATA_ROCKET_SYNC, TurretEnergyAmmoModule.buildRocketSyncString(this.inventory));
     }
 
     /** 从炮塔弹药槽消耗 1 发指定类型的火箭弹（支持 TACZ 散弹、TACZ 弹药盒与原版/模组火箭物品）。 */
     private boolean consumeRocketFromInventory(ServerLevel sl,
                                                com.fib.fib.miscellaneous.turret.TurretRocketKind targetKind,
                                                boolean exactOnly) {
-        int slots = this.inventory.getSlots();
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack s = this.inventory.getStackInSlot(i);
-            if (s.isEmpty()) continue;
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(s)) {
-                if (!com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(s)) continue;
-                boolean match = com.fib.fib.miscellaneous.turret.TurretAmmoBox.isAllTypeCreative(s)
-                        || classifyRocketItem(s) == targetKind
-                        || (!exactOnly && com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBoxFor(s, TurretWeaponId.ROCKET));
-                if (match && com.fib.fib.miscellaneous.turret.TurretAmmoBox.consumeOne(sl, s)) {
-                    this.inventory.setStackInSlot(i, s);
-                    return true;
-                }
-                continue;
-            }
-            var rk = classifyRocketItem(s);
-            if (rk == targetKind || (!exactOnly && TurretItems.isAmmoFor(s, TurretWeaponId.ROCKET))) {
-                s.shrink(1);
-                this.inventory.setStackInSlot(i, s);
-                return true;
-            }
-        }
-        return false;
+        return TurretEnergyAmmoModule.consumeRocketFromInventory(this.inventory, sl, targetKind, exactOnly);
     }
 
     @javax.annotation.Nullable
     public static com.fib.fib.miscellaneous.turret.TurretRocketKind classifyRocketItem(ItemStack s) {
-        if (s.isEmpty()) return null;
-        var directRocket = TurretItems.rocketKindOf(s);
-        if (directRocket != null) return directRocket;
-        // 1. 优先识别 TACZ 弹药盒 / TACZ 散装弹药的 NBT AmmoId
-        String ammoId = null;
-        if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(s)) {
-            if (!com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(s)) return null;
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isAllTypeCreative(s)) {
-                return com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE;
-            }
-            ammoId = com.fib.fib.miscellaneous.turret.TurretAmmoBox.ammoIdOf(s);
-        } else if (s.hasTag() && s.getTag().contains("AmmoId")) {
-            ammoId = s.getTag().getString("AmmoId");
-        }
-        if (ammoId != null && !ammoId.isEmpty()) {
-            String low = ammoId.toLowerCase(java.util.Locale.ROOT);
-            if (low.contains("flare")) return com.fib.fib.miscellaneous.turret.TurretRocketKind.FLARE;
-            if (low.contains("cryo") || low.contains("freeze") || low.contains("ice")) return com.fib.fib.miscellaneous.turret.TurretRocketKind.CRYO;
-            if (low.contains("hellfire") || low.contains("thermite")) return com.fib.fib.miscellaneous.turret.TurretRocketKind.HELLFIRE;
-            String cfgRocket = com.fib.fib.miscellaneous.turret.TurretConfig.ammoIdString(TurretWeaponId.ROCKET)
-                    .toLowerCase(java.util.Locale.ROOT);
-            if (low.equals(cfgRocket) || low.contains("rpg") || low.contains("rocket")) {
-                return com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE;
-            }
-        }
-        if (TurretItems.isAmmoFor(s, TurretWeaponId.ROCKET)) {
-            return com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE;
-        }
-        // 0. 优先精准识别本模组独立特种火箭弹物品
-        var directKind = TurretItems.rocketKindOf(s);
-        if (directKind != null) {
-            return directKind;
-        }
-        // 2. 回落按物品注册 ID 分类（不再误把原版火把/萤石/火焰弹/雪球当作特种火箭弹）
-        var key = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(s.getItem());
-        if (key == null) return null;
-        String path = key.getPath().toLowerCase(java.util.Locale.ROOT);
-        if (path.equals("flare_rocket")) {
-            return com.fib.fib.miscellaneous.turret.TurretRocketKind.FLARE;
-        }
-        if (path.equals("cryo_rocket")) {
-            return com.fib.fib.miscellaneous.turret.TurretRocketKind.CRYO;
-        }
-        if (path.equals("hellfire_rocket")) {
-            return com.fib.fib.miscellaneous.turret.TurretRocketKind.HELLFIRE;
-        }
-        if (path.contains("rpg_rocket") || path.equals("rocket")) {
-            return com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE;
-        }
-        return null;
+        return TurretEnergyAmmoModule.classifyRocketItem(s);
     }
 
     /** 客户端读取同步后的子弹改造弹种。 */
@@ -3531,49 +3098,12 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 客户端读取背包内对应火箭弹种类的余量（0 表示未装入背包，回落内置弹仓）。 */
     public int syncedRocketBagCount(com.fib.fib.miscellaneous.turret.TurretRocketKind kind) {
-        String raw = this.entityData.get(DATA_ROCKET_SYNC);
-        if (raw == null || raw.isEmpty()) return 0;
-        String[] parts = raw.split("\\|", -1);
-        if (parts.length < 1) return 0;
-        String[] counts = parts[0].split(",");
-        int idx = kind.ordinal();
-        if (idx < counts.length) {
-            try { return Integer.parseInt(counts[idx]); } catch (NumberFormatException ignored) {}
-        }
-        return 0;
+        return TurretEnergyAmmoModule.parseRocketBagCount(this.entityData.get(DATA_ROCKET_SYNC), kind);
     }
 
     /** 客户端读取对应火箭弹种类的物品图标（优先背包内实际物品）。 */
     public ItemStack syncedRocketIconStack(com.fib.fib.miscellaneous.turret.TurretRocketKind kind) {
-        String raw = this.entityData.get(DATA_ROCKET_SYNC);
-        if (raw != null && !raw.isEmpty()) {
-            String[] parts = raw.split("\\|", -1);
-            int idIdx = 1 + kind.ordinal();
-            if (idIdx < parts.length && !parts[idIdx].isEmpty()) {
-                var rl = net.minecraft.resources.ResourceLocation.tryParse(parts[idIdx]);
-                if (rl != null && net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(rl)) {
-                    var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(rl);
-                    if (item != null) return new ItemStack(item);
-                }
-            }
-        }
-        String fallbackId = switch (kind) {
-            case STANDARD_HE -> "tacz:rpg_rocket";
-            case HELLFIRE -> "fib_mod:hellfire_rocket";
-            case FLARE -> "fib_mod:flare_rocket";
-            case CRYO -> "fib_mod:cryo_rocket";
-        };
-        var rl = net.minecraft.resources.ResourceLocation.tryParse(fallbackId);
-        if (rl != null && net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(rl)) {
-            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(rl);
-            if (item != null) return new ItemStack(item);
-        }
-        return new ItemStack(switch (kind) {
-            case STANDARD_HE -> net.minecraft.world.item.Items.TNT;
-            case HELLFIRE -> net.minecraft.world.item.Items.FIRE_CHARGE;
-            case FLARE -> net.minecraft.world.item.Items.FIREWORK_ROCKET;
-            case CRYO -> net.minecraft.world.item.Items.BLUE_ICE;
-        });
+        return TurretEnergyAmmoModule.resolveRocketIconStack(this.entityData.get(DATA_ROCKET_SYNC), kind);
     }
 
     /**
@@ -3595,40 +3125,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 计算弹药槽的实际弹种标签（服务端）。 */
     private String ammoLabelOfSlots() {
-        int slots = this.inventory.getSlots();
-        // 煤球弹优先 —— 它是特殊弹种，玩家最需要看到这个提示
-        if (TurretItems.hasCoalBall(this.inventory, SLOT_AMMO_START)) {
-            return "煤球弹";
-        }
-        for (int i = SLOT_AMMO_START; i < slots; i++) {
-            ItemStack s = this.inventory.getStackInSlot(i);
-            if (s.isEmpty()) {
-                continue;
-            }
-            // 弹药盒：空盒跳过，非空盒显示它装的口径
-            if (com.fib.fib.miscellaneous.turret.TurretAmmoBox.isBox(s)) {
-                if (!com.fib.fib.miscellaneous.turret.TurretAmmoBox.hasUsableAmmo(s)) {
-                    continue;
-                }
-                String id = com.fib.fib.miscellaneous.turret.TurretAmmoBox.ammoIdOf(s);
-                return id == null ? "弹药盒" : id;
-            }
-            // 普通弹药：显示它的 TACZ 口径 id
-            try {
-                var ammo = com.tacz.guns.api.item.IAmmo.getIAmmoOrNull(s);
-                if (ammo != null) {
-                    var id = ammo.getAmmoId(s);
-                    if (id != null) {
-                        return id.toString();
-                    }
-                }
-            } catch (Throwable ignored) {
-                // TACZ 异常：回落到物品名
-            }
-            return s.getHoverName().getString();
-        }
-        // SynchedEntityData 的 STRING 序列化器不允许 null（writeUtf 会直接 NPE），空槽返回空串
-        return "";
+        return TurretEnergyAmmoModule.ammoLabelOfSlots(this.inventory);
     }
 
     // ==================================================================
