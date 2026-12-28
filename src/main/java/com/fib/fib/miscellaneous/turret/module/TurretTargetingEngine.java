@@ -11,6 +11,10 @@ import com.fib.fib.miscellaneous.turret.TurretWeaponId;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +33,8 @@ public final class TurretTargetingEngine {
 
     private static final double DETECT_VERTICAL_RANGE = 128.0D;
     private static final double LEASED_TARGET_PENALTY = 32.0D;
+    /** 「贴近放置者」的判定半径（格）。6 格 ≈ 近战距离的两倍。 */
+    private static final double ATTACKING_OWNER_RANGE = 6.0D;
 
     private record ScoredTarget(LivingEntity entity, double score) {
     }
@@ -252,5 +258,77 @@ public final class TurretTargetingEngine {
             }
         }
         return false;
+    }
+
+    /** 判定目标是否正在攻击、刚伤害过或贴近炮塔放置者。 */
+    public static boolean isAttackingOwner(AbstractTurretEntity turret, LivingEntity e) {
+        Player owner = turret.getOwner();
+        if (owner == null || !owner.isAlive()) {
+            return false;
+        }
+        if (!(e instanceof Mob mob)) {
+            return false;
+        }
+        LivingEntity tgt = mob.getTarget();
+        if (tgt != null && tgt.getUUID().equals(owner.getUUID())) {
+            return true;
+        }
+        LivingEntity attacker = owner.getLastHurtByMob();
+        if (attacker != null && attacker.getUUID().equals(mob.getUUID())) {
+            return true;
+        }
+        if (mob.distanceToSqr(owner) <= ATTACKING_OWNER_RANGE * ATTACKING_OWNER_RANGE) {
+            return mob instanceof Enemy || mob instanceof Monster;
+        }
+        return false;
+    }
+
+    /** 炮塔敌对判定（投掷物优先 → 可击杀检查 → 苦力怕豁免 → 电台/本地规则树仲裁 → 黑白名单 → IFF → 护主 → 敌对生物）。 */
+    public static boolean isHostileToTurret(AbstractTurretEntity turret, Entity e) {
+        // 敌方投掷物（核弹/肉瘤榴弹）最高优先级，绕过血量检查
+        if (e instanceof LivingEntity le && TurretSmartChip.isHostileProjectile(le)) {
+            return true;
+        }
+        // 排除不可击杀部位与技术实体
+        if (e instanceof LivingEntity le0 && !TurretSmartChip.isKillableTarget(le0)) {
+            return false;
+        }
+        // 苦力怕不攻击
+        if (e instanceof Creeper) {
+            return false;
+        }
+        // v4 电台总表 + 5 档名单策略仲裁
+        if (turret.level() instanceof ServerLevel sl) {
+            TurretRuleTree radioMaster = TurretNetworkSyncModule.resolveRadioMasterTree(turret, sl);
+            var decision = TurretRuleTree.evaluateWithPolicy(
+                    e, turret.getListPolicy(), radioMaster, turret.getRuleTree());
+            if (decision == TurretRuleTree.PolicyDecision.FORCE_ATTACK) {
+                return true;
+            }
+            if (decision == TurretRuleTree.PolicyDecision.FORCE_IGNORE) {
+                return false;
+            }
+        }
+        // 黑名单玩家
+        if (e instanceof Player p) {
+            return turret.isPlayerBlacklisted(p);
+        }
+        // 实体类型黑白名单（黑名单优先于白名单）
+        if (turret.isEntityBlacklisted(e)) {
+            return true;
+        }
+        if (turret.isEntityWhitelisted(e)) {
+            return false;
+        }
+        // IFF 友方白名单（需智能芯片）
+        if (turret.hasSmartModule() && e instanceof LivingEntity le && TurretSmartChip.isFriendly(le)) {
+            return false;
+        }
+        // 正在攻击放置者
+        if (e instanceof LivingEntity le2 && turret.isAttackingOwnerPublic(le2)) {
+            return true;
+        }
+        // 敌对生物兜底
+        return e instanceof Enemy || e instanceof Monster;
     }
 }

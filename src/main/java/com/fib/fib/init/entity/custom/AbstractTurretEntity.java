@@ -9,6 +9,8 @@ import com.fib.fib.miscellaneous.turret.TurretItems;
 import com.fib.fib.miscellaneous.turret.TurretState;
 import com.fib.fib.miscellaneous.turret.TurretTargetMark;
 import com.fib.fib.miscellaneous.turret.TurretWeaponId;
+import com.fib.fib.miscellaneous.turret.module.TurretBallisticsModule;
+import com.fib.fib.miscellaneous.turret.module.TurretCombatController;
 import com.fib.fib.miscellaneous.turret.module.TurretEnergyAmmoModule;
 import com.fib.fib.miscellaneous.turret.module.TurretGoggleFormatter;
 import com.fib.fib.miscellaneous.turret.module.TurretHeatController;
@@ -176,7 +178,6 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      *
      * <p>5 tick = 0.25 秒，既保证及时响应，又不会每 tick 做 AABB 查询。</p>
      */
-    private static final int SECTOR_POLL_TICKS = 5;
 
     /** 过热冷却速度（每秒回落量，百分比）。 */
     private static final float HEAT_COOL_PER_TICK = 0.6F;
@@ -346,8 +347,10 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     private float aimPitch;
 
     /** 待机扫视。 */
-    private int sweepTimer;
-    private float sweepTargetYaw;
+    /** 战斗状态机与目标切换控制器（仅运行时状态，不参与 NBT 持久化）。 */
+    private final TurretCombatController combatController = new TurretCombatController();
+    /** 弹道提前量、速度滤波与视线几何模块（仅运行时状态，不参与 NBT 持久化）。 */
+    private final TurretBallisticsModule ballistics = new TurretBallisticsModule();
 
     /** 开火节流。 */
     private int fireCooldown;
@@ -373,11 +376,6 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     private java.util.UUID ownerUUID;
 
     /** 目标真实位移速度追踪器（EMA 平滑，抵消 MC 地面摩擦与伪重力对 getDeltaMovement 的畸变）。 */
-    private java.util.UUID trackedVelTargetId;
-    private Vec3 trackedVelLastPos;
-    private Vec3 trackedVelEma = Vec3.ZERO;
-    private int trackedVelSamples;
-    private int trackedVelLastTick = -1;
 
     /** 当前血量（服务端权威）。初值在构造函数里按 {@link #baseMaxHealth()} 设定。 */
     private float health;
@@ -947,7 +945,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             TurretFireLease.release(this.getUUID(), this.target);
             this.target = null;
             // 换目标了，「打不了」计时归零（那是针对上一个目标的）
-            this.unfireableTicks = 0;
+            this.combatController.resetUnfireableTicks();
 
             // 【提前标记】立刻从预标记表取下一个目标，
             // 而不是等到下个 tick 才重新扫描。
@@ -1160,491 +1158,75 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 开销可控（一次 AABB 查询），而可靠性大幅提升。</p>
      */
     private void tickIdleSweep(ServerLevel level, TurretWeaponId weapon) {
-        setState(TurretState.IDLE);
-
-        if (this.sweepTimer <= 0) {
-            // 挑一个新朝向：在 ±90° 内随机
-            float delta = (this.random.nextFloat() * 2.0F - 1.0F) * 90.0F;
-            this.sweepTargetYaw = this.aimYaw + delta;
-            this.sweepTimer = 40 + this.random.nextInt(60);   // 2~5 s
-        }
-        this.sweepTimer--;
-
-        // 限速转向（用吸附版，避免在目标角附近抖动）
-        this.aimYaw = snapOrApproachAngle(this.aimYaw, this.sweepTargetYaw, effectiveYawSpeed());
-        // 待机时缓慢回正俯仰
-        this.aimPitch = snapOrApproach(this.aimPitch, 0.0F, effectiveYawSpeed());
-        pushAimToClient();
-
-        // 定期检测：不再依赖「恰好到位」
-        if (this.tickCount % SECTOR_POLL_TICKS == 0) {
-            LivingEntity found = findTargetInSector(level, weapon);
-            if (found != null) {
-                this.target = found;
-                // 立刻打断扫视
-                this.sweepTimer = 0;
-            }
-        }
+        this.combatController.tickIdleSweep(this, level, weapon);
     }
 
     /** 清空目标速度追踪器（失去目标或离线时调用）。 */
     protected void resetTargetVelocityTracker() {
-        this.trackedVelTargetId = null;
-        this.trackedVelLastPos = null;
-        this.trackedVelEma = Vec3.ZERO;
-        this.trackedVelSamples = 0;
-        this.trackedVelLastTick = -1;
+        this.ballistics.resetTargetVelocityTracker();
     }
 
-    /**
-     * 每 tick 更新当前目标的真实位移速度（EMA 滤波）。
-     *
-     * <p>相比 {@code target.getDeltaMovement()}（受地面 0.546 摩擦和 -0.0784 伪重力畸变），
-     * 用相邻 tick 位置差平滑得到的速度才能准确反映目标真实移动方向与速率。</p>
-     */
+    /** 每 tick 更新当前目标的真实位移速度（EMA 滤波）。 */
     protected void updateTargetVelocityTracker(LivingEntity target) {
-        if (target == null) {
-            resetTargetVelocityTracker();
-            return;
-        }
-        Vec3 curPos = target.position();
-        java.util.UUID id = target.getUUID();
-        if (!id.equals(this.trackedVelTargetId) || this.trackedVelLastPos == null
-                || this.tickCount - this.trackedVelLastTick > 2) {
-            this.trackedVelTargetId = id;
-            this.trackedVelLastPos = curPos;
-            this.trackedVelEma = TurretSmartChip.estimateTargetVelocity(target);
-            this.trackedVelSamples = 1;
-            this.trackedVelLastTick = this.tickCount;
-            return;
-        }
-        int dt = this.tickCount - this.trackedVelLastTick;
-        if (dt <= 0) {
-            return;
-        }
-        Vec3 disp = curPos.subtract(this.trackedVelLastPos).scale(1.0D / dt);
-        if (target.onGround()) {
-            disp = new Vec3(disp.x, 0.0D, disp.z);
-        }
-        this.trackedVelLastPos = curPos;
-        this.trackedVelLastTick = this.tickCount;
-        // 瞬移或拉回导致的超大跳变不污染滤波器
-        if (disp.lengthSqr() > 9.0D) {
-            return;
-        }
-        double alpha = this.trackedVelSamples < 3 ? 0.6D : 0.35D;
-        this.trackedVelEma = this.trackedVelEma.scale(1.0D - alpha).add(disp.scale(alpha));
-        if (this.trackedVelEma.lengthSqr() < 1.0E-6D) {
-            this.trackedVelEma = Vec3.ZERO;
-        }
-        this.trackedVelSamples++;
+        this.ballistics.updateTargetVelocityTracker(this.tickCount, target);
     }
 
     /** 获取当前目标滤波后的真实速度（格/tick）；未命中追踪缓存时回落到实时位移估算。 */
     protected Vec3 getTrackedTargetVelocity(LivingEntity target) {
-        if (target == null) {
-            return Vec3.ZERO;
-        }
-        if (target.getUUID().equals(this.trackedVelTargetId)
-                && this.tickCount - this.trackedVelLastTick <= 2) {
-            return this.trackedVelEma;
-        }
-        return TurretSmartChip.estimateTargetVelocity(target);
+        return this.ballistics.getTrackedTargetVelocity(this.tickCount, target);
     }
 
     /**
      * 计算当前交战瞄准点（子类可覆写，如地狱火根据煤球弹 / 308 弹种分别解算）。
      */
     protected Vec3 computeCombatAimPoint(LivingEntity target, Vec3 muzzle, TurretWeaponId weapon) {
-        if (!hasSmartModule()) {
-            return target.getEyePosition();
-        }
-        Vec3 targetVel = getTrackedTargetVelocity(target);
-        // 静止死区：0.015 格/tick（平方 0.000225），防止步行怪物（~0.10 格/tick）被旧 0.02 阈值误判为静止
-        if (targetVel.lengthSqr() < 0.000225D) {
-            return TurretSmartChip.weakPointOf(target);
-        }
-        double bulletSpeed = TurretSmartChip.bulletSpeedOf(weapon);
-        return TurretSmartChip.predictAimPoint(target, targetVel, muzzle, bulletSpeed);
+        return this.ballistics.computeCombatAimPoint(this, target, muzzle, weapon);
     }
 
     /** 跟踪 / 瞄准 / 开火。 */
     private void tickCombat(ServerLevel level, TurretWeaponId weapon, LivingEntity target) {
-        updateTargetVelocityTracker(target);
-
-        // 距离用「炮口 → 目标眼睛」，与真正的射击路径一致。
-        // 之前用 position()（脚部）算距离，和眼睛位置差了 1 格多，
-        // 近距离会出现「判定在射程内但射线其实打不到」的偏差。
-        Vec3 muzzle = muzzlePosition();
-        double dist = muzzle.distanceTo(target.getEyePosition());
-
-        // 算瞄准点（由可覆写钩子统一计算，确保炮管指向与出膛弹道一致）
-        Vec3 aimPoint = computeCombatAimPoint(target, muzzle, weapon);
-
-        float wantYaw = yawTo(aimPoint);
-
-        // 【预判转身】转向目标的**预计到达位置**，而不是当前位置。
-        if (hasSmartModule() && this.target != null) {
-            // 注意：这里原先又调了一次 yawTo(aimPoint)，与上面那行完全相同 ——
-            // 属于冗余计算，直接用 wantYaw 即可。
-            double leadDist = this.position().distanceTo(aimPoint);
-            float diff = net.minecraft.util.Mth.wrapDegrees(wantYaw - this.aimYaw);
-            // 预计转向耗时（tick）
-            float turnTicks = Math.abs(diff) / Math.max(0.5F, effectiveYawSpeed());
-            // 外推上限 10 tick，避免目标急转时预测到荒唐的位置
-            turnTicks = net.minecraft.util.Mth.clamp(turnTicks, 0.0F, 10.0F);
-            Vec3 vel = getTrackedTargetVelocity(this.target);
-            if (vel.lengthSqr() > 0.000225D) {
-                Vec3 predicted = aimPoint.add(vel.scale(turnTicks));
-                // 外推后仍要保证距离合理（不能推到墙里）
-                if (this.position().distanceTo(predicted) <= leadDist + 8.0D) {
-                    wantYaw = yawTo(predicted);
-                }
-            }
-        }
-
-        // 【俯仰夹取】型号机械限位与武器安全限位取交集。
-        //
-        // 旧写法是 clampProfilePitch(weapon.clampPitchSafe(...))：
-        // 先被武器限位夹到 [-42.5, +54]，再被型号限位夹到 [-90, +45]，
-        // 交集只剩 [-42.5, +45] —— 防空炮**永远抬不到 90°**，
-        // 打不到正头顶的飞行目标。
-        //
-        // 现在抽成可覆写钩子：默认仍取交集（模块化炮塔行为不变），
-        // 地狱火覆写为直接用型号限位 [-90, +45]。
-        float wantPitch = clampAimPitch(weapon, pitchTo(aimPoint));
-
-        // 限速转向。
-        //
-        // 关键：转速必须**自适应**。转向限速 6°/tick 意味着每 tick 最多走 6°，
-        // 而远处的角度容差只有 1~2°（1.5 格线性误差 / 40 格 ≈ 2.15°）。
-        // 固定 6° 会让 aimYaw 在目标两侧来回跨过 6°，永远落不进容差窗口，
-        // 表现为「炮塔一直抖、就是不开火」。
-        //
-        // 解法：误差小于 SNAP_DEG 时直接吸附到目标角（相当于对准的最后一步），
-        // 误差大时才做限速逼近。这样既不抖，也不会一帧瞬移一大截。
-        this.aimYaw = snapOrApproachAngle(this.aimYaw, wantYaw, effectiveYawSpeed());
-        this.aimPitch = snapOrApproach(this.aimPitch, wantPitch, effectiveYawSpeed());
-        pushAimToClient();
-
-        // 「对准」判定基于**实际炮口方向**，而不是 wantYaw 与 aimYaw 的差：
-        // 俯仰被限位夹住时 wantPitch 永远追不上，用 wantPitch 比较会一直算「没对准」。
-        boolean aligned = isAlignedTo(aimPoint);
-
-        // 距离判定
-        // 有效射程走可覆写钩子：地狱火的探测是 3 倍，射程也应同比放大，
-        // 否则「看得见（144 格）但打不到（40 格）」，状态永远停在 TRACK。
-        if (dist > effectiveDamageRange(weapon) || dist < effectiveMinRange(weapon)) {
-            setState(TurretState.TRACK);
-            if (!trySwitchToDirectTarget(level, weapon, target)) {
-                noteUnfireable(level, true);
-            }
-            return;
-        }
-        if (!isReachablePitch(weapon, aimPoint)) {
-            // 目标进入机械俯仰死区（如贴脚/正头顶超限位），立即尝试切换可射击目标并快速放弃
-            setState(TurretState.TRACK);
-            if (!trySwitchToDirectTarget(level, weapon, target)) {
-                noteUnfireable(level, true);
-            }
-            return;
-        }
-        if (!aligned) {
-            setState(TurretState.AIM);
-            noteUnfireable(level, false);
-            return;
-        }
-        // 【视线判定】炮口到目标之间有实心方块 → 只跟踪不开火，并每 5 tick 扫描射界内可直接开火的新目标立刻切换。
-        if (!hasClearShotToEntity(level, target, aimPoint)) {
-            setState(TurretState.TRACK);
-            if (!trySwitchToDirectTarget(level, weapon, target)) {
-                noteUnfireable(level, true);
-            }
-            return;
-        }
-        if (shouldHoldFireForHeat()) {
-            setState(TurretState.COOLDOWN);
-            noteUnfireable(level);
-            return;
-        }
-        // 【没机炮弹药 ≠ 完全不能开火】
-        //
-        // 作者反馈：**没子弹时火箭弹也不能发射**。
-        // 原因是这里 `return` 掉了整个 tickCombat，根本走不到 tryFire，
-        // 而导弹是在 tryFire 里发射的。
-        //
-        // 现在：没机炮弹药也继续走流程（导弹仍然能打），
-        // 由 `canFireCannon()` 单独决定机炮是否可用。
-        // 只有「机炮弹药和火箭弹都没有」才算真正打不了、要交还租约。
-        boolean hasCannonAmmo = hasAmmo();
-        boolean hasRocketAmmo = hasRocketAmmoForFire();
-        if (!hasCannonAmmo && !hasRocketAmmo) {
-            setState(TurretState.COOLDOWN);
-            noteUnfireable(level);
-            return;
-        }
-        // 【自动供弹硬直】补弹期间不能开火（作者指定代价）
-        if (isAutoFeedBusy()) {
-            setState(TurretState.COOLDOWN);
-            return;
-        }
-
-        // 【火力租约 —— 只降级，不禁止】
-        //
-        // 作者指定的语义：
-        //   · 被别的塔租走的目标，本塔**仍然可以打**，只是优先级降低；
-        //   · 「已满员就不打」是错的 —— 旧实现里这会让本塔一直锁着它、
-        //     反复申请失败，表现为「锁着一个目标却永远不开火」。
-        //
-        // 既然只是优先级问题，这里就**不需要在开火前申请租约**，
-        // 直接开火即可；真正开火成功后再 claimFired() 登记。
-        // 目标选择的降级逻辑在 findTargetInSector() 里处理。
-        setState(TurretState.ENGAGE);
-        // 【自动开火开关】GUI 可关闭「自动开火」：只瞄准不射击。
-        // 用途：布防时避免误伤/误拆，或省弹药。
-        if (!this.settings.isAutoFire()) {
-            return;
-        }
-        boolean fired = tryFire(level, weapon, target);
-        if (fired) {
-            // 开火成功 → 登记「我正在打它」，并清零「打不了」计时
-            this.unfireableTicks = 0;
-            if (this.settings.isNetworkShare()) {
-                TurretFireLease.claimFired(level, this.getUUID(), target,
-                        leaseTicksFor(weapon));
-            }
-        } else {
-            // 本 tick 没打出去（没弹/没电/预热中）→ 累计，满 2 秒交还租约
-            noteUnfireable(level);
-        }
+        this.combatController.tickCombat(this, level, weapon, target);
     }
 
-    /**
-     * 累计「打不了」的 tick 数，满 {@link TurretFireLease#RELEASE_AFTER_UNFIREABLE_TICKS}
-     * 就主动释放租约。
-     *
-     * <p>作者指定：<b>没弹药、或被阻挡超过 2 秒，该炮塔废弃对这个目标的租约</b>。</p>
-     *
-     * <p>所有调用点都是「本 tick 打不了」，所以不需要 boolean 参数
-     * （IDE 会提示「形参 counts 的值始终为 true」）。</p>
-     */
     private void noteUnfireable(ServerLevel level) {
-        noteUnfireable(level, false);
+        this.combatController.noteUnfireable(this, level, false);
     }
 
-    /**
-     * @param fastAbandon 遮挡 / 超距 / 俯仰死区时设为 true，1 秒（20 tick）即放弃目标并进入冷却，避免死锁打不到的敌人
-     */
     private void noteUnfireable(ServerLevel level, boolean fastAbandon) {
-        this.unfireableTicks++;
-        int limit = fastAbandon
-                ? Math.min(20, TurretFireLease.RELEASE_AFTER_UNFIREABLE_TICKS)
-                : TurretFireLease.RELEASE_AFTER_UNFIREABLE_TICKS;
-        if (this.unfireableTicks >= limit) {
-            LivingEntity tgt = this.target;
-            if (tgt != null) {
-                TurretFireLease.release(this.getUUID(), tgt);
-                // 记住它，冷却期内不再选（多目标表，避免 2 个以上不可达敌人来回乒乓锁死）
-                this.abandonedTargets.put(tgt.getUUID(), level.getGameTime() + ABANDONED_COOLDOWN_TICKS);
-            }
-            this.unfireableTicks = 0;
-            this.target = null;
-        }
+        this.combatController.noteUnfireable(this, level, fastAbandon);
     }
 
-    /**
-     * 当当前锁定目标被墙遮挡、移出射程或进入俯仰死区时，每 5 tick 尝试立刻切换到射界内可直接开火的新目标。
-     */
     private boolean trySwitchToDirectTarget(ServerLevel level, TurretWeaponId weapon, LivingEntity currentTarget) {
-        if (this.unfireableTicks % 5 != 0) {
-            return false;
-        }
-        LivingEntity alt = findTargetInSector(level, weapon);
-        if (alt != null && alt != currentTarget && canDirectlyEngage(level, weapon, alt)) {
-            TurretFireLease.release(this.getUUID(), currentTarget);
-            this.abandonedTargets.put(currentTarget.getUUID(), level.getGameTime() + ABANDONED_COOLDOWN_TICKS);
-            this.target = alt;
-            this.unfireableTicks = 0;
-            resetTargetVelocityTracker();
-            return true;
-        }
-        return false;
+        return this.combatController.trySwitchToDirectTarget(this, level, weapon, currentTarget);
     }
 
     /** 目标点是否处于本炮塔机械俯仰角可达范围内（误差 <= 8°）。 */
     private boolean isReachablePitch(TurretWeaponId weapon, Vec3 aimPoint) {
-        float rawPitch = pitchTo(aimPoint);
-        float clamped = clampAimPitch(weapon, rawPitch);
-        return Math.abs(rawPitch - clamped) <= 8.0F;
+        return TurretBallisticsModule.isReachablePitch(this, weapon, aimPoint);
     }
 
     /** 判断目标此刻是否在有效射程内、俯仰可达且视线通畅（可直接开火命中）。 */
     private boolean canDirectlyEngage(ServerLevel level, TurretWeaponId weapon, LivingEntity e) {
-        if (e == null || !e.isAlive()) return false;
-        Vec3 muzzle = muzzlePosition();
-        Vec3 eye = e.getEyePosition();
-        double dist = muzzle.distanceTo(eye);
-        if (dist > effectiveDamageRange(weapon) || dist < effectiveMinRange(weapon)) {
-            return false;
-        }
-        if (!isReachablePitch(weapon, eye) && !isReachablePitch(weapon, e.getBoundingBox().getCenter())) {
-            return false;
-        }
-        return hasClearShotToEntity(level, e, eye);
+        return this.combatController.canDirectlyEngage(this, level, weapon, e);
     }
-
-    /**
-     * 放弃目标后的冷却时长（tick）。
-     *
-     * <p>60 tick = 3 秒：给目标一个「走开或让我换个角度」的机会，
-     * 也避免两台塔在同一个打不到的目标上反复争夺。</p>
-     */
-    private static final int ABANDONED_COOLDOWN_TICKS = 60;
 
     /** 该目标是否还在「刚被放弃」的冷却期内。 */
     private boolean isAbandonedRecently(LivingEntity e, long now) {
-        if (this.abandonedTargets.isEmpty()) return false;
-        Long until = this.abandonedTargets.get(e.getUUID());
-        if (until == null) return false;
-        if (now >= until) {
-            this.abandonedTargets.remove(e.getUUID());
-            return false;
-        }
-        return true;
+        return this.combatController.isAbandonedRecently(e, now);
     }
 
-    /** 连续打不了的 tick 数。 */
-    private int unfireableTicks;
-
-    /**
-     * 被放弃的目标 UUID + 冷却到期刻。
-     *
-     * <p>放弃之后如果立刻又被选回来，就会陷入
-     * 「选中 → 打不了 2 秒 → 放弃 → 立刻重选」的死循环，
-     * 表现为炮塔对着打不到的目标反复抽搐。冷却期内跳过它。</p>
-     */
-    private final java.util.Map<java.util.UUID, Long> abandonedTargets = new java.util.HashMap<>();
-
-    /** 租约时长（tick）。 */
-    private int leaseTicksFor(TurretWeaponId weapon) {
-        return Math.max(20, shotsIntervalOf(weapon) * 3);
-    }
-
-    /**
-     * 炮口到瞄准点之间是否畅通（<b>玻璃不算墙</b>）。
-     *
-     * <h3>为什么不能用一次 {@code level.clip()} 判定</h3>
-     * <p>{@code ClipContext.Block.COLLIDER} 会把玻璃也算成"挡住"，
-     * 于是隔着玻璃窗就无法开火——但玻璃本来就该被打碎，不该当掩体。</p>
-     *
-     * <h3>做法</h3>
-     * <p>先做一次 clip 拿到"第一个挡路的方块"：</p>
-     * <ul>
-     *   <li>没打到东西 → 畅通</li>
-     *   <li>打到的是玻璃 → <b>不算阻挡</b>，从玻璃后方继续往下检测，
-     *       直到打中非玻璃方块或到达目标</li>
-     *   <li>打到非玻璃方块 → 被挡住</li>
-     * </ul>
-     * <p>循环上限 {@link #MAX_GLASS_LAYERS}，防止一整排玻璃造成无限递归。</p>
-     */
-    /**
-     * 炮口到瞄准点之间是否畅通。
-     *
-     * <h3>玻璃不算墙</h3>
-     * <p>{@code ClipContext.Block.COLLIDER} 会把玻璃也算成"挡住"，
-     * 于是隔着玻璃窗就无法开火——但玻璃本来就该被打碎，不该当掩体。</p>
-     *
-     * <h3>热成像可以「透视一层墙」</h3>
-     * <p>作者要求：装了热成像后，<b>能探测并攻击一层墙壁后面</b>的目标。
-     * 实现上分两步：</p>
-     * <ol>
-     *   <li>探测阶段（{@link #findTargetInSector}）已经靠
-     *       {@code THERMAL} 的 ×1.25 加成与全向近感圈发现目标；</li>
-     *   <li>开火阶段原本会被这里拦下 —— 所以装了热成像时，
-     *       允许<b>穿透一层</b>非玻璃实心方块。</li>
-     * </ol>
-     * <p>限制「一层」而不是无限穿透：否则炮塔会隔着整座山对着地底打，
-     * 既不合理也浪费弹药。热成像的语义是「看到墙后的人」，
-     * 不是「雷达透视地形」。</p>
-     */
+    /** 炮口到瞄准点之间是否畅通（玻璃不算墙，热成像+炸墙开关允许穿透一层实心墙）。 */
     private boolean hasClearShot(ServerLevel level, Vec3 aimPoint) {
-        return hasClearShot(level, aimPoint, 0);
+        return TurretBallisticsModule.hasClearShot(this, level, aimPoint, 0);
     }
 
-    /**
-     * 对生物目标做宽容视线检查：先测瞄准点，若被树叶/屋檐等遮挡再测包围盒中心，
-     * 避免大体型灾厄头部被轻微遮挡时误判为「完全打不到」。
-     */
+    /** 对生物目标做宽容视线检查（先测瞄准点，再测包围盒中心）。 */
     private boolean hasClearShotToEntity(ServerLevel level, LivingEntity target, Vec3 aimPoint) {
-        if (hasClearShot(level, aimPoint, 0)) {
-            return true;
-        }
-        Vec3 center = target.getBoundingBox().getCenter();
-        if (center.distanceToSqr(aimPoint) > 0.04D && hasClearShot(level, center, 0)) {
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * 带穿透层数的视线检测。
-     *
-     * <p><b>为什么用俯仰轴心而不是 {@code muzzlePosition()}</b>：
-     * {@code muzzlePosition()} 会沿<b>当前 aimYaw/aimPitch</b> 伸出枪管，
-     * 而这两个值是逐 tick 逼近的 —— 用它做视线判定会造成循环依赖：
-     * 瞄准角还没转到位时，射线起点就偏了，判定结果随瞄准角抖动，
-     * 表现为「明明看得见却偶尔不开火」。</p>
-     *
-     * <p>俯仰轴心是固定点，不依赖当前瞄准角，判定稳定。</p>
-     *
-     * @param piercedSoFar 已经穿透过的实心方块层数
-     */
-    private boolean hasClearShot(ServerLevel level, Vec3 aimPoint, int piercedSoFar) {
-        Vec3 from = getPitchAxisPosition();
-        return raycastLos(level, from, aimPoint, 0, piercedSoFar);
-    }
-
-    private boolean raycastLos(ServerLevel level, Vec3 cursor, Vec3 aimPoint,
-                               int glassLayers, int piercedSoFar) {
-        if (glassLayers > MAX_GLASS_LAYERS) {
-            return false;
-        }
-        net.minecraft.world.phys.BlockHitResult hit = level.clip(
-                new net.minecraft.world.level.ClipContext(
-                        cursor, aimPoint,
-                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                        net.minecraft.world.level.ClipContext.Fluid.NONE,
-                        this));
-
-        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
-            return true;   // 一路畅通
-        }
-        var state = level.getBlockState(hit.getBlockPos());
-        Vec3 dir = aimPoint.subtract(cursor).normalize();
-
-        // 玻璃：不算阻挡，直接穿过去（不计入热成像的「一层」）
-        if (com.fib.fib.miscellaneous.nuke.NukeBlockRules.isFragileGlass(state)) {
-            return raycastLos(level, hit.getLocation().add(dir.scale(0.05D)),
-                    aimPoint, glassLayers + 1, piercedSoFar);
-        }
-
-        // 实心墙：具备「炸墙」权限时允许穿透一层
-        if (canFireThroughWall() && piercedSoFar < 1) {
-            // 从墙后方继续测：偏移到命中面之后，避免同一个面被反复命中
-            return raycastLos(level, hit.getLocation().add(dir.scale(0.05D)),
-                    aimPoint, glassLayers + 1, piercedSoFar + 1);
-        }
-        return false;  // 撞到真正的墙（或穿透配额用完）
+        return TurretBallisticsModule.hasClearShotToEntity(this, level, target, aimPoint);
     }
 
     /**
      * 是否有可用的火箭弹（可覆写）。
-     *
-     * <p>父类默认 {@code false}（模块化炮塔没有导弹仓）。
-     * 盖特地狱火覆写为「弹仓有弹 + 弹药槽里有火箭弹」。</p>
-     *
-     * <p>用途：让「没机炮弹药但还有火箭弹」的炮塔<b>不整体停火</b>，
-     * 而是继续走开火流程去发导弹。</p>
      */
     protected boolean hasRocketAmmoForFire() {
         return false;
@@ -1652,12 +1234,6 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /**
      * 是否具备「透视一层墙」的能力（可覆写）。
-     *
-     * <p>默认看热成像模块。作者要求：<b>装热成像后可探测到一层墙壁后面的人</b>。</p>
-     *
-     * <p>但「能看到」不等于「能打穿」—— 是否允许对墙后目标开火，
-     * 还要看 {@link com.fib.fib.miscellaneous.turret.TurretSettings#isRocketBreachWalls()}
-     * 这类开关（作者要求默认不许炸墙攻击）。</p>
      */
     protected boolean canSeeThroughWalls() {
         return hasModule(com.fib.fib.miscellaneous.turret.TurretModule.THERMAL);
@@ -1665,54 +1241,14 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /**
      * 是否允许「隔着墙」实际开火。
-     *
-     * <p>作者的两条要求叠加后得到这个语义：</p>
-     * <ul>
-     *   <li>热成像 → 能<b>探测</b>到墙后的人（{@link #canSeeThroughWalls()}）；</li>
-     *   <li>但真正<b>打穿</b>墙后目标，需要玩家在 GUI 里显式开启
-     *       「火箭弹炸墙」（{@link com.fib.fib.miscellaneous.turret.TurretSettings#isRocketBreachWalls()}），
-     *       默认关闭。</li>
-     * </ul>
-     * <p>也就是说：装热成像只是「看得见」，开开关才「打得穿」。
-     * 这样既满足侦察价值，又不会让炮塔被动拆家。</p>
      */
     protected boolean canFireThroughWall() {
         return canSeeThroughWalls() && this.settings.isRocketBreachWalls();
     }
 
-    /** 视线最多穿透几层玻璃。 */
-    private static final int MAX_GLASS_LAYERS = 8;
-
-    /**
-     * 实际炮口是否已经指向该点。
-     *
-     * <p>用当前 {@code aimYaw/aimPitch} 构造视线向量，与「炮口 → 目标」比较夹角。</p>
-     *
-     * <h3>容差必须随距离放大，否则永远开不了火</h3>
-     * <p>转向限速是 {@link #YAW_SPEED} 度/tick，而判定用的是固定 3°：
-     * 目标在动、提前量在变，{@code aimYaw} 每 tick 只能追 6°，
-     * 两者差值经常在 3° 附近反复震荡 —— 于是永远判「没对准」，
-     * 炮塔就一直停 :AIM 状态不开火。</p>
-     *
-     * <p>正确做法：把「角度容差」换算成「线性误差」。
-     * 目标在 40 格外时，3° 已经偏出 2 格多，本就该允许更大角度；
-     * 在 5 格内时 3° 才 0.26 格，反而要求更严。这里取
-     * <b>线性误差 ≤ 1.5 格</b>，再换算回角度。</p>
-     */
+    /** 实际炮口是否已经指向该点。 */
     private boolean isAlignedTo(Vec3 point) {
-        Vec3 muzzle = muzzlePosition();
-        Vec3 toTarget = point.subtract(muzzle);
-        double dist = toTarget.length();
-        if (dist < 1e-4D) {
-            return true;
-        }
-        Vec3 forward = viewVector(this.aimPitch, this.aimYaw).normalize();
-        double dot = forward.dot(toTarget.scale(1.0D / dist));
-        // 允许的线性偏差（格）→ 角度容差
-        final double linearTolerance = 1.5D;
-        double ratio = Math.min(1.0D, linearTolerance / Math.max(dist, 0.5D));
-        double cosTolerance = Math.sqrt(Math.max(0.0D, 1.0D - ratio * ratio));
-        return dot >= cosTolerance;
+        return TurretBallisticsModule.isAlignedTo(this, point);
     }
 
     /**
@@ -2225,7 +1761,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * <p>另外，<b>近感圈是全向的</b>，任何方向 20 格内都能发现——这条保证绕后也不瞎。</p>
      */
     private LivingEntity findTargetInSector(ServerLevel level, TurretWeaponId weapon) {
-        return TurretTargetingEngine.findTargetInSector(this, level, weapon, this.abandonedTargets);
+        return TurretTargetingEngine.findTargetInSector(this, level, weapon, this.combatController.getAbandonedTargets());
     }
 
     /**
@@ -2301,38 +1837,8 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * @param e 候选目标
      */
     protected boolean isAttackingOwner(LivingEntity e) {
-        Player owner = getOwner();
-        if (owner == null || !owner.isAlive()) {
-            return false;
-        }
-        if (!(e instanceof net.minecraft.world.entity.Mob mob)) {
-            return false;
-        }
-        // 1) 当前目标就是放置者
-        LivingEntity tgt = mob.getTarget();
-        if (tgt != null && tgt.getUUID().equals(owner.getUUID())) {
-            return true;
-        }
-        // 2) 放置者的「最后伤害来源」是这个生物
-        LivingEntity attacker = owner.getLastHurtByMob();
-        if (attacker != null && attacker.getUUID().equals(mob.getUUID())) {
-            return true;
-        }
-        // 3) 【新增】贴近放置者 —— 覆盖「已靠近但还没锁定」与「追丢目标」两种盲区
-        //
-        // 距离取 6 格：比大多数近战攻击距离（3 格）宽一倍，
-        // 足以在它真正咬到玩家之前就做出反应，又不会把远处路过
-        // 的怪也算成"正在攻击"。
-        if (mob.distanceToSqr(owner) <= ATTACKING_OWNER_RANGE * ATTACKING_OWNER_RANGE) {
-            // 必须是真正的敌对生物，避免把凑近的动物/村民卷入
-            return mob instanceof net.minecraft.world.entity.monster.Enemy
-                    || mob instanceof net.minecraft.world.entity.monster.Monster;
-        }
-        return false;
+        return TurretTargetingEngine.isAttackingOwner(this, e);
     }
-
-    /** 「贴近放置者」的判定半径（格）。6 格 ≈ 近战距离的两倍。 */
-    private static final double ATTACKING_OWNER_RANGE = 6.0D;
 
     /**
      * 有效杀伤射程（可覆写）。
@@ -2398,113 +1904,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 导弹目标统计）必须复用它，否则会把玩家与驯服生物也算成敌人。</p>
      */
     protected boolean isHostileToTurret(Entity e) {
-        // 【敌方投掷物】—— 作者指定：它们的优先级高，核弹最高。
-        //
-        // 必须排在最前面：肿瘤核弹 / 肉瘤榴弹都不是 Enemy 或 Monster，
-        // 下面那套生物判定一个都命中不了。
-        //
-        // 也要排在「可击杀性检查」之前 —— 因为
-        // TurretSmartChip.isKillableTarget 依赖 getMaxHealth()，
-        // 而炮弹的"血量"没有意义（核弹免疫伤害、肉炸弹命中即消失）。
-        if (e instanceof LivingEntity le
-                && com.fib.fib.miscellaneous.turret.TurretSmartChip
-                        .isHostileProjectile(le)) {
-            return true;
-        }
-
-        // 【排除打不出伤害的目标】作者指定：
-        // 「没有血量的生物排除，还有图片中的（2 个炮弹除外）」。
-        //
-        // 名单见 TurretSmartChip.UNKILLABLE_PART_IDS（Boss 脱落部位 + 技术类实体）。
-        // 它们不削弱本体，炮塔对着打只是浪费弹药与火力窗口。
-        // 两个炮弹已在上面放行，不受这里影响。
-        if (e instanceof LivingEntity le0
-                && !com.fib.fib.miscellaneous.turret.TurretSmartChip
-                        .isKillableTarget(le0)) {
-            return false;
-        }
-
-        // 0. 苦力怕 → **完全不攻击**（作者指定）。
-        //
-        // 理由：苦力怕只炸玩家、不炸炮塔，对塔本身零威胁。
-        // 打它反而浪费弹药与火力窗口，还会把本该打真菌的炮口转走。
-        // 这里在**目标筛选阶段**就排除掉，比在评分里降级更彻底
-        // （降级仍会占用预标记表与转向时间）。
-        if (e instanceof net.minecraft.world.entity.monster.Creeper) {
-            return false;
-        }
-
-        // 0.5 【v4 电台总表 + 5 档名单策略仲裁】
-        if (this.level() instanceof ServerLevel sl) {
-            com.fib.fib.miscellaneous.turret.TurretRuleTree radioMaster = null;
-            if (this.networkId != null && !this.networkId.isBlank()) {
-                var net = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData.get(sl).getNetwork(this.networkId);
-                if (net != null) {
-                    radioMaster = net.masterRuleTree;
-                }
-            }
-            var decision = com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateWithPolicy(
-                    e, this.listPolicy, radioMaster, this.ruleTree);
-            if (decision == com.fib.fib.miscellaneous.turret.TurretRuleTree.PolicyDecision.FORCE_ATTACK) {
-                return true;
-            }
-            if (decision == com.fib.fib.miscellaneous.turret.TurretRuleTree.PolicyDecision.FORCE_IGNORE) {
-                return false;
-            }
-        }
-
-        // 1. 黑名单玩家 → 攻击（设计稿 §1 判定表第 1 条，优先级最高）
-        if (e instanceof Player p) {
-            return isPlayerBlacklisted(p);
-        }
-
-        // 1.5 【实体类型白/黑名单】（作者要求可配置）
-        //
-        // 这两条必须排在「原版 Enemy 判定」之前：
-        //   · 白名单 = 保护，即使它是僵尸也不打（例：把玩家养的宠物加进去）；
-        //   · 黑名单 = 额外攻击，即使它中立也打（例：模组里的「中立但危险」生物）。
-        // 顺序上黑名单优先于白名单 —— 「明确要打」比「明确不打」更需要被尊重。
-        if (isEntityBlacklisted(e)) {
-            return true;
-        }
-        if (isEntityWhitelisted(e)) {
-            return false;
-        }
-
-        // 2. IFF 白名单（装了智能芯片才生效）→ 不打
-        //
-        // 设计稿 §1：白名单（队伍 / 驯服生物）优先于 Enemy 判定。
-        // 只有芯片才具备识别能力 —— 没装芯片的塔会误伤驯服生物，
-        // 这是「模块有代价」的体现。
-        if (hasSmartModule() && e instanceof LivingEntity le
-                && TurretSmartChip.isFriendly(le)) {
-            return false;
-        }
-
-
-        // 2.5 【正在攻击放置者】→ 无条件攻击
-        //
-        // 作者需求：炮塔要攻击「准备攻击/正在攻击放置者」的生物。
-        //
-        // 为什么单独列一条：某些生物（中立怪、被激怒的动物）
-        // 不实现 Enemy 接口，平时对炮塔"友好"，
-        // 但一旦开始攻击放置者就必须立刻反击 ——
-        // 否则炮塔会眼睁睁看着主人被咬。
-        //
-        // 注意它排在白名单**之后**：驯服的宠物即使误伤了玩家也不打。
-        if (e instanceof LivingEntity le2 && isAttackingOwner(le2)) {
-            return true;
-        }
-
-        // 3. Enemy 接口 → 攻击（FIS 真菌走这条）
-        if (e instanceof Enemy) {
-            return true;
-        }
-        // 4. 兜底：Monster 但没实现 Enemy 的罕见情况
-        if (e instanceof net.minecraft.world.entity.monster.Monster) {
-            return true;
-        }
-        return false;
+        return TurretTargetingEngine.isHostileToTurret(this, e);
     }
 
     // ==================================================================
@@ -2818,6 +2218,33 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     public boolean hasClearShotToEntityPublic(ServerLevel level, LivingEntity target, Vec3 aimPoint) {
         return hasClearShotToEntity(level, target, aimPoint);
     }
+    public boolean isAttackingOwnerPublic(LivingEntity e) { return isAttackingOwner(e); }
+    public Vec3 getPitchAxisPositionPublic() { return getPitchAxisPosition(); }
+    public boolean canFireThroughWallPublic() { return canFireThroughWall(); }
+    public float getServerAimYawPublic() { return this.aimYaw; }
+    public float getServerAimPitchPublic() { return this.aimPitch; }
+    public void setServerAimAndPushPublic(float yaw, float pitch) {
+        this.aimYaw = yaw;
+        this.aimPitch = pitch;
+        pushAimToClient();
+    }
+    public float effectiveYawSpeedPublic() { return effectiveYawSpeed(); }
+    public LivingEntity findTargetInSectorPublic(ServerLevel level, TurretWeaponId weapon) {
+        return findTargetInSector(level, weapon);
+    }
+    public void setTargetEntityPublic(@javax.annotation.Nullable LivingEntity target) { this.target = target; }
+    public void resetTargetVelocityTrackerPublic() { resetTargetVelocityTracker(); }
+    public void updateTargetVelocityTrackerPublic(LivingEntity target) { updateTargetVelocityTracker(target); }
+    public Vec3 getTrackedTargetVelocityPublic(LivingEntity target) { return getTrackedTargetVelocity(target); }
+    public Vec3 computeCombatAimPointPublic(LivingEntity target, Vec3 muzzle, TurretWeaponId weapon) {
+        return computeCombatAimPoint(target, muzzle, weapon);
+    }
+    public boolean shouldHoldFireForHeatPublic() { return shouldHoldFireForHeat(); }
+    public boolean hasRocketAmmoForFirePublic() { return hasRocketAmmoForFire(); }
+    public boolean tryFirePublic(ServerLevel level, TurretWeaponId weapon, LivingEntity target) {
+        return tryFire(level, weapon, target);
+    }
+    public int shotsIntervalOfPublic(TurretWeaponId weapon) { return shotsIntervalOf(weapon); }
 
     /** 黑名单玩家 UUID。 */
     private final java.util.Set<java.util.UUID> playerBlacklist = new java.util.HashSet<>();
@@ -2909,82 +2336,15 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 与 {@code Entity.calculateViewVector} 同式，便于服务端算扇区。 */
     protected static Vec3 viewVector(float pitch, float yaw) {
-        float p = pitch * Mth.DEG_TO_RAD;
-        float y = yaw * Mth.DEG_TO_RAD;
-        return new Vec3(-Mth.sin(y) * Mth.cos(p), -Mth.sin(p), Mth.cos(y) * Mth.cos(p));
+        return TurretBallisticsModule.viewVector(pitch, yaw);
     }
 
-    /**
-     * 到某点的偏航角（MC 语义：0 = +Z，顺时针为正）。
-     *
-     * <h3>⚠ 必须用「俯仰轴心」而不是实体坐标</h3>
-     * <p>作者反馈：「子弹应该按蓝线飞行（与炮塔朝向同一条线上），
-     * 而不是现在这样」，并指出「炮塔朝向没有对准目标」。</p>
-     *
-     * <p><b>根因</b>：旧实现这里用 {@code this.getX()/getZ()}`（实体中心），
-     * 而 {@link #pitchTo} 和 {@code muzzlePosition()} 用的是<b>俯仰轴心</b>。
-     * 两者参考原点不一致 ——</p>
-     * <ul>
-     *   <li>子弹从<b>炮口</b>出膛（炮口距轴心横向 0.7~1.4 格）；</li>
-     *   <li>但 yaw 是按<b>实体中心</b>算的，于是炮管指向与弹道方向存在固定夹角。</li>
-     * </ul>
-     * <p>这个夹角在近距离看不出来，40 格外就会放大成明显偏移，
-     * 表现正是截图里那条「逐渐偏离蓝线」的弹道。</p>
-     *
-     * <p>现在改为与 {@link #pitchTo}、{@code muzzlePosition()} 统一用
-     * {@link #getPitchAxisPosition()} 作为原点，三者共面。</p>
-     */
     private float yawTo(Vec3 point) {
-        Vec3 axis = getPitchAxisPosition();
-        double dx = point.x - axis.x;
-        double dz = point.z - axis.z;
-        return (float) Math.toDegrees(Math.atan2(-dx, dz));
+        return TurretBallisticsModule.yawTo(getPitchAxisPosition(), point);
     }
 
-    /**
-     * 到某点的俯仰角（MC 语义：正 = 向下），以<b>俯仰轴心</b>为起点。
-     *
-     * <p>与 {@link #yawTo} 统一原点，保证「炮管指向」与「弹道方向」是同一个向量。</p>
-     */
     private float pitchTo(Vec3 point) {
-        Vec3 axis = getPitchAxisPosition();
-        double dx = point.x - axis.x;
-        double dy = point.y - axis.y;
-        double dz = point.z - axis.z;
-        double horiz = Math.sqrt(dx * dx + dz * dz);
-        return (float) -Math.toDegrees(Math.atan2(dy, horiz));
-    }
-
-    /**
-     * 吸附阈值（度）。
-     *
-     * <p>误差小于它就直接对准，不再按限速一点点逼近。</p>
-     * <p>取值要盖住最远的容差角：普通枪 72 格时 1.5 格 ≈ 1.19°，
-     * 外加目标移动带来的抖动，给到 <b>2.5°</b> 留余量。</p>
-     */
-    private static final float SNAP_DEG = 2.5F;
-
-    /**
-     * 偏航：误差小则吸附，否则限速逼近。
-     *
-     * <p>这是「能开火」的关键。固定限速 {@link #YAW_SPEED}=6°/tick 时，
-     * aimYaw 每 tick 跨 6°，而远处容差只有 1~2°，永远落不进窗口 → 永不开火。</p>
-     */
-    private static float snapOrApproachAngle(float current, float target, float speed) {
-        float diff = Mth.wrapDegrees(target - current);
-        if (Math.abs(diff) <= SNAP_DEG) {
-            return Mth.wrapDegrees(target);
-        }
-        return Mth.wrapDegrees(current + Math.signum(diff) * speed);
-    }
-
-    /** 俯仰：同理，误差小则吸附。 */
-    private static float snapOrApproach(float current, float target, float speed) {
-        float diff = target - current;
-        if (Math.abs(diff) <= SNAP_DEG) {
-            return target;
-        }
-        return current + Math.signum(diff) * speed;
+        return TurretBallisticsModule.pitchTo(getPitchAxisPosition(), point);
     }
 
     private void pushAimToClient() {
