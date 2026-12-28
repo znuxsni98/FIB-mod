@@ -6,6 +6,7 @@ import com.fib.fib.miscellaneous.turret.RadarMapUnionManager;
 import com.fib.fib.miscellaneous.turret.TurretAggro;
 import com.fib.fib.miscellaneous.turret.TurretFireLease;
 import com.fib.fib.miscellaneous.turret.TurretTargetMark;
+import com.fib.fib.miscellaneous.turret.module.TurretManualControlModule;
 import com.fib.fib.network.packet.RadioMapSyncC2SPacket;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -34,5 +35,6 @@ public final class RuntimeCacheCleanupEvents {
         TurretFireLease.clearAll();
         TurretTargetMark.clearAll();
         QuickShootQueue.clear();
+        TurretManualControlModule.clearAllOperators();
     }
 }

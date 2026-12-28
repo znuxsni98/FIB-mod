@@ -9,6 +9,11 @@ import com.fib.fib.miscellaneous.turret.TurretItems;
 import com.fib.fib.miscellaneous.turret.TurretState;
 import com.fib.fib.miscellaneous.turret.TurretTargetMark;
 import com.fib.fib.miscellaneous.turret.TurretWeaponId;
+import com.fib.fib.miscellaneous.turret.module.TurretGoggleFormatter;
+import com.fib.fib.miscellaneous.turret.module.TurretHeatController;
+import com.fib.fib.miscellaneous.turret.module.TurretManualControlModule;
+import com.fib.fib.miscellaneous.turret.module.TurretNetworkSyncModule;
+import com.fib.fib.miscellaneous.turret.module.TurretTargetingEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -345,8 +350,10 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 开火节流。 */
     private int fireCooldown;
-    /** 过热值 0~100。 */
-    private float heat;
+    /** 热量与冷却状态控制器组件（NBT 键名保持 Heat 不变）。 */
+    private final TurretHeatController heatController = new TurretHeatController();
+    /** 第一人称手动接管控制组件。 */
+    private final TurretManualControlModule manualControl = new TurretManualControlModule();
     /** 加特林自旋角（度）。 */
     private float spinAngle;
 
@@ -382,7 +389,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * <p>过热的冷却门控靠它判断「是否已经停火足够久」，
      * 比布尔 flag 更抗「换目标时短暂不开火」的抖动。</p>
      */
-    private long lastFireGameTick = Long.MIN_VALUE / 2;
+    // lastFireGameTick 已迁入 heatController 管理
 
     /**
      * 停火多久之后才开始散热的宽限期（tick）。
@@ -614,7 +621,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 盖特地狱火覆写为「高于 85% 就提前收手」，实现主动避免过热。</p>
      */
     protected boolean shouldHoldFireForHeat() {
-        return this.heat >= maxHeat();
+        return this.heatController.isOverheated(maxHeat());
     }
 
     public float getEnergyRatio() {
@@ -775,8 +782,8 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 直接设置热量并同步客户端（子类接管开火时用）。 */
     protected void setHeatDirect(float value) {
-        this.heat = Mth.clamp(value, 0.0F, maxHeat());
-        this.entityData.set(DATA_HEAT, this.heat);
+        float clamped = this.heatController.setHeat(value, maxHeat());
+        this.entityData.set(DATA_HEAT, clamped);
     }
 
     /** 重置开火冷却（子类接管射速时用）。 */
@@ -791,7 +798,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      * 消除「一边扫射一边降温」的数学倒挂。</p>
      */
     protected void noteFiredThisTick() {
-        this.lastFireGameTick = this.level().getGameTime();
+        this.heatController.markFired(this.level().getGameTime());
     }
 
     /** 当前是否处于过热锁定（默认只看热量是否到顶；子类可覆写更严格的门控）。 */
@@ -850,10 +857,8 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         // 只有「距今超过 HEAT_COOL_DELAY_TICKS」才开始回落。
         // 这样换目标、短暂转向的那几 tick 不会误触发冷却。
         long nowTick = level.getGameTime();
-        boolean cooledLongEnough = nowTick - this.lastFireGameTick >= HEAT_COOL_DELAY_TICKS;
-        if (this.heat > 0.0F && cooledLongEnough) {
-            this.heat = Math.max(0.0F, this.heat - heatCoolPerTickOf());
-            this.entityData.set(DATA_HEAT, this.heat);
+        if (this.heatController.tickCooling(nowTick, HEAT_COOL_DELAY_TICKS, heatCoolPerTickOf())) {
+            this.entityData.set(DATA_HEAT, this.heatController.getHeat());
         }
 
         // 加特林自旋：只在 ENGAGE 且是加特林时累加
@@ -910,7 +915,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         // v5.1 手动接管期间彻底关闭原本 AI 火控、索敌与随机扫视移动；
         // 若操作者离线、死亡、切维度或超出远程范围，自动解除接管防止永久锁死 AI
         if (isManualControlled() && this.level() instanceof ServerLevel sl) {
-            var op = sl.getPlayerByUUID(this.manualOperatorUuid);
+            var op = sl.getPlayerByUUID(getManualOperatorUuid());
             if (!(op instanceof net.minecraft.server.level.ServerPlayer sp)
                     || !sp.isAlive()
                     || sp.level() != sl
@@ -1205,7 +1210,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             return;
         }
         // 战斗中失效：最近 5 秒内开过火
-        if (this.level().getGameTime() - this.lastFireGameTick < REPAIR_NANO_INTERVAL) {
+        if (this.heatController.ticksSinceLastFire(this.level().getGameTime()) < REPAIR_NANO_INTERVAL) {
             return;
         }
         if (this.health >= maxHealth() || this.health <= 0.0F) {
@@ -1916,8 +1921,8 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         // 【关键】父类只该为「一发」累加。地狱火是多发/tick 的，
         // 它自己在 onFireTick 里按**实际发射发数**结算（addHeatForHellfire），
         // 所以它把 heatPerShotOfForParent() 覆写为 0，避免同一发热量加两遍。
-        this.heat = Math.min(maxHeat(), this.heat + heatPerShotOfForParent(weapon));
-        this.entityData.set(DATA_HEAT, this.heat);
+        float nextHeat = this.heatController.addHeat(heatPerShotOfForParent(weapon), maxHeat());
+        this.entityData.set(DATA_HEAT, nextHeat);
         int interval = shotsIntervalOf(weapon);
         // 高爆弹：TACZ 的 ammo_mod_he 有 rpm ×0.85，即间隔 ÷0.85
         if (ammo.explosive) {
@@ -2030,7 +2035,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 调试用：清零过热，避免测试时必须等冷却。 */
     public void clearHeatForDebug() {
-        this.heat = 0.0F;
+        this.heatController.reset();
         this.entityData.set(DATA_HEAT, 0.0F);
     }
 
@@ -2232,7 +2237,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 过热是否已满（满了必须降到 0 才能再开火）。 */
     public boolean isOverheated() {
-        return this.heat >= maxHeat();
+        return this.heatController.isOverheated(maxHeat());
     }
 
     /**
@@ -2818,142 +2823,77 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     }
 
     // ==================================================================
-    // v4：第一人称手动接管状态与物理限位控制
+    // v4：第一人称手动接管、友方保护与网络同步（委派至 module 组件）
     // ==================================================================
-    @javax.annotation.Nullable private java.util.UUID manualOperatorUuid = null;
-    private int manualActiveWeapon = 0; // 0 = 机炮, 1 = 火箭弹
-    private int manualLockedTargetId = -1;
-    private com.fib.fib.miscellaneous.turret.TurretRocketKind manualRocketKind =
-            com.fib.fib.miscellaneous.turret.TurretRocketKind.HELLFIRE;
-    private boolean manualRocketTopAttack = false;
-    private boolean manualUseCoalBall = false;
 
     public boolean isManualUseCoalBall() {
-        return this.manualUseCoalBall;
+        return this.manualControl.isManualUseCoalBall();
     }
 
     public void setManualUseCoalBall(boolean useCoalBall) {
-        this.manualUseCoalBall = useCoalBall;
+        this.manualControl.setManualUseCoalBall(useCoalBall);
     }
 
     /** 炮塔同时有煤球弹与普通子弹时，自动为当前目标选择更合适的弹种（近中程面杀用煤球，远程/高速用子弹）。 */
     public boolean shouldPreferCoalBallFor(@javax.annotation.Nullable LivingEntity target) {
-        boolean hasCoal = TurretItems.hasCoalBall(this.inventory, SLOT_AMMO_START);
-        if (!hasCoal) return false;
-        if (target == null) return true;
-        double dist = this.position().distanceTo(target.position());
-        double speed = target.getDeltaMovement().horizontalDistance();
-        return dist <= 36.0D && speed < 0.35D && target.onGround();
+        return TurretTargetingEngine.shouldPreferCoalBallFor(this, target);
     }
 
     public com.fib.fib.miscellaneous.turret.TurretRocketKind getManualRocketKind() {
-        return this.manualRocketKind;
+        return this.manualControl.getManualRocketKind();
     }
 
     public void setManualRocketKind(com.fib.fib.miscellaneous.turret.TurretRocketKind kind) {
-        if (kind != null) this.manualRocketKind = kind;
+        this.manualControl.setManualRocketKind(kind);
     }
 
     public boolean isManualRocketTopAttack() {
-        return this.manualRocketTopAttack;
+        return this.manualControl.isManualRocketTopAttack();
     }
 
     public void setManualRocketTopAttack(boolean topAttack) {
-        this.manualRocketTopAttack = topAttack;
+        this.manualControl.setManualRocketTopAttack(topAttack);
     }
-    private int manualRocketAmmo = 5;
-    private int manualRocketReloadTicks = 0;
-    private int manualWeaponSwitchTicks = 0;
-    private int manualRocketFireCooldown = 0;
 
     public boolean isManualControlled() {
-        return this.manualOperatorUuid != null;
+        return this.manualControl.isManualControlled();
     }
 
     @javax.annotation.Nullable
     public java.util.UUID getManualOperatorUuid() {
-        return this.manualOperatorUuid;
+        return this.manualControl.getManualOperatorUuid();
     }
 
-    private static final java.util.Set<java.util.UUID> ACTIVE_MANUAL_OPERATORS =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
-
     public static boolean isPlayerOperatingTurret(@javax.annotation.Nullable java.util.UUID uuid) {
-        return uuid != null && ACTIVE_MANUAL_OPERATORS.contains(uuid);
+        return TurretManualControlModule.isPlayerOperatingTurret(uuid);
     }
 
     public static void clearManualOperatorRecord(@javax.annotation.Nullable java.util.UUID uuid) {
-        if (uuid != null) {
-            ACTIVE_MANUAL_OPERATORS.remove(uuid);
-        }
+        TurretManualControlModule.clearManualOperatorRecord(uuid);
     }
 
     public void setManualOperator(@javax.annotation.Nullable net.minecraft.server.level.ServerPlayer player) {
-        if (this.manualOperatorUuid != null) {
-            ACTIVE_MANUAL_OPERATORS.remove(this.manualOperatorUuid);
-        }
-        this.manualOperatorUuid = player == null ? null : player.getUUID();
-        if (this.manualOperatorUuid != null) {
-            ACTIVE_MANUAL_OPERATORS.add(this.manualOperatorUuid);
-        } else {
-            this.manualLockedTargetId = -1;
-        }
+        this.manualControl.setManualOperator(player);
     }
 
     /** 自动喷火器范围灼烧时校验目标是否允许受击（避免误伤友方/白名单实体）。 */
     public boolean isFlameAutoTargetAllowed(LivingEntity e) {
-        if (e == null || !e.isAlive()) return false;
-        return isHostileToTurret(e) && canAutoDamageEntity(e);
-    }
-
-    @javax.annotation.Nullable
-    private com.fib.fib.miscellaneous.turret.TurretRuleTree resolveRadioMasterTree(ServerLevel sl) {
-        if (this.networkId == null || this.networkId.isBlank()) return null;
-        var net = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData.get(sl).getNetwork(this.networkId);
-        return net != null ? net.masterRuleTree : null;
+        return TurretTargetingEngine.isFlameAutoTargetAllowed(this, e);
     }
 
     /** 返回实体命中的黑名单攻击优先级（0 = 未命中，1..5 = P1~P5，5 最高）。 */
     public int getBlacklistPriority(Entity e) {
-        if (e == null || !(this.level() instanceof ServerLevel sl)) return 0;
-        var radioMaster = resolveRadioMasterTree(sl);
-        return com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateBlacklistPriorityWithPolicy(
-                e, this.listPolicy, radioMaster, this.ruleTree);
+        return TurretTargetingEngine.getBlacklistPriority(this, e);
     }
 
-    /**
-     * 返回实体的友方保护等级：
-     * 0 = 非保护（敌对或黑名单）；
-     * 1 = 白名单 P1（不攻击但不避让）；
-     * 2 = 白名单 P2 / 默认友方（不攻击且尽量避免误伤）；
-     * 3 = 白名单 P3（完全避免误伤，弹道挡住即停火）。
-     */
+    /** 返回实体的友方保护等级（0=敌对/黑名单, 1=白名单P1, 2=白名单P2/友方, 3=白名单P3严格避让）。 */
     public int getFriendlyProtectionLevel(Entity e) {
-        if (e == null || e == this) return 0;
-        if (this.level() instanceof ServerLevel sl) {
-            var radioMaster = resolveRadioMasterTree(sl);
-            var decision = com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateWithPolicy(
-                    e, this.listPolicy, radioMaster, this.ruleTree);
-            if (decision == com.fib.fib.miscellaneous.turret.TurretRuleTree.PolicyDecision.FORCE_ATTACK) {
-                return 0;
-            }
-            if (decision == com.fib.fib.miscellaneous.turret.TurretRuleTree.PolicyDecision.FORCE_IGNORE) {
-                int wl = com.fib.fib.miscellaneous.turret.TurretRuleTree.evaluateWhitelistLevelWithPolicy(
-                        e, this.listPolicy, radioMaster, this.ruleTree);
-                return wl > 0 ? wl : 2;
-            }
-        }
-        if (e instanceof Player p && isPlayerBlacklisted(p)) return 0;
-        if (isEntityBlacklisted(e)) return 0;
-        if (isEntityWhitelisted(e)) return 2;
-        if (e instanceof Player || e instanceof AbstractTurretEntity) return 2;
-        if (e instanceof LivingEntity le && TurretSmartChip.isFriendly(le)) return 2;
-        return 0;
+        return TurretTargetingEngine.getFriendlyProtectionLevel(this, e);
     }
 
     /** 自动开火弹道/爆炸/火焰是否允许对该实体造成误伤（P2 及以上友方受保护）。 */
     public boolean canAutoDamageEntity(Entity e) {
-        return getFriendlyProtectionLevel(e) < 2;
+        return TurretTargetingEngine.canAutoDamageEntity(this, e);
     }
 
     /** 检查从 from 到 to 的弹道（及落点爆炸半径）是否会误伤等级 >= minLevel 的保护友方。 */
@@ -2961,54 +2901,13 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
             ServerLevel level, Vec3 from, Vec3 to,
             @javax.annotation.Nullable LivingEntity target,
             int minLevel, double explosionRadius) {
-        AABB box = new AABB(from, to).inflate(explosionRadius + 1.5D);
-        var list = level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e.isAlive() && (net.minecraft.world.entity.Entity) e != this && e != target && getFriendlyProtectionLevel(e) >= minLevel);
-        if (list.isEmpty()) return false;
-        Vec3 ab = to.subtract(from);
-        double len2 = ab.lengthSqr();
-        for (LivingEntity e : list) {
-            Vec3 center = e.getBoundingBox().getCenter();
-            double segDist;
-            if (len2 < 1.0E-9D) {
-                segDist = center.distanceTo(from);
-            } else {
-                double t = Math.max(0.0D, Math.min(1.0D, center.subtract(from).dot(ab) / len2));
-                segDist = center.distanceTo(from.add(ab.scale(t)));
-            }
-            if (segDist <= e.getBbWidth() * 0.5D + 0.45D) {
-                return true;
-            }
-            if (explosionRadius > 0.0D && center.distanceTo(to) <= explosionRadius + e.getBbWidth() * 0.5D) {
-                return true;
-            }
-        }
-        return false;
+        return TurretTargetingEngine.isLineOfFireBlockedByProtectedFriendly(
+                this, level, from, to, target, minLevel, explosionRadius);
     }
 
-    /**
-     * 手动接管期间按 E 打开界面：
-     * - 炮塔近处本地操作（distance <= 8 格）：打开完整本地界面（默认物品栏页，且可切到设置页）；
-     * - 超出近处范围：安全降级为远程只读设置界面。
-     */
+    /** 手动接管期间按 E 打开界面。 */
     public void openGuiFromManual(ServerPlayer serverPlayer) {
-        if (!canAccess(serverPlayer)) return;
-        boolean localAllowed = serverPlayer.distanceToSqr(this) <= 64.0D;
-        boolean modSlots = localAllowed && isModuleSlotEnabled();
-        boolean remoteOnly = !localAllowed;
-        net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
-                new net.minecraft.world.SimpleMenuProvider(
-                        (id, inv, p) -> new com.fib.fib.gui.container.menu.TurretMenu(
-                                id, inv, new com.fib.fib.gui.container.menu.TurretContainerAdapter(this),
-                                modSlots, remoteOnly, null),
-                        net.minecraft.network.chat.Component.literal(turretDisplayName())),
-                buf -> {
-                    buf.writeVarInt(this.getId());
-                    buf.writeBoolean(modSlots);
-                    buf.writeBoolean(remoteOnly);
-                    buf.writeBoolean(false);
-                });
-        com.fib.fib.network.ModMessages.sendToPlayer(buildSyncDetailPacket(serverPlayer), serverPlayer);
+        this.manualControl.openGuiFromManual(this, serverPlayer);
     }
 
     @net.minecraftforge.fml.common.Mod.EventBusSubscriber(
@@ -3053,51 +2952,30 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         }
     }
 
-    public int getManualActiveWeapon() { return this.manualActiveWeapon; }
-    public int getManualLockedTargetId() { return this.manualLockedTargetId; }
-    public int getManualRocketAmmo() { return this.manualRocketAmmo; }
-    public int getManualRocketReloadTicks() { return this.manualRocketReloadTicks; }
-    public int getManualWeaponSwitchTicks() { return this.manualWeaponSwitchTicks; }
+    public int getManualActiveWeapon() { return this.manualControl.getManualActiveWeapon(); }
+    public int getManualLockedTargetId() { return this.manualControl.getManualLockedTargetId(); }
+    public int getManualRocketAmmo() { return this.manualControl.getManualRocketAmmo(); }
+    public int getManualRocketReloadTicks() { return this.manualControl.getManualRocketReloadTicks(); }
+    public int getManualWeaponSwitchTicks() { return this.manualControl.getManualWeaponSwitchTicks(); }
 
     public void setManualLockedTargetId(int entityId) {
-        this.manualLockedTargetId = entityId;
+        this.manualControl.setManualLockedTargetId(entityId);
     }
 
     public void switchManualWeapon(int weaponIndex) {
-        int clamped = weaponIndex == 1 ? 1 : 0;
-        if (clamped != this.manualActiveWeapon) {
-            this.manualActiveWeapon = clamped;
-            this.manualWeaponSwitchTicks = 20; // 1 秒切弹延迟
-        }
+        this.manualControl.switchManualWeapon(weaponIndex);
     }
 
     public void triggerManualReload() {
-        if (this.manualRocketAmmo < 5 && this.manualRocketReloadTicks <= 0) {
-            this.manualRocketReloadTicks = 10; // 单发装填 0.5s
-        }
+        this.manualControl.triggerManualReload();
     }
 
     /** 服务端每 tick 推进手动模式装填与冷却计时。 */
     public void tickManualTimers() {
-        if (this.manualWeaponSwitchTicks > 0) this.manualWeaponSwitchTicks--;
-        if (this.manualRocketFireCooldown > 0) this.manualRocketFireCooldown--;
-        if (this.manualRocketReloadTicks > 0) {
-            this.manualRocketReloadTicks--;
-            if (this.manualRocketReloadTicks == 0 && this.manualRocketAmmo < 5) {
-                this.manualRocketAmmo++;
-                if (this.manualRocketAmmo < 5) {
-                    this.manualRocketReloadTicks = 10;
-                }
-            }
-        }
+        this.manualControl.tickManualTimers();
     }
 
-    /**
-     * 设置偏航角（手动控制用）。
-     *
-     * <p>v5 调用但未定义，补上。同时写 {@code DATA_AIM_YAW} 同步 ——
-     * 否则客户端渲染层拿不到，炮塔在别人屏幕上是「不动」的。</p>
-     */
+    /** 设置偏航角（手动控制用）。 */
     public void setAimYaw(float yaw) {
         this.aimYaw = net.minecraft.util.Mth.wrapDegrees(yaw);
         this.entityData.set(DATA_AIM_YAW, this.aimYaw);
@@ -3111,16 +2989,10 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 物理角度限位与转速上限钳位（无屏幕限位框）。 */
     public void applyManualAimDelta(float deltaYaw, float deltaPitch) {
-        float maxStep = 12.0F;
-        float dy = net.minecraft.util.Mth.clamp(deltaYaw, -maxStep, maxStep);
-        float dp = net.minecraft.util.Mth.clamp(deltaPitch, -maxStep, maxStep);
-        float nextYaw = net.minecraft.util.Mth.wrapDegrees(this.aimYaw + dy);
-        float nextPitch = clampAimPitch(getWeaponId(), this.aimPitch + dp);
-        setAimYaw(nextYaw);
-        setAimPitch(nextPitch);
+        this.manualControl.applyManualAimDelta(this, deltaYaw, deltaPitch);
     }
 
-    /** 绝对角度同步（手动接管主路径）：彻底消除客户端与服务端因增量限速差导致的永久瞄准漂移。 */
+    /** 绝对角度同步（手动接管主路径）。 */
     public void setManualAimAbsolute(float targetYaw, float targetPitch) {
         setAimYaw(targetYaw);
         setAimPitch(targetPitch);
@@ -3128,75 +3000,12 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 手动第一人称相机位置（与 TurretManualClientHandler#cameraPositionInterpolated 严格一致）。 */
     public Vec3 manualCameraPosition() {
-        return this.position().add(0.0D, this.getEyeHeight() + 0.35D, 0.0D);
+        return this.manualControl.manualCameraPosition(this);
     }
 
     /** 手动开火：机炮按射速连发；火箭弹固定 0.5s (10 tick) 间隔并支持 F 锁定追踪。 */
     public void fireManualWeapon(net.minecraft.server.level.ServerPlayer operator) {
-        if (!(this.level() instanceof ServerLevel sl)) return;
-        if (!this.isAlive() || this.isRemoved() || this.health <= 0.0F) return;
-        if (this.manualWeaponSwitchTicks > 0 || isOverheatedLocked()) return;
-        net.minecraft.world.phys.Vec3 from = this.muzzlePosition();
-        net.minecraft.world.phys.Vec3 camPos = this.manualCameraPosition();
-        float yawRad = (float) Math.toRadians(this.aimYaw);
-        float pitchRad = (float) Math.toRadians(this.aimPitch);
-        double cosP = Math.cos(pitchRad);
-        net.minecraft.world.phys.Vec3 dir = new net.minecraft.world.phys.Vec3(
-                -Math.sin(yawRad) * cosP,
-                -Math.sin(pitchRad),
-                Math.cos(yawRad) * cosP);
-
-        if (this.manualActiveWeapon == 1) {
-            fireManualRocket(operator, false, this.manualRocketKind, this.manualRocketTopAttack, this.manualLockedTargetId, null);
-        } else {
-            if (!hasWeaponInSlot() || this.fireCooldown > 0) return;
-            TurretWeaponId wid = getWeaponId();
-            boolean wantCoal = this.manualUseCoalBall;
-            if (wantCoal) {
-                boolean hasCoal = TurretItems.hasCoalBall(this.inventory, SLOT_AMMO_START);
-                boolean hasCreativeBox = hasAllTypeCreativeBox();
-                if (!hasCoal && !hasCreativeBox) {
-                    sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
-                            SoundSource.NEUTRAL, 0.7F, 1.2F);
-                    return;
-                }
-                if (hasCoal && !consumeAmmo(sl, true)) {
-                    sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
-                            SoundSource.NEUTRAL, 0.7F, 1.2F);
-                    return;
-                }
-                // 煤球弹独立重武器射速（4 tick = 5 发/秒），区别于机炮 2 tick 连发
-                this.fireCooldown = 4;
-                this.lastFireGameTick = sl.getGameTime();
-                setState(TurretState.ENGAGE);
-                spawnManualCoalBall(sl, from, dir);
-                return;
-            }
-            if (!consumeAmmo(sl, false)) {
-                sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
-                        SoundSource.NEUTRAL, 0.7F, 1.2F);
-                return;
-            }
-            this.fireCooldown = switch (wid) {
-                case GATLING, FLAME -> 2;
-                case RIFLE -> 4;
-                case HEAVY, ROCKET -> 8;
-            };
-            this.lastFireGameTick = sl.getGameTime();
-            setState(TurretState.ENGAGE);
-            if (wid == TurretWeaponId.FLAME) {
-                com.fib.fib.miscellaneous.turret.TurretBallistics.fireFlamethrower(
-                        sl, this, camPos, dir, getAmmoType(), operator);
-            } else {
-                com.fib.fib.miscellaneous.turret.TurretBallistics.fireManualRay(
-                        sl, this, wid, getAmmoType(), camPos, from, dir, 128.0D, operator);
-                sl.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,
-                        SoundSource.NEUTRAL, 0.9F, wid == TurretWeaponId.HEAVY ? 0.65F : 1.35F);
-                net.minecraft.world.phys.Vec3 muzzle = from.add(dir.scale(1.1D));
-                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
-                        muzzle.x, muzzle.y, muzzle.z, 3, 0.05, 0.05, 0.05, 0.02);
-            }
-        }
+        this.manualControl.fireManualWeapon(this, operator);
     }
 
     protected boolean hasAllTypeCreativeBox() {
@@ -3212,33 +3021,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
 
     /** 手动模式发射煤球弹（向相机准星落点汇聚，消除枪口视差偏移）。 */
     protected void spawnManualCoalBall(ServerLevel sl, Vec3 defaultFrom, Vec3 dir) {
-        Vec3 norm = dir.normalize();
-        Vec3 camOrigin = manualCameraPosition();
-        Vec3 rayEnd = camOrigin.add(norm.scale(96.0D));
-        var blockHit = sl.clip(new net.minecraft.world.level.ClipContext(
-                camOrigin, rayEnd,
-                net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                net.minecraft.world.level.ClipContext.Fluid.NONE,
-                this));
-        Vec3 aimPoint = blockHit.getType() != net.minecraft.world.phys.HitResult.Type.MISS
-                ? blockHit.getLocation()
-                : rayEnd;
-        Vec3 fireVec = aimPoint.subtract(defaultFrom);
-        Vec3 fireDir = fireVec.lengthSqr() > 1.0E-4D ? fireVec.normalize() : norm;
-
-        CoalBallEntity coal = new CoalBallEntity(sl, this);
-        coal.setItem(new ItemStack(com.fib.fib.init.item.ModItems.COAL_BALL.get()));
-        coal.setPos(defaultFrom.x, defaultFrom.y, defaultFrom.z);
-        coal.setDeltaMovement(fireDir.scale(CoalBallEntity.TURRET_SPEED));
-        coal.setOwner(this);
-        sl.addFreshEntity(coal);
-        sl.playSound(null, this.blockPosition(), SoundEvents.FIRECHARGE_USE,
-                SoundSource.NEUTRAL, 0.95F, 0.72F + this.random.nextFloat() * 0.16F);
-        Vec3 muzzle = defaultFrom.add(dir.normalize().scale(0.8D));
-        sl.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
-                muzzle.x, muzzle.y, muzzle.z, 3, 0.08, 0.08, 0.08, 0.02);
-        sl.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
-                muzzle.x, muzzle.y, muzzle.z, 4, 0.06, 0.06, 0.06, 0.03);
+        this.manualControl.spawnManualCoalBall(this, sl, defaultFrom, dir);
     }
 
     /** v5 手动发射特种火箭弹（支持直飞/制导/顶攻与三种弹头）。 */
@@ -3248,76 +3031,12 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
                                  boolean topAttack,
                                  int lockTargetId,
                                  @javax.annotation.Nullable net.minecraft.world.phys.Vec3 targetBlockPos) {
-        if (!(this.level() instanceof ServerLevel sl)) return;
-        if (this.manualWeaponSwitchTicks > 0 || isOverheatedLocked()) return;
-        if (this.manualRocketFireCooldown > 0) return;
-        var resolvedKind = kind == null ? this.manualRocketKind : kind;
-        boolean consumedFromBag = consumeRocketFromInventory(sl, resolvedKind, true);
-        if (!consumedFromBag && resolvedKind != com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE) {
-            // 若背包无对应专用特种弹，尝试消耗 1 发通用火箭弹（tacz:rpg_rocket 等）
-            consumedFromBag = consumeRocketFromInventory(sl, com.fib.fib.miscellaneous.turret.TurretRocketKind.STANDARD_HE, false);
-        }
-        if (!consumedFromBag) {
-            sl.playSound(null, this.blockPosition(), SoundEvents.DISPENSER_FAIL,
-                    SoundSource.NEUTRAL, 0.8F, 1.1F);
-            return;
-        }
-        pushAmmoToClient();
-        this.manualRocketFireCooldown = 10;
-        net.minecraft.world.phys.Vec3 from = this.getEyePosition();
-        float yawRad = (float) Math.toRadians(this.aimYaw);
-        float pitchRad = (float) Math.toRadians(this.aimPitch);
-        double cosP = Math.cos(pitchRad);
-        net.minecraft.world.phys.Vec3 dir = new net.minecraft.world.phys.Vec3(
-                -Math.sin(yawRad) * cosP,
-                -Math.sin(pitchRad),
-                Math.cos(yawRad) * cosP);
-        LivingEntity targetEntity = null;
-        if (lockTargetId != -1) {
-            Entity e = sl.getEntity(lockTargetId);
-            if (e instanceof LivingEntity le && le.isAlive()) {
-                targetEntity = le;
-            }
-        }
-        com.fib.fib.miscellaneous.turret.TurretRocketManager.spawnRocket(
-                sl, this, kind == null ? this.manualRocketKind : kind,
-                from, dir, guided, topAttack, targetEntity, targetBlockPos);
+        this.manualControl.fireManualRocket(this, operator, guided, kind, topAttack, lockTargetId, targetBlockPos);
     }
 
     /** 构建供客户端 TurretScreen 使用的完整详情同步包。 */
     public com.fib.fib.network.packet.SyncTurretDetailPacket buildSyncDetailPacket(@javax.annotation.Nullable net.minecraft.server.level.ServerPlayer player) {
-        this.ruleTree.validateAll(true);
-        String netDisplayName = "";
-        net.minecraft.nbt.CompoundTag availTag = new net.minecraft.nbt.CompoundTag();
-        net.minecraft.nbt.CompoundTag masterTag = new net.minecraft.nbt.CompoundTag();
-        if (this.level() instanceof ServerLevel sl) {
-            var data = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData.get(sl);
-            var net = data.getNetwork(this.networkId);
-            if (net != null) {
-                netDisplayName = net.displayName;
-                masterTag = net.masterRuleTree.save();
-            }
-            if (player != null) {
-                net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-                for (var ne : data.listPlayerNetworks(player.getUUID())) {
-                    net.minecraft.nbt.CompoundTag nt = new net.minecraft.nbt.CompoundTag();
-                    nt.putString("Id", ne.networkId);
-                    nt.putString("Name", ne.displayName);
-                    nt.putInt("Count", ne.members.size());
-                    list.add(nt);
-                }
-                availTag.put("Networks", list);
-            }
-        }
-        return new com.fib.fib.network.packet.SyncTurretDetailPacket(
-                this.getId(),
-                this.turretAlias == null || this.turretAlias.isBlank() ? turretDisplayName() : this.turretAlias,
-                this.networkId,
-                netDisplayName,
-                this.listPolicy.ordinal(),
-                this.ruleTree.save(),
-                availTag,
-                masterTag);
+        return TurretNetworkSyncModule.buildSyncDetailPacket(this, player);
     }
 
     /** 炮塔自定义名（电台列表显示用）。 */
@@ -3332,67 +3051,29 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         setChanged();
     }
 
-    /**
-     * 向网络 SavedData 上报一次心跳（v3）。
-     *
-     * <p>状态判定：</p>
-     * <ul>
-     *   <li>没电 / 没弹 → {@code FAULT}（红三角）</li>
-     *   <li>低电（&lt;20%）/ 低弹（&lt;15%）→ {@code ISSUE}（黄三角）</li>
-     *   <li>其它 → {@code ONLINE}</li>
-     * </ul>
-     */
+    /** 向网络 SavedData 上报一次心跳（v3）。 */
     private void reportNetworkHeartbeat(ServerLevel level) {
-        try {
-            if (!this.settings.isNetworkShare()) {
-                return;
-            }
-            var data = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData.get(level);
-            var snap = new com.fib.fib.miscellaneous.turret.TurretNetworkSavedData
-                    .MemberSnapshot(this.getUUID());
-            snap.name = this.turretAlias == null || this.turretAlias.isBlank()
-                    ? turretDisplayName() : this.turretAlias;
-            snap.turretType = turretDisplayName();
-            snap.pos = this.blockPosition();
-            snap.enabled = true;
-            snap.hp = getHealth();
-            snap.maxHp = maxHealth();
-            int e = this.getEnergyStorage().getEnergyStored();
-            int eMax = Math.max(1, this.getEnergyStorage().getMaxEnergyStored());
-            snap.energy = e;
-            snap.maxEnergy = eMax;
-            snap.ammoCount = ammoCount();
-            snap.ammoSummary = syncedAmmoLabel() == null ? "" : syncedAmmoLabel();
-            snap.range = effectiveDamageRange(getWeaponId());
-
-            LivingEntity tgt = getTargetEntity();
-            if (tgt != null) {
-                snap.currentTargetUuid = tgt.getUUID();
-                snap.currentTargetName = tgt.getName().getString();
-            }
-
-            // 状态码
-            float energyRatio = (float) e / eMax;
-            int ammo = snap.ammoCount;
-            if (e <= 0 || ammo <= 0) {
-                snap.status = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData
-                        .StatusCode.FAULT;
-                snap.statusReason = e <= 0 ? "无电力" : "无弹药";
-            } else if (energyRatio < 0.2F || ammo < 15) {
-                snap.status = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData
-                        .StatusCode.ISSUE;
-                snap.statusReason = energyRatio < 0.2F ? "电力不足" : "弹药不足";
-            } else {
-                snap.status = com.fib.fib.miscellaneous.turret.TurretNetworkSavedData
-                        .StatusCode.ONLINE;
-                snap.statusReason = "在线";
-            }
-
-            data.reportHeartbeat(this.networkId, snap, level.getGameTime());
-        } catch (Throwable ignored) {
-            // 网络上报失败不影响炮塔作战
-        }
+        TurretNetworkSyncModule.reportNetworkHeartbeat(this, level);
     }
+
+    // ---------- 供组件模块调用的公共桥接方法（不改变既有 protected 覆写签名） ----------
+    public float clampAimPitchPublic(TurretWeaponId weapon, float pitch) { return clampAimPitch(weapon, pitch); }
+    public Vec3 muzzlePositionPublic() { return muzzlePosition(); }
+    public boolean isHostileToTurretPublic(Entity e) { return isHostileToTurret(e); }
+    public boolean hasAllTypeCreativeBoxPublic() { return hasAllTypeCreativeBox(); }
+    public boolean consumeAmmoPublic(ServerLevel sl, boolean coalBall) { return consumeAmmo(sl, coalBall); }
+    public boolean consumeRocketFromInventoryPublic(ServerLevel sl, com.fib.fib.miscellaneous.turret.TurretRocketKind kind, boolean requireSpecific) {
+        return consumeRocketFromInventory(sl, kind, requireSpecific);
+    }
+    public void pushAmmoToClientPublic() { pushAmmoToClient(); }
+    public void setStatePublic(TurretState state) { setState(state); }
+    public int getFireCooldownPublic() { return this.fireCooldown; }
+    public void setFireCooldownPublic(int cd) { this.fireCooldown = cd; }
+    public void markManualFireTickPublic(long gameTime) { this.heatController.markFired(gameTime); }
+    public void spawnManualCoalBallPublic(ServerLevel sl, Vec3 defaultFrom, Vec3 dir) { spawnManualCoalBall(sl, defaultFrom, dir); }
+    public double effectiveDamageRangePublic(TurretWeaponId weapon) { return effectiveDamageRange(weapon); }
+    public int energyCapacityPublic() { return energyCapacity(); }
+    public String weaponSummaryPublic(TurretWeaponId w, boolean hasWeapon) { return weaponSummary(w, hasWeapon); }
 
     /** 黑名单玩家 UUID。 */
     private final java.util.Set<java.util.UUID> playerBlacklist = new java.util.HashSet<>();
@@ -4201,7 +3882,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
      */
     /** 炮塔被摧毁或移除时，立即释放手动操作者并通知客户端退出操作界面。 */
     private void forceReleaseManualOperator() {
-        java.util.UUID opUuid = this.manualOperatorUuid;
+        java.util.UUID opUuid = getManualOperatorUuid();
         if (opUuid == null) return;
         setManualOperator(null);
         if (this.level() instanceof ServerLevel sl) {
@@ -4268,7 +3949,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         tag.putInt("Energy", this.energy.getEnergyStored());
         tag.putFloat("AimYaw", this.aimYaw);
         tag.putFloat("AimPitch", this.aimPitch);
-        tag.putFloat("Heat", this.heat);
+        this.heatController.save(tag);
         tag.putFloat("Spin", this.spinAngle);
         tag.putFloat("Health", this.health);
         // 可配置项（炸墙开关等）
@@ -4363,7 +4044,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
         }
         this.aimYaw = tag.getFloat("AimYaw");
         this.aimPitch = tag.getFloat("AimPitch");
-        this.heat = tag.getFloat("Heat");
+        this.heatController.load(tag);
         this.spinAngle = tag.getFloat("Spin");
         // 血量：没有该字段的旧存档按满血处理
         this.health = tag.contains("Health") ? tag.getFloat("Health") : baseMaxHealth();
@@ -4517,104 +4198,7 @@ public abstract class AbstractTurretEntity extends Entity implements GeoEntity,
     @Override
     public boolean addToGoggleTooltip(java.util.List<net.minecraft.network.chat.Component> tooltip,
                                       boolean isPlayerSneaking) {
-        TurretWeaponId w = getWeaponId();
-        boolean hasWeapon = hasWeaponInSlot();
-
-        // ---------- 标题 ----------
-        tooltip.add(net.minecraft.network.chat.Component.literal(turretDisplayName())
-                .withStyle(net.minecraft.ChatFormatting.GOLD));
-
-        // ---------- 状态 ----------
-        TurretState st = getState();
-        String stateName;
-        net.minecraft.ChatFormatting stateColor;
-        switch (st) {
-            case OFFLINE -> { stateName = "离线"; stateColor = net.minecraft.ChatFormatting.DARK_GRAY; }
-            case IDLE -> { stateName = "待机扫视"; stateColor = net.minecraft.ChatFormatting.GRAY; }
-            case TRACK -> { stateName = "跟踪"; stateColor = net.minecraft.ChatFormatting.AQUA; }
-            case AIM -> { stateName = "瞄准"; stateColor = net.minecraft.ChatFormatting.YELLOW; }
-            case ENGAGE -> { stateName = "开火"; stateColor = net.minecraft.ChatFormatting.RED; }
-            default -> { stateName = "冷却"; stateColor = net.minecraft.ChatFormatting.GOLD; }
-        }
-        tooltip.add(line("状态：", stateName, stateColor));
-
-        // ---------- 武器 ----------
-        // 地狱火是内置双管机炮，标题需要显示「盖特地狱火 / 双管机炮」而不是
-        // 「模块化炮塔 / RIFLE / 5.56」—— 由 weaponSummary() 钩子决定。
-        tooltip.add(line("武器：", weaponSummary(w, hasWeapon),
-                hasWeapon ? net.minecraft.ChatFormatting.WHITE
-                          : net.minecraft.ChatFormatting.DARK_GRAY));
-
-        // ---------- 电量 ----------
-        // 注意：护目镜面板在**客户端**渲染，不能用服务端字段 this.energy ——
-        // 客户端那个 EnergyStorage 永远是 0，会导致「左边 0% / 右边 100%」的矛盾。
-        // 一律读同步值 DATA_ENERGY。
-        int percent = (int) (getEnergyRatio() * 100.0F);
-        int stored = (int) (getEnergyRatio() * energyCapacity());
-        net.minecraft.ChatFormatting eColor = percent > 50
-                ? net.minecraft.ChatFormatting.GREEN
-                : (percent > 20 ? net.minecraft.ChatFormatting.YELLOW
-                                : net.minecraft.ChatFormatting.RED);
-        tooltip.add(line("电量：", percent + "% （" + stored + " / " + energyCapacity() + " FE）", eColor));
-
-        // ---------- 弹药 ----------
-        // 用**同步值**：护目镜在客户端渲染，直接调 ammoCount() 永远读到 0。
-        int ammo = syncedAmmoCount();
-        net.minecraft.network.chat.MutableComponent ammoLine =
-                net.minecraft.network.chat.Component.literal("  弹药：")
-                        .withStyle(net.minecraft.ChatFormatting.GRAY)
-                        .append(net.minecraft.network.chat.Component.literal(ammo + " 发")
-                                .withStyle(ammo > 0 ? net.minecraft.ChatFormatting.WHITE
-                                                    : net.minecraft.ChatFormatting.RED));
-        String hint = w.getAmmoHint();
-        if (hint != null && !"—".equals(hint)) {
-            ammoLine.append(net.minecraft.network.chat.Component.literal("  [" + hint + "]")
-                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-        }
-        tooltip.add(ammoLine);
-
-        // ---------- 过热 ----------
-        // 同样用同步值，客户端 this.heat 恒为 0；百分比要按型号上限换算
-        // （地狱火装了冷却组件时上限是 180，不能除以写死的 100）。
-        float heat = getHeat();
-        if (heat > 0.5F) {
-            float pct = heat / Math.max(1.0F, maxHeat()) * 100.0F;
-            tooltip.add(line("过热：", String.format("%.0f%%", pct),
-                    pct > 80 ? net.minecraft.ChatFormatting.RED
-                             : net.minecraft.ChatFormatting.YELLOW));
-        }
-
-        // ---------- 潜行时显示更多 ----------
-        if (isPlayerSneaking) {
-            tooltip.add(net.minecraft.network.chat.Component.literal("  瞄准 yaw="
-                            + String.format("%.1f", getAimYaw())
-                            + "°  pitch=" + String.format("%.1f", getAimPitch()) + "°")
-                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-            tooltip.add(net.minecraft.network.chat.Component.literal("  视锥 "
-                            + (int) w.sectorRadius + " 格 / ±" + (int) w.sectorHalfAngleDeg + "°"
-                            + "   射程 " + (int) w.minRange + "~" + (int) w.damageRange)
-                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-            tooltip.add(net.minecraft.network.chat.Component.literal("  俯仰 "
-                            + String.format("%.1f", w.pitchMin) + "° ~ "
-                            + String.format("%.1f", w.effectivePitchMax()) + "°")
-                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-            if (this.target != null) {
-                tooltip.add(net.minecraft.network.chat.Component.literal("  目标："
-                                + this.target.getName().getString()
-                                + "  " + String.format("%.1f", distanceTo(this.target)) + " 格")
-                        .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-            }
-        }
-
-        return true;
-    }
-
-    /** 拆一条「标签 + 值」的护目镜行。 */
-    private static net.minecraft.network.chat.MutableComponent line(
-            String label, String value, net.minecraft.ChatFormatting color) {
-        return net.minecraft.network.chat.Component.literal("  " + label)
-                .withStyle(net.minecraft.ChatFormatting.GRAY)
-                .append(net.minecraft.network.chat.Component.literal(value).withStyle(color));
+        return TurretGoggleFormatter.addToGoggleTooltip(this, tooltip, isPlayerSneaking);
     }
 
     /** 护目镜标题（子类可覆写）。 */
