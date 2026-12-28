@@ -43,6 +43,7 @@ public class FalloutSyncPacket {
         context.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
                 net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> FalloutClientEffects.onSync(ashAmount, fogEnabled)));
+        context.setPacketHandled(true);
         return true;
     }
 }

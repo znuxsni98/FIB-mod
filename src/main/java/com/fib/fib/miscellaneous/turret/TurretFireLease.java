@@ -353,4 +353,11 @@ public final class TurretFireLease {
     public static int leaseCount() {
         return LEASES.size();
     }
+
+    public static void clearAll() {
+        LEASES.clear();
+        MANUAL_ORDERS.clear();
+        SHARED_INTEL.clear();
+        INCOMING_DAMAGE.clear();
+    }
 }

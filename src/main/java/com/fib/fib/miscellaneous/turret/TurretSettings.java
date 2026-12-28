@@ -97,6 +97,13 @@ public final class TurretSettings {
         return nv;
     }
 
+    /** 按索引显式写入开关值（幂等同步，避免高延迟/连点导致客户端与服务端状态反转）。 */
+    public boolean set(int index, boolean value) {
+        Toggle t = Toggle.byIndex(index);
+        t.set(this, value);
+        return value;
+    }
+
     /** 读取某个开关的当前值（GUI 显示用）。 */
     public boolean get(int index) {
         return Toggle.byIndex(index).get(this);

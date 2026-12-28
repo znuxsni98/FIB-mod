@@ -34,6 +34,7 @@ public class OffhandGunUsePacket {
                 gun.use(player.level(), player, InteractionHand.OFF_HAND);
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

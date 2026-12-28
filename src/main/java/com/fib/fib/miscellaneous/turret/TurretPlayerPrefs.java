@@ -2,7 +2,10 @@ package com.fib.fib.miscellaneous.turret;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.fib.fib.FIBMod;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import java.io.File;
 import java.io.FileReader;
@@ -11,6 +14,7 @@ import java.io.FileWriter;
 /**
  * 每位玩家独立的客户端个性化设置（雷达配色与手动炮手 HUD 渲染 v5）。
  */
+@OnlyIn(Dist.CLIENT)
 public final class TurretPlayerPrefs {
 
     public enum CrosshairStyle {
@@ -114,7 +118,8 @@ public final class TurretPlayerPrefs {
                     loaded.radarTurretIconScale = clampIconScale(loaded.radarTurretIconScale);
                     return loaded;
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                FIBMod.LOGGER.warn("Failed to load turret player prefs from {}: {}", file, e.getMessage());
             }
         }
         return new TurretPlayerPrefs();
@@ -130,7 +135,8 @@ public final class TurretPlayerPrefs {
             try (FileWriter w = new FileWriter(file)) {
                 GSON.toJson(this, w);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            FIBMod.LOGGER.warn("Failed to save turret player prefs to {}: {}", file, e.getMessage());
         }
     }
 

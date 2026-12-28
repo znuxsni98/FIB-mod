@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -87,14 +88,16 @@ public final class MindControlManager {
         public final UUID ownerUuid;
         public final List<WrappedGoal> savedGoals;
         public final List<WrappedGoal> savedTargets;
+        public ResourceKey<Level> dimension;
         public OrderType order = OrderType.FOLLOW;
         @Nullable public BlockPos holdPos;
         @Nullable public UUID attackTargetUuid;
 
-        ControlledMobEntry(UUID mobUuid, UUID ownerUuid,
+        ControlledMobEntry(UUID mobUuid, UUID ownerUuid, ResourceKey<Level> dimension,
                            List<WrappedGoal> savedGoals, List<WrappedGoal> savedTargets) {
             this.mobUuid = mobUuid;
             this.ownerUuid = ownerUuid;
+            this.dimension = dimension;
             this.savedGoals = savedGoals;
             this.savedTargets = savedTargets;
         }
@@ -258,7 +261,7 @@ public final class MindControlManager {
             mob.targetSelector.removeGoal(wg.getGoal());
         }
 
-        ControlledMobEntry entry = new ControlledMobEntry(mob.getUUID(), owner.getUUID(), savedGoals, savedTargets);
+        ControlledMobEntry entry = new ControlledMobEntry(mob.getUUID(), owner.getUUID(), mob.level().dimension(), savedGoals, savedTargets);
         CONTROLLED_MOBS.put(mob.getUUID(), entry);
 
         // 注入受控战术 AI
@@ -537,10 +540,17 @@ public final class MindControlManager {
         List<UUID> mobsToRelease = new ArrayList<>();
         for (ControlledMobEntry entry : CONTROLLED_MOBS.values()) {
             ServerPlayer owner = server.getPlayerList().getPlayer(entry.ownerUuid);
-            Entity found = null;
-            for (ServerLevel sl : server.getAllLevels()) {
-                found = sl.getEntity(entry.mobUuid);
-                if (found != null) break;
+            ServerLevel cachedLevel = server.getLevel(entry.dimension);
+            Entity found = cachedLevel != null ? cachedLevel.getEntity(entry.mobUuid) : null;
+            if (found == null) {
+                for (ServerLevel sl : server.getAllLevels()) {
+                    if (sl == cachedLevel) continue;
+                    found = sl.getEntity(entry.mobUuid);
+                    if (found != null) {
+                        entry.dimension = sl.dimension();
+                        break;
+                    }
+                }
             }
             if (!(found instanceof Mob mob) || !mob.isAlive()) {
                 mobsToRelease.add(entry.mobUuid);

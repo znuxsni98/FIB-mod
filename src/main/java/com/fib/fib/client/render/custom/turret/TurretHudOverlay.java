@@ -51,10 +51,10 @@ public final class TurretHudOverlay {
             new ResourceLocation("fib_mod", "textures/gui/turret_rocket_icons.png");
 
     // 渲染线程节流缓存：避免每帧对每个实体重复做 1~2 次 level.clip 射线检测
-    private static final java.util.Map<Integer, Long> THERMAL_CACHE_TICK = new java.util.HashMap<>();
-    private static final java.util.Map<Integer, Boolean> THERMAL_CACHE_VAL = new java.util.HashMap<>();
-    private static final java.util.Map<Integer, Long> AIR_CACHE_TICK = new java.util.HashMap<>();
-    private static final java.util.Map<Integer, Boolean> AIR_CACHE_VAL = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Long> THERMAL_CACHE_TICK = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Integer, Boolean> THERMAL_CACHE_VAL = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Integer, Long> AIR_CACHE_TICK = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Integer, Boolean> AIR_CACHE_VAL = new java.util.concurrent.ConcurrentHashMap<>();
     private static long lastCachePruneTick = 0L;
 
     public static void clearRenderCaches() {

@@ -162,4 +162,9 @@ public final class TurretAggro {
     public static int count() {
         return AGGROS.size();
     }
+
+    public static void clearAll() {
+        LAST_HIT.clear();
+        AGGROS.clear();
+    }
 }

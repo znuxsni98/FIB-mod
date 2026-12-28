@@ -29,6 +29,7 @@ public class HookOpenGuiPacket {
                 GrapplingHookGunItem.openUpgradeMenu(player, player.getOffhandItem(), InteractionHand.OFF_HAND);
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

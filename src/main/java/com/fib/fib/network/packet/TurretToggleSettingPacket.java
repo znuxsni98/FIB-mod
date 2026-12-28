@@ -61,7 +61,7 @@ public class TurretToggleSettingPacket {
             if (player.distanceToSqr(turret) > 64.0D * 64.0D) {
                 return;
             }
-            turret.getSettings().toggle(this.settingIndex);
+            turret.getSettings().set(this.settingIndex, this.value);
             turret.setChanged();
         });
         c.setPacketHandled(true);

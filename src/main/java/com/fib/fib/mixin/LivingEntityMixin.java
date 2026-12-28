@@ -6,11 +6,13 @@ import com.fib.fib.init.effect.RadiationMobEffect;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
@@ -40,22 +42,19 @@ public abstract class LivingEntityMixin {
     }
 
     /**
-     * 目标：LivingEntity.aiStep 内满冻结时造成的 freeze 伤害调用中的第二个参数 (amount)。
-     * 作用：拥有 freezing 效果时，冻结伤害 × FreezingMobEffect.DAMAGE_VALUE。
+     * 目标：LivingEntity.aiStep 内满冻结时造成的 freeze 伤害调用。
+     * 使用 @WrapOperation 显式校验 DamageTypes.FREEZE，避免多模组注入导致 ordinal 错位。
      */
-    @ModifyArg(
+    @WrapOperation(
             method = "aiStep",
             at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z",
-                    ordinal = 0),
-            index = 1
+                    target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z")
     )
-    private float fib$boostFreezeDamage(float amount) {
-        LivingEntity self = (LivingEntity) (Object) this;
-        if (self.hasEffect(ModEffects.FREEZING.get())) {
-            return amount * FreezingMobEffect.DAMAGE_VALUE;
+    private boolean fib$boostFreezeDamage(LivingEntity instance, DamageSource source, float amount, Operation<Boolean> original) {
+        if (source.is(DamageTypes.FREEZE) && instance.hasEffect(ModEffects.FREEZING.get())) {
+            return original.call(instance, source, amount * FreezingMobEffect.DAMAGE_VALUE);
         }
-        return amount;
+        return original.call(instance, source, amount);
     }
 
     /**

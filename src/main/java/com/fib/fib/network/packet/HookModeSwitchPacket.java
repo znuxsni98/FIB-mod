@@ -42,6 +42,7 @@ public class HookModeSwitchPacket {
                         new com.fib.fib.network.packet.SyncGunModePacket(held), player);
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

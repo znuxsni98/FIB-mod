@@ -126,7 +126,8 @@ public class TradeHelper {
             try {
                 CompoundTag tag = NbtUtils.snbtToStructure(snbt);
                 stack.setTag(tag);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                com.fib.fib.FIBMod.LOGGER.warn("Invalid SNBT in trade definition for {}: {}", item, e.getMessage());
             }
         }
         return stack;

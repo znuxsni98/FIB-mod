@@ -23,6 +23,7 @@ public class HookVaultPacket {
             if (player == null) return;
             // 跳跃借力已关闭，不做任何处理。
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

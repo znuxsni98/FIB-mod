@@ -57,6 +57,7 @@ public class SyncGunModePacket {
                     net.minecraftforge.api.distmarker.Dist.CLIENT,
                     () -> () -> ClientHandler.apply(mode, miningMode, grappleMode));
         });
+        context.setPacketHandled(true);
         return true;
     }
 

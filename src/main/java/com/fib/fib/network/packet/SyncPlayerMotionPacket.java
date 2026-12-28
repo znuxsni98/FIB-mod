@@ -51,6 +51,7 @@ public class SyncPlayerMotionPacket {
                     net.minecraftforge.api.distmarker.Dist.CLIENT,
                     () -> () -> ClientHandler.apply(x, y, z));
         });
+        context.setPacketHandled(true);
         return true;
     }
 

@@ -46,6 +46,7 @@ public class HookClimbPacket {
                 }
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

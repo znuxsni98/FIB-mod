@@ -47,6 +47,7 @@ public class CallerInputPacket {
                 }
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

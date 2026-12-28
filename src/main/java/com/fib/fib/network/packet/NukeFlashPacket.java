@@ -89,6 +89,7 @@ public class NukeFlashPacket {
                     () -> () -> NukeClientEffects.onFlash(
                             new Vec3(x, y, z), intensity, visible, dist, spawnMushroom, spawnShockwave));
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

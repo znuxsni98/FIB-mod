@@ -46,6 +46,7 @@ public class CallerLockSyncPacket {
                 net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> NukeClientEffects.onLockSync(
                         progress, locking, countdownTicks)));
+        context.setPacketHandled(true);
         return true;
     }
 }

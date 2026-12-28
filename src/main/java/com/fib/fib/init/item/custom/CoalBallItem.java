@@ -83,7 +83,8 @@ public class CoalBallItem extends Item
         String id;
         try {
             id = com.fib.fib.miscellaneous.turret.TurretConfig.coalBallAmmoIdString();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            com.fib.fib.FIBMod.LOGGER.debug("Falling back to default coal ball ammo id: {}", e.getMessage());
             id = "fib_mod:coal_ball";
         }
         if (id == null || id.isBlank()) {
@@ -126,8 +127,9 @@ public class CoalBallItem extends Item
             if (!s.isEmpty()) {
                 try {
                     return new ResourceLocation(s);
-                } catch (Exception ignored) {
+                } catch (Exception e) {
                     // NBT 被写坏时回落到默认，不让它变成空指针
+                    com.fib.fib.FIBMod.LOGGER.debug("Invalid ammo id '{}' in CoalBallItem NBT: {}", s, e.getMessage());
                 }
             }
         }
@@ -156,8 +158,9 @@ public class CoalBallItem extends Item
         }
         try {
             return com.tacz.guns.api.item.IGun.getIGunOrNull(gunStack) != null;
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
             // TACZ 未加载 / API 变更：保守返回 false，不影响手掷功能
+            com.fib.fib.FIBMod.LOGGER.debug("TACZ gun compatibility check failed for CoalBallItem: {}", e.getMessage());
             return false;
         }
     }

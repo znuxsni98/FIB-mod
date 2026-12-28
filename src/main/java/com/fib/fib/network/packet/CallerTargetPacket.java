@@ -44,6 +44,7 @@ public class CallerTargetPacket {
                 CallerLockManager.onTargetSubmitted(player, pos, blastHeight);
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

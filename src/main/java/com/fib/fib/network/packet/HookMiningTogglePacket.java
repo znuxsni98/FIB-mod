@@ -50,6 +50,7 @@ public class HookMiningTogglePacket {
                 }
             }
         });
+        context.setPacketHandled(true);
         return true;
     }
 }

@@ -124,4 +124,8 @@ public final class TurretTargetMark {
     public static int size() {
         return MARKS.size();
     }
+
+    public static void clearAll() {
+        MARKS.clear();
+    }
 }

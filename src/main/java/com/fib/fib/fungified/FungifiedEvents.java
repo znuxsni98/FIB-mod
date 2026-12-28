@@ -130,9 +130,14 @@ public final class FungifiedEvents {
         if (!(event.player instanceof ServerPlayer sp)) return;
 
         FungifiedManager.tickServerPlayer(sp);
+    }
 
-        if (sp.tickCount % 6000 == 0) {
-            FungifiedNeutralityManager.cleanupExpired(sp.level().getGameTime());
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        long now = event.getServer().overworld().getGameTime();
+        if (now % 6000L == 0L) {
+            FungifiedNeutralityManager.cleanupExpired(now);
         }
     }
 

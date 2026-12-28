@@ -462,7 +462,8 @@ public class BioReactorBlockEntity extends BlockEntity implements IHaveGoggleInf
         if (created != null) {
             try {
                 created.load(storedEntityTag.copy());
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                com.fib.fib.FIBMod.LOGGER.debug("Failed to load client render entity NBT for {}: {}", storedEntityId, e.getMessage());
             }
             created.setYRot(0.0F);
             created.setXRot(0.0F);

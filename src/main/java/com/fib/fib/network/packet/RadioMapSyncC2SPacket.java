@@ -31,6 +31,10 @@ public class RadioMapSyncC2SPacket {
         LAST_SYNC_TICK.clear();
     }
 
+    public static void clearPlayerRateLimit(UUID playerUuid) {
+        LAST_SYNC_TICK.remove(playerUuid);
+    }
+
     private final String networkId;
     private final int centerCx;
     private final int centerCz;

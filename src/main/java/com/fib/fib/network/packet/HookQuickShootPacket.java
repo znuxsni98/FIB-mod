@@ -83,6 +83,7 @@ public class HookQuickShootPacket {
             }
             com.fib.fib.init.entity.custom.QuickShootQueue.schedule(player);
         });
+        context.setPacketHandled(true);
         return true;
     }
 

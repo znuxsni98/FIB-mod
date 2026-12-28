@@ -192,7 +192,9 @@ public class RadioBlockEntity extends BlockEntity {
                     typeId = rl.toString();
                     modId = rl.getNamespace();
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable e) {
+                com.fib.fib.FIBMod.LOGGER.debug("Failed to resolve entity registry key for radar: {}", e.getMessage());
+            }
 
             out.add(new RadioRadarDataPacket.RadarEntityEntry(
                     le.getId(), le.getUUID(), le.getName().getString(),
@@ -209,7 +211,9 @@ public class RadioBlockEntity extends BlockEntity {
         try {
             ResourceLocation rl = ForgeRegistries.ENTITY_TYPES.getKey(le.getType());
             typeId = rl == null ? "" : rl.toString();
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            com.fib.fib.FIBMod.LOGGER.debug("Failed to classify radar entity type: {}", e.getMessage());
+        }
         if (typeId.equals("spore:proto") || typeId.equals("spore:reconstructor")
                 || typeId.startsWith("spore:hohlfresser") || typeId.startsWith("spore:leviathan")
                 || typeId.startsWith("spore:howitzer") || typeId.startsWith("spore:hindenburg")
