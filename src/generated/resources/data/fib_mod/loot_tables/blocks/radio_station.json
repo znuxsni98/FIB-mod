@@ -2,10 +2,17 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "bonus_rolls": 0.0,
+      "rolls": 1,
       "conditions": [
         {
           "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "fib_mod:radio_station",
+          "properties": {
+            "part": "main"
+          }
         }
       ],
       "entries": [
@@ -13,9 +20,7 @@
           "type": "minecraft:item",
           "name": "fib_mod:radio_station"
         }
-      ],
-      "rolls": 1.0
+      ]
     }
-  ],
-  "random_sequence": "fib_mod:blocks/radio_station"
+  ]
 }

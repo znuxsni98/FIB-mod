@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,part=main": {
+      "model": "fib_mod:block/radio_station"
+    },
+    "facing=north,part=side": {
+      "model": "fib_mod:block/radio_station_empty"
+    },
+    "facing=east,part=main": {
+      "model": "fib_mod:block/radio_station",
+      "y": 90
+    },
+    "facing=east,part=side": {
+      "model": "fib_mod:block/radio_station_empty",
+      "y": 90
+    },
+    "facing=south,part=main": {
+      "model": "fib_mod:block/radio_station",
+      "y": 180
+    },
+    "facing=south,part=side": {
+      "model": "fib_mod:block/radio_station_empty",
+      "y": 180
+    },
+    "facing=west,part=main": {
+      "model": "fib_mod:block/radio_station",
+      "y": 270
+    },
+    "facing=west,part=side": {
+      "model": "fib_mod:block/radio_station_empty",
+      "y": 270
+    }
+  }
+}

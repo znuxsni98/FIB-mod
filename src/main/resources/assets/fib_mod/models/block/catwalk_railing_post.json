@@ -1,9 +1,213 @@
 {
-  "parent": "minecraft:block/iron_bars_post",
-  "render_type": "minecraft:cutout",
+  "parent": "minecraft:block/block",
   "textures": {
-    "bars": "fib_mod:block/catwalk_railing",
-    "edge": "fib_mod:block/catwalk_railing",
+    "tex": "fib_mod:block/catwalk_railing",
     "particle": "fib_mod:block/catwalk_railing"
-  }
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        0,
+        6
+      ],
+      "to": [
+        10,
+        1.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            11,
+            4,
+            15
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            0,
+            11,
+            4,
+            15
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            0,
+            11,
+            4,
+            15
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            0,
+            11,
+            4,
+            15
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            0,
+            11,
+            4,
+            15
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            0,
+            11,
+            4,
+            15
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        1.5,
+        7
+      ],
+      "to": [
+        9,
+        14,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            4,
+            4,
+            11
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            2,
+            4,
+            4,
+            11
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            2,
+            4,
+            4,
+            11
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            2,
+            4,
+            4,
+            11
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            2,
+            4,
+            4,
+            11
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            2,
+            4,
+            4,
+            11
+          ],
+          "texture": "#tex"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        14,
+        6.5
+      ],
+      "to": [
+        9.5,
+        16,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#tex"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#tex"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#tex"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#tex"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#tex"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            4
+          ],
+          "texture": "#tex"
+        }
+      }
+    }
+  ]
 }

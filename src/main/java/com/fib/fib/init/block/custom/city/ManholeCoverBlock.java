@@ -28,7 +28,9 @@ import org.jetbrains.annotations.NotNull;
 public class ManholeCoverBlock extends SimpleShapeBlock {
 
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
-    private static final VoxelShape OPEN_SHAPE = Block.box(1, 0, 1, 15, 14, 3);
+    // blockstate 中 open=true 对 y=[0..1], z=[1..15] 施加 x:90 绕块心旋转，
+    // 旋转后实体位于 x=[1..15], y=[1..15], z=[15..16]（南侧边缘）
+    private static final VoxelShape OPEN_SHAPE = Block.box(1, 1, 14.5, 15, 15, 16);
 
     public ManholeCoverBlock(Properties properties, VoxelShape closedShape) {
         super(properties, closedShape);

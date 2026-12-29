@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
-      "model": "fib_mod:block/sandbag_barricade"
+    "facing=north,layers=1": {
+      "model": "fib_mod:block/sandbag_barricade_low"
     },
-    "facing=east": {
-      "model": "fib_mod:block/sandbag_barricade",
+    "facing=north,layers=2": {
+      "model": "fib_mod:block/sandbag_barricade_full"
+    },
+    "facing=east,layers=1": {
+      "model": "fib_mod:block/sandbag_barricade_low",
       "y": 90
     },
-    "facing=south": {
-      "model": "fib_mod:block/sandbag_barricade",
+    "facing=east,layers=2": {
+      "model": "fib_mod:block/sandbag_barricade_full",
+      "y": 90
+    },
+    "facing=south,layers=1": {
+      "model": "fib_mod:block/sandbag_barricade_low",
       "y": 180
     },
-    "facing=west": {
-      "model": "fib_mod:block/sandbag_barricade",
+    "facing=south,layers=2": {
+      "model": "fib_mod:block/sandbag_barricade_full",
+      "y": 180
+    },
+    "facing=west,layers=1": {
+      "model": "fib_mod:block/sandbag_barricade_low",
+      "y": 270
+    },
+    "facing=west,layers=2": {
+      "model": "fib_mod:block/sandbag_barricade_full",
       "y": 270
     }
   }
