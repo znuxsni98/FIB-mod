@@ -590,5 +590,11 @@
   "block.fib_mod.steel_firing_embrasure": "Steel Firing Embrasure",
   "block.fib_mod.decontamination_shower": "Decontamination Shower",
   "message.fib_mod.vent_duct.refreshed": "Filtered air from the vent cleared your dizziness and blindness",
-  "message.fib_mod.decon_shower.cleansed": "Decontamination complete: cleansed fire and toxic afflictions"
+  "message.fib_mod.decon_shower.cleansed": "Decontamination complete: cleansed fire and toxic afflictions",
+  "block.fib_mod.corpse_7": "Corpse (Crawling Prone)",
+  "block.fib_mod.corpse_8": "Corpse (Fetal Curled)",
+  "block.fib_mod.corpse_9": "Corpse (Slumped Against Wall)",
+  "block.fib_mod.corpse_10": "Corpse (Kneeling Collapsed)",
+  "block.fib_mod.corpse_11": "Corpse (Sprawled Supine)",
+  "block.fib_mod.corpse_12": "Corpse (Draped Over Ledge)"
 }

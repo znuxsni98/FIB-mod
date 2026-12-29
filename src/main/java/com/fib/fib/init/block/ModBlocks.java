@@ -91,6 +91,42 @@ public class ModBlocks {
                     BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
                     Block.box(0, 0, 0, 16, 24, 15.25), true));
 
+      /** 尸体姿势 7（俯卧爬行）：27 格可搜刮容器，支持 40 套阵营权重皮肤。 */
+      public static final RegistryObject<Block> CORPSE_7 =
+            registryBlock("corpse_7", () -> new CorpseContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
+                    Block.box(0, 0, 0, 16, 8, 16), true));
+
+      /** 尸体姿势 8（蜷缩护头）：27 格可搜刮容器，支持 40 套阵营权重皮肤。 */
+      public static final RegistryObject<Block> CORPSE_8 =
+            registryBlock("corpse_8", () -> new CorpseContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
+                    Block.box(1, 0, 0, 16, 9, 16), true));
+
+      /** 尸体姿势 9（靠墙垂头坐姿）：27 格可搜刮容器，支持 40 套阵营权重皮肤。 */
+      public static final RegistryObject<Block> CORPSE_9 =
+            registryBlock("corpse_9", () -> new CorpseContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
+                    Block.box(0, 0, 0, 16, 20, 16), true));
+
+      /** 尸体姿势 10（跪地前扑）：27 格可搜刮容器，支持 40 套阵营权重皮肤。 */
+      public static final RegistryObject<Block> CORPSE_10 =
+            registryBlock("corpse_10", () -> new CorpseContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
+                    Block.box(0, 0, 0, 16, 14, 16), true));
+
+      /** 尸体姿势 11（仰面大字摊开）：27 格可搜刮容器，支持 40 套阵营权重皮肤。 */
+      public static final RegistryObject<Block> CORPSE_11 =
+            registryBlock("corpse_11", () -> new CorpseContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
+                    Block.box(0, 0, 0, 16, 8, 16), true));
+
+      /** 尸体姿势 12（伏案/悬垂倒伏）：27 格可搜刮容器，支持 40 套阵营权重皮肤。 */
+      public static final RegistryObject<Block> CORPSE_12 =
+            registryBlock("corpse_12", () -> new CorpseContainerBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(ModSounds.CORPSE_SOUND).noOcclusion(),
+                    Block.box(0, 0, 1, 16, 16, 16), true));
+
       public static final RegistryObject<Block> OIL_DRUM =
             registryBlock("oil_drum", () -> new Oil_Drum(BlockBehaviour.Properties.of().noOcclusion()));
 

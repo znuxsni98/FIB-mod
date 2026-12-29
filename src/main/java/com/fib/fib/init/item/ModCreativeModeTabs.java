@@ -175,6 +175,12 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.SANDBAG_BARRICADE.get());
                         pOutput.accept(ModBlocks.STEEL_FIRING_EMBRASURE.get());
                         pOutput.accept(ModBlocks.DECONTAMINATION_SHOWER.get());
+                        pOutput.accept(ModBlocks.CORPSE_7.get());
+                        pOutput.accept(ModBlocks.CORPSE_8.get());
+                        pOutput.accept(ModBlocks.CORPSE_9.get());
+                        pOutput.accept(ModBlocks.CORPSE_10.get());
+                        pOutput.accept(ModBlocks.CORPSE_11.get());
+                        pOutput.accept(ModBlocks.CORPSE_12.get());
                     }).build());
 
     public static void register(IEventBus eventBus) {

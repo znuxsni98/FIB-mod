@@ -104,6 +104,12 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                         ModBlocks.CORPSE_4.get(),
                         ModBlocks.CORPSE_5.get(),
                         ModBlocks.CORPSE_6.get(),
+                        ModBlocks.CORPSE_7.get(),
+                        ModBlocks.CORPSE_8.get(),
+                        ModBlocks.CORPSE_9.get(),
+                        ModBlocks.CORPSE_10.get(),
+                        ModBlocks.CORPSE_11.get(),
+                        ModBlocks.CORPSE_12.get(),
                         ModBlocks.SANDBAG_BARRICADE.get()
                 );
     }

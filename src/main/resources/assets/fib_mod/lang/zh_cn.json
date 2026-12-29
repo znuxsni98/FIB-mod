@@ -590,5 +590,11 @@
   "block.fib_mod.steel_firing_embrasure": "装甲射击掩体孔",
   "block.fib_mod.decontamination_shower": "应急洗消喷淋头",
   "message.fib_mod.vent_duct.refreshed": "通风管道送来洁净新风，视觉与眩晕恢复清晰",
-  "message.fib_mod.decon_shower.cleansed": "洗消喷淋完成：已清除体表火焰与毒性异常状态"
+  "message.fib_mod.decon_shower.cleansed": "洗消喷淋完成：已清除体表火焰与毒性异常状态",
+  "block.fib_mod.corpse_7": "尸体（俯卧爬行）",
+  "block.fib_mod.corpse_8": "尸体（蜷缩护头）",
+  "block.fib_mod.corpse_9": "尸体（靠墙垂头）",
+  "block.fib_mod.corpse_10": "尸体（跪地前扑）",
+  "block.fib_mod.corpse_11": "尸体（仰面摊开）",
+  "block.fib_mod.corpse_12": "尸体（伏案倒伏）"
 }
