@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "fib_mod:block/ribbed_concrete_wall_top",
+    "side": "fib_mod:block/ribbed_concrete_wall"
+  }
+}

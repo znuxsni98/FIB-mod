@@ -69,6 +69,24 @@ public class ModBlockLootTablesProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.RUINED_OBSIDIAN_PILLAR.get());
         dropSelf(ModBlocks.ANCIENT_BRONZE_BRAZIER.get());
         dropSelf(ModBlocks.CHARRED_RELIC_ALTAR.get());
+
+        // Stage 2 巨构与战术建筑方块
+        dropSelf(ModBlocks.RIBBED_CONCRETE_WALL.get());
+        dropSelf(ModBlocks.HAZARD_STRIPE_CONCRETE.get());
+        dropSelf(ModBlocks.REINFORCED_STEEL_PLATING.get());
+        dropSelf(ModBlocks.CORRUGATED_METAL_SHEET.get());
+        dropSelf(ModBlocks.HEAVY_REINFORCED_GLASS.get());
+        add(ModBlocks.BLAST_AIRLOCK_DOOR.get(), block -> createDoorTable(ModBlocks.BLAST_AIRLOCK_DOOR.get()));
+        dropSelf(ModBlocks.INDUSTRIAL_CATWALK_GRATE.get());
+        dropSelf(ModBlocks.CATWALK_RAILING.get());
+        dropSelf(ModBlocks.STEEL_INDUSTRIAL_LADDER.get());
+        dropSelf(ModBlocks.CLEANROOM_WALL_PANEL.get());
+        dropSelf(ModBlocks.CLEANROOM_FLOOR_TILE.get());
+        dropSelf(ModBlocks.EMERGENCY_BULKHEAD_LAMP.get());
+        dropSelf(ModBlocks.INDUSTRIAL_VENT_DUCT.get());
+        dropSelf(ModBlocks.SANDBAG_BARRICADE.get());
+        dropSelf(ModBlocks.STEEL_FIRING_EMBRASURE.get());
+        dropSelf(ModBlocks.DECONTAMINATION_SHOWER.get());
     }
 
     @Override

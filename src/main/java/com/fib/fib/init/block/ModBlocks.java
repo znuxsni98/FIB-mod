@@ -16,6 +16,12 @@ import com.fib.fib.init.block.custom.city.OfficeCubicleWallBlock;
 import com.fib.fib.init.block.custom.city.PolarVentRadiatorBlock;
 import com.fib.fib.init.block.custom.city.ShutteredWindowBlock;
 import com.fib.fib.init.block.custom.city.StreetHydrantBlock;
+import com.fib.fib.init.block.custom.building.BlastAirlockDoorBlock;
+import com.fib.fib.init.block.custom.building.DecontaminationShowerBlock;
+import com.fib.fib.init.block.custom.building.HeavyReinforcedGlassBlock;
+import com.fib.fib.init.block.custom.building.IndustrialLadderBlock;
+import com.fib.fib.init.block.custom.building.IndustrialVentDuctBlock;
+import com.fib.fib.init.block.custom.building.SandbagBarricadeBlock;
 import com.fib.fib.init.block.custom.city.TrafficConeBlock;
 import com.fib.fib.init.block.custom.nuke.CharredWoodPileBlock;
 import com.fib.fib.init.block.custom.nuke.ContaminatedSoilBlock;
@@ -37,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -526,6 +533,181 @@ public class ModBlocks {
                             .sound(SoundType.GLASS)
                             .requiresCorrectToolForDrops()
                             .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 3)));
+
+
+    // ==================================================================
+    // 巨构工业、洁净室与战术建筑方块 (Stage 2 - 16 项)
+    // ==================================================================
+
+    /** 防爆混凝土肋墙：三轴旋转，高抗爆结构柱/墙。 */
+    public static final RegistryObject<Block> RIBBED_CONCRETE_WALL =
+            registryBlock("ribbed_concrete_wall", () -> new RotatedPillarBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.STONE)
+                            .strength(4.5F, 36.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()));
+
+    /** 黄黑警示条纹混凝土：防爆警戒线与气闸门槛方块。 */
+    public static final RegistryObject<Block> HAZARD_STRIPE_CONCRETE =
+            registryBlock("hazard_stripe_concrete", () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_YELLOW)
+                            .strength(3.5F, 24.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()));
+
+    /** 铆接装甲钢板：巨构舱壁与反应堆室重型防爆外壳。 */
+    public static final RegistryObject<Block> REINFORCED_STEEL_PLATING =
+            registryBlock("reinforced_steel_plating", () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(5.0F, 48.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()));
+
+    /** 波纹铁皮墙板：三轴可旋转轻型工业厂房围护板。 */
+    public static final RegistryObject<Block> CORRUGATED_METAL_SHEET =
+            registryBlock("corrugated_metal_sheet", () -> new RotatedPillarBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 10.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()));
+
+    /** 防爆钢化观察窗：高抗爆透明观察窗，防爆不碎裂。 */
+    public static final RegistryObject<Block> HEAVY_REINFORCED_GLASS =
+            registryBlock("heavy_reinforced_glass", () -> new HeavyReinforcedGlassBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                            .strength(4.0F, 48.0F)
+                            .sound(SoundType.GLASS)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .isValidSpawn((s, l, p, e) -> false)
+                            .isRedstoneConductor((s, l, p) -> false)
+                            .isSuffocating((s, l, p) -> false)
+                            .isViewBlocking((s, l, p) -> false)));
+
+    /** 重型防爆气闸门：支持右键与红石双控的 1×2 高抗爆安全门。 */
+    public static final RegistryObject<Block> BLAST_AIRLOCK_DOOR =
+            registryBlock("blast_airlock_door", () -> new BlastAirlockDoorBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(6.0F, 60.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()));
+
+    /** 工业格栅猫道：4px 顶对齐防滑钢格栅，微幅提速 (+8%) 且透光。 */
+    public static final RegistryObject<Block> INDUSTRIAL_CATWALK_GRATE =
+            registryBlock("industrial_catwalk_grate", () -> new SimpleShapeBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 10.0F)
+                            .sound(SoundType.METAL)
+                            .speedFactor(1.08F)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(0, 12, 0, 16, 16, 16)));
+
+    /** 工业猫道护栏：自动连接的黄钢安全扶手。 */
+    public static final RegistryObject<Block> CATWALK_RAILING =
+            registryBlock("catwalk_railing", () -> new IronBarsBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_YELLOW)
+                            .strength(2.5F, 10.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()));
+
+    /** 工业防滑钢梯：支持上下同款自承重悬空延展。 */
+    public static final RegistryObject<Block> STEEL_INDUSTRIAL_LADDER =
+            registryBlock("steel_industrial_ladder", () -> new IndustrialLadderBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 10.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()));
+
+    /** 洁净室抗菌墙板：实验室与收容医院无菌白色饰面板。 */
+    public static final RegistryObject<Block> CLEANROOM_WALL_PANEL =
+            registryBlock("cleanroom_wall_panel", () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.QUARTZ)
+                            .strength(2.5F, 12.0F)
+                            .sound(SoundType.STONE)
+                            .requiresCorrectToolForDrops()));
+
+    /** 洁净室防静电地砖：提供 +10% 实验室廊道通行加速。 */
+    public static final RegistryObject<Block> CLEANROOM_FLOOR_TILE =
+            registryBlock("cleanroom_floor_tile", () -> new Block(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.QUARTZ)
+                            .strength(2.5F, 12.0F)
+                            .sound(SoundType.STONE)
+                            .speedFactor(1.10F)
+                            .requiresCorrectToolForDrops()));
+
+    /** 应急防爆壁灯：壁挂防爆笼灯，右键或红石控制 14 级照明。 */
+    public static final RegistryObject<Block> EMERGENCY_BULKHEAD_LAMP =
+            registryBlock("emergency_bulkhead_lamp", () -> new LitHorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_ORANGE)
+                            .strength(2.5F, 18.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 14 : 0),
+                    Block.box(4, 3, 12, 12, 13, 16), true, true));
+
+    /** 工业通风管道：右键或红石控制新风换气，可清除反胃与失明。 */
+    public static final RegistryObject<Block> INDUSTRIAL_VENT_DUCT =
+            registryBlock("industrial_vent_duct", () -> new IndustrialVentDuctBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 10.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops(),
+                    Block.box(0, 0, 0, 16, 16, 16)));
+
+    /** 战术沙袋掩体：12px 齐腰防爆掩体（抗爆 36F）并提供 60% 坠落缓冲。 */
+    public static final RegistryObject<Block> SANDBAG_BARRICADE =
+            registryBlock("sandbag_barricade", () -> new SandbagBarricadeBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.SAND)
+                            .strength(2.0F, 36.0F)
+                            .sound(SoundType.SAND)
+                            .noOcclusion(),
+                    Block.box(0, 0, 2, 16, 12, 14), true));
+
+    /** 装甲射击掩体孔：3D 水平射击缝防爆钢盾，阻挡敌怪同时可对外射击。 */
+    public static final RegistryObject<Block> STEEL_FIRING_EMBRASURE =
+            registryBlock("steel_firing_embrasure", () -> new HorizontalModelBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(5.0F, 48.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Shapes.or(
+                            Block.box(0, 0, 0, 16, 8, 16),
+                            Block.box(0, 13, 0, 16, 16, 16),
+                            Block.box(0, 8, 0, 3, 13, 16),
+                            Block.box(13, 8, 0, 16, 13, 16)
+                    ), true));
+
+    /** 应急洗消喷淋头：吸顶安装，右键或红石触发高压雾幕清除火/毒/虚弱/反胃/凋零。 */
+    public static final RegistryObject<Block> DECONTAMINATION_SHOWER =
+            registryBlock("decontamination_shower", () -> new DecontaminationShowerBlock(
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.5F, 10.0F)
+                            .sound(SoundType.METAL)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion(),
+                    Block.box(3, 11, 3, 13, 16, 13)));
 
     private static <T extends Block> void registerBlockItems(String name, RegistryObject<T> block) {
         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));

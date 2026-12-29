@@ -159,6 +159,22 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.RUINED_OBSIDIAN_PILLAR.get());
                         pOutput.accept(ModBlocks.ANCIENT_BRONZE_BRAZIER.get());
                         pOutput.accept(ModBlocks.CHARRED_RELIC_ALTAR.get());
+                        pOutput.accept(ModBlocks.RIBBED_CONCRETE_WALL.get());
+                        pOutput.accept(ModBlocks.HAZARD_STRIPE_CONCRETE.get());
+                        pOutput.accept(ModBlocks.REINFORCED_STEEL_PLATING.get());
+                        pOutput.accept(ModBlocks.CORRUGATED_METAL_SHEET.get());
+                        pOutput.accept(ModBlocks.HEAVY_REINFORCED_GLASS.get());
+                        pOutput.accept(ModBlocks.BLAST_AIRLOCK_DOOR.get());
+                        pOutput.accept(ModBlocks.INDUSTRIAL_CATWALK_GRATE.get());
+                        pOutput.accept(ModBlocks.CATWALK_RAILING.get());
+                        pOutput.accept(ModBlocks.STEEL_INDUSTRIAL_LADDER.get());
+                        pOutput.accept(ModBlocks.CLEANROOM_WALL_PANEL.get());
+                        pOutput.accept(ModBlocks.CLEANROOM_FLOOR_TILE.get());
+                        pOutput.accept(ModBlocks.EMERGENCY_BULKHEAD_LAMP.get());
+                        pOutput.accept(ModBlocks.INDUSTRIAL_VENT_DUCT.get());
+                        pOutput.accept(ModBlocks.SANDBAG_BARRICADE.get());
+                        pOutput.accept(ModBlocks.STEEL_FIRING_EMBRASURE.get());
+                        pOutput.accept(ModBlocks.DECONTAMINATION_SHOWER.get());
                     }).build());
 
     public static void register(IEventBus eventBus) {

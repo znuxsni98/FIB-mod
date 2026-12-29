@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "fib_mod:reinforced_steel_plating"
+    }
+  },
+  "result": {
+    "item": "fib_mod:steel_firing_embrasure",
+    "count": 4
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PIP",
+    "PGP",
+    "PIP"
+  ],
+  "key": {
+    "P": {
+      "item": "fib_mod:reinforced_steel_plating"
+    },
+    "I": {
+      "item": "minecraft:iron_door"
+    },
+    "G": {
+      "item": "fib_mod:heavy_reinforced_glass"
+    }
+  },
+  "result": {
+    "item": "fib_mod:blast_airlock_door",
+    "count": 2
+  }
+}

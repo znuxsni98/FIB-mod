@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/door_top_left_open",
+  "textures": {
+    "bottom": "fib_mod:block/blast_airlock_door_bottom",
+    "top": "fib_mod:block/blast_airlock_door_top"
+  }
+}

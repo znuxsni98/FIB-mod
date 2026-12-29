@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "fib_mod:block/corrugated_metal_sheet_horizontal",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "fib_mod:block/corrugated_metal_sheet"
+    },
+    "axis=z": {
+      "model": "fib_mod:block/corrugated_metal_sheet_horizontal",
+      "x": 90
+    }
+  }
+}

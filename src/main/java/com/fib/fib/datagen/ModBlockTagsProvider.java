@@ -60,7 +60,22 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                         ModBlocks.GENE_SPLICER.get(),
                         ModBlocks.THERMAL_INCUBATOR.get(),
                         ModBlocks.GENE_SYNTHESIZER.get(),
-                        ModBlocks.BIO_CLONING_VAT.get()
+                        ModBlocks.BIO_CLONING_VAT.get(),
+                        ModBlocks.RIBBED_CONCRETE_WALL.get(),
+                        ModBlocks.HAZARD_STRIPE_CONCRETE.get(),
+                        ModBlocks.REINFORCED_STEEL_PLATING.get(),
+                        ModBlocks.CORRUGATED_METAL_SHEET.get(),
+                        ModBlocks.HEAVY_REINFORCED_GLASS.get(),
+                        ModBlocks.BLAST_AIRLOCK_DOOR.get(),
+                        ModBlocks.INDUSTRIAL_CATWALK_GRATE.get(),
+                        ModBlocks.CATWALK_RAILING.get(),
+                        ModBlocks.STEEL_INDUSTRIAL_LADDER.get(),
+                        ModBlocks.CLEANROOM_WALL_PANEL.get(),
+                        ModBlocks.CLEANROOM_FLOOR_TILE.get(),
+                        ModBlocks.EMERGENCY_BULKHEAD_LAMP.get(),
+                        ModBlocks.INDUSTRIAL_VENT_DUCT.get(),
+                        ModBlocks.STEEL_FIRING_EMBRASURE.get(),
+                        ModBlocks.DECONTAMINATION_SHOWER.get()
                 );
 
         this.tag(BlockTags.MINEABLE_WITH_AXE)
@@ -88,7 +103,8 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                         ModBlocks.CORPSE_3.get(),
                         ModBlocks.CORPSE_4.get(),
                         ModBlocks.CORPSE_5.get(),
-                        ModBlocks.CORPSE_6.get()
+                        ModBlocks.CORPSE_6.get(),
+                        ModBlocks.SANDBAG_BARRICADE.get()
                 );
     }
 }

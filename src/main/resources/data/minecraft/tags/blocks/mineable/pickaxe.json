@@ -36,6 +36,21 @@
     "fib_mod:gene_splicer",
     "fib_mod:thermal_incubator",
     "fib_mod:gene_synthesizer",
-    "fib_mod:bio_cloning_vat"
+    "fib_mod:bio_cloning_vat",
+    "fib_mod:ribbed_concrete_wall",
+    "fib_mod:hazard_stripe_concrete",
+    "fib_mod:reinforced_steel_plating",
+    "fib_mod:corrugated_metal_sheet",
+    "fib_mod:heavy_reinforced_glass",
+    "fib_mod:blast_airlock_door",
+    "fib_mod:industrial_catwalk_grate",
+    "fib_mod:catwalk_railing",
+    "fib_mod:steel_industrial_ladder",
+    "fib_mod:cleanroom_wall_panel",
+    "fib_mod:cleanroom_floor_tile",
+    "fib_mod:emergency_bulkhead_lamp",
+    "fib_mod:industrial_vent_duct",
+    "fib_mod:steel_firing_embrasure",
+    "fib_mod:decontamination_shower"
   ]
 }

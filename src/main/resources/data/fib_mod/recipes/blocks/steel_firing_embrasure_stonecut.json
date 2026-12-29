@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "fib_mod:reinforced_steel_plating"
+  },
+  "result": "fib_mod:steel_firing_embrasure",
+  "count": 1
+}

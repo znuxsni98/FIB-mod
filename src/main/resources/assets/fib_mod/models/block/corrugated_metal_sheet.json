@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "fib_mod:block/corrugated_metal_sheet_top",
+    "side": "fib_mod:block/corrugated_metal_sheet"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/iron_bars_side",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "bars": "fib_mod:block/catwalk_railing",
+    "edge": "fib_mod:block/catwalk_railing",
+    "particle": "fib_mod:block/catwalk_railing"
+  }
+}
