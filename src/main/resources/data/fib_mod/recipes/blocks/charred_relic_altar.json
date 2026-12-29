@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "OCO",
+    "OOO"
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:polished_blackstone_slab"
+    },
+    "O": {
+      "item": "minecraft:polished_blackstone"
+    },
+    "C": {
+      "item": "minecraft:soul_torch"
+    }
+  },
+  "result": {
+    "item": "fib_mod:charred_relic_altar",
+    "count": 1
+  }
+}

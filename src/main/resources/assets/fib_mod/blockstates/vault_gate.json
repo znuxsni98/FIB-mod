@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "fib_mod:block/vault_gate"
+    },
+    "open=true": {
+      "model": "fib_mod:block/vault_gate"
+    }
+  }
+}

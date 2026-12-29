@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "RBR",
+    " I "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:red_terracotta"
+    },
+    "B": {
+      "item": "minecraft:water_bucket"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "item": "fib_mod:street_hydrant",
+    "count": 1
+  }
+}

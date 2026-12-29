@@ -1,7 +1,11 @@
 {
   "variants": {
-    "": {
+    "open=false": {
       "model": "fib_mod:block/manhole_cover"
+    },
+    "open=true": {
+      "model": "fib_mod:block/manhole_cover",
+      "x": 90
     }
   }
 }

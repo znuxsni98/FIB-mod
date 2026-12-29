@@ -1,17 +1,32 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,lit=false": {
       "model": "fib_mod:block/broken_street_lamp_post"
     },
-    "facing=east": {
+    "facing=east,lit=false": {
       "model": "fib_mod:block/broken_street_lamp_post",
       "y": 90
     },
-    "facing=south": {
+    "facing=south,lit=false": {
       "model": "fib_mod:block/broken_street_lamp_post",
       "y": 180
     },
-    "facing=west": {
+    "facing=west,lit=false": {
+      "model": "fib_mod:block/broken_street_lamp_post",
+      "y": 270
+    },
+    "facing=north,lit=true": {
+      "model": "fib_mod:block/broken_street_lamp_post"
+    },
+    "facing=east,lit=true": {
+      "model": "fib_mod:block/broken_street_lamp_post",
+      "y": 90
+    },
+    "facing=south,lit=true": {
+      "model": "fib_mod:block/broken_street_lamp_post",
+      "y": 180
+    },
+    "facing=west,lit=true": {
       "model": "fib_mod:block/broken_street_lamp_post",
       "y": 270
     }

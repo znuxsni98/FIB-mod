@@ -1,56 +1,49 @@
 package com.fib.fib.init.block.custom;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.NotNull;
 
 /**
- * 铁丝网围栏方块。
- *
- * <p>继承原版 {@link IronBarsBlock}（底层为 {@code CrossCollisionBlock}），
- * 自动处理 {@code north/east/south/west/waterlogged} 四向连接与 24px 高防翻越碰撞箱；
- * 额外增加 {@link #UP} 属性用于上下堆叠时隐藏下层铁丝网刺并无缝延伸网格与立柱。</p>
+ * 工业铁丝网围栏（带刺防线）：
+ * <ul>
+ *     <li>保留 {@link IronBarsBlock} 四向自动连接形态。</li>
+ *     <li>非潜行生物触碰或踩踏铁丝网时受到减速与 1.0 点铁丝刮伤（潜行可安全翻越/维修）。</li>
+ * </ul>
  */
 public class Chain_Link_Fence extends IronBarsBlock {
 
-    /** 上方是否也连接着同款铁丝网（true 时隐藏顶部铁丝刺并上下无缝衔接）。 */
-    public static final BooleanProperty UP = BlockStateProperties.UP;
-
     public Chain_Link_Fence(Properties pProperties) {
         super(pProperties);
-        this.registerDefaultState(this.defaultBlockState().setValue(UP, false));
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(UP);
-    }
-
-    @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
-        BlockState state = super.getStateForPlacement(context);
-        if (state == null) {
-            return null;
+    public void entityInside(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Entity entity) {
+        if (entity instanceof LivingEntity living && !living.isShiftKeyDown()) {
+            living.makeStuckInBlock(state, new Vec3(0.7D, 0.85D, 0.7D));
+            if (!level.isClientSide && (entity.xOld != entity.getX() || entity.zOld != entity.getZ())) {
+                double dx = Math.abs(entity.getX() - entity.xOld);
+                double dz = Math.abs(entity.getZ() - entity.zOld);
+                if (dx >= 0.003D || dz >= 0.003D) {
+                    living.hurt(level.damageSources().cactus(), 1.0F);
+                }
+            }
         }
-        boolean hasUp = context.getLevel().getBlockState(context.getClickedPos().above()).is(this);
-        return state.setValue(UP, hasUp);
+        super.entityInside(state, level, pos, entity);
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction facing, BlockState facingState,
-                                  LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
-        BlockState updated = super.updateShape(state, facing, facingState, level, currentPos, facingPos);
-        if (facing == Direction.UP) {
-            return updated.setValue(UP, facingState.is(this));
+    public void stepOn(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull Entity entity) {
+        if (!level.isClientSide && entity instanceof LivingEntity living && !living.isShiftKeyDown()) {
+            if (level.getGameTime() % 10 == 0) {
+                living.hurt(level.damageSources().cactus(), 1.0F);
+            }
         }
-        return updated;
+        super.stepOn(level, pos, state, entity);
     }
 }

@@ -559,5 +559,18 @@
   "gene.fib_mod.arcane_metabolism": "Arcane Metabolism",
   "gene.fib_mod.arcane_metabolism.desc": "T3 Magic: -4 net metabolism cost, expanding genetic budget",
   "gene.fib_mod.chimera_overlord": "Chimera Overlord",
-  "gene.fib_mod.chimera_overlord.desc": "T4 Clone-only: +30 HP, +10 attack, +10 armor, +50% KB resist"
+  "gene.fib_mod.chimera_overlord.desc": "T4 Clone-only: +30 HP, +10 attack, +10 armor, +50% KB resist",
+  "block.fib_mod.turret_power_supply": "Turret Wireless Power Supply",
+  "message.fib_mod.trash_can.incinerated": "Incinerated %sx %s",
+  "message.fib_mod.lab_platform.scan_food": "Lab Scan: %s | Nutrition +%s, Saturation +%s",
+  "message.fib_mod.lab_platform.scan_durability": "Lab Scan: %s | Durability %s / %s",
+  "message.fib_mod.lab_platform.scan_item": "Lab Scan: %s | Max Stack %s",
+  "message.fib_mod.radio_station.blocked": "Not enough space: Radio Station requires 1 block left and 1 block above clear",
+  "message.fib_mod.radio_station.status": "[Emergency Band] Day %s %s | Weather: %s | Pos: %s, %s, %s",
+  "message.fib_mod.radio_station.weather_clear": "Clear",
+  "message.fib_mod.radio_station.weather_rain": "Rain",
+  "message.fib_mod.radio_station.weather_thunder": "Thunderstorm",
+  "message.fib_mod.bowl_block.rinsed": "Rinsed off hazards using the basin",
+  "message.fib_mod.polar_radiator.warmed": "Warmth from the polar radiator drove away the frost",
+  "message.fib_mod.relic_altar.resonated": "The charred altar hums faintly, sharpening your sight"
 }

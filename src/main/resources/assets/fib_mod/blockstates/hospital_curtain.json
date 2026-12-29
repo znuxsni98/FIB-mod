@@ -1,34 +1,64 @@
 {
   "variants": {
-    "facing=north,up=false": {
+    "facing=north,open=false,up=false": {
       "model": "fib_mod:block/hospital_curtain"
     },
-    "facing=north,up=true": {
+    "facing=north,open=false,up=true": {
       "model": "fib_mod:block/hospital_curtain_middle"
     },
-    "facing=east,up=false": {
+    "facing=east,open=false,up=false": {
       "model": "fib_mod:block/hospital_curtain",
       "y": 90
     },
-    "facing=east,up=true": {
+    "facing=east,open=false,up=true": {
       "model": "fib_mod:block/hospital_curtain_middle",
       "y": 90
     },
-    "facing=south,up=false": {
+    "facing=south,open=false,up=false": {
       "model": "fib_mod:block/hospital_curtain",
       "y": 180
     },
-    "facing=south,up=true": {
+    "facing=south,open=false,up=true": {
       "model": "fib_mod:block/hospital_curtain_middle",
       "y": 180
     },
-    "facing=west,up=false": {
+    "facing=west,open=false,up=false": {
       "model": "fib_mod:block/hospital_curtain",
       "y": 270
     },
-    "facing=west,up=true": {
+    "facing=west,open=false,up=true": {
       "model": "fib_mod:block/hospital_curtain_middle",
       "y": 270
+    },
+    "facing=north,open=true,up=false": {
+      "model": "fib_mod:block/hospital_curtain",
+      "y": 90
+    },
+    "facing=north,open=true,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle",
+      "y": 90
+    },
+    "facing=east,open=true,up=false": {
+      "model": "fib_mod:block/hospital_curtain",
+      "y": 180
+    },
+    "facing=east,open=true,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle",
+      "y": 180
+    },
+    "facing=south,open=true,up=false": {
+      "model": "fib_mod:block/hospital_curtain",
+      "y": 270
+    },
+    "facing=south,open=true,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle",
+      "y": 270
+    },
+    "facing=west,open=true,up=false": {
+      "model": "fib_mod:block/hospital_curtain"
+    },
+    "facing=west,open=true,up=true": {
+      "model": "fib_mod:block/hospital_curtain_middle"
     }
   }
 }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TS",
+    "ST"
+  ],
+  "key": {
+    "T": {
+      "item": "minecraft:smooth_stone"
+    },
+    "S": {
+      "item": "minecraft:clay_ball"
+    }
+  },
+  "result": {
+    "item": "fib_mod:cracked_tile_floor",
+    "count": 4
+  }
+}

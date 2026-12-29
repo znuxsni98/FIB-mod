@@ -2,8 +2,15 @@ package com.fib.fib.init.block.custom.nuke;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -19,18 +26,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * 放射性尘埃层（Radioactive Dust）。
  *
- * <p>原版雪层 {@code SnowLayerBlock} 的等价物，但用的是自己的贴图，
- * 并且允许堆到 {@link #MAX_HEIGHT} 层（8 层 = 1 格高）。</p>
- *
- * <h2>为什么不用原版雪</h2>
- * <p>之前直接用 {@code Blocks.SNOW}，结果是：贴图是雪（白色）、
- * 和「放射性灰尘」的观感完全不搭，而且没法换贴图。
- * 现在换成独立方块，贴图用 {@code textures/block/radioactive_dust.png}。</p>
- *
- * <h2>堆叠规则</h2>
- * <p>每层 {@link #LAYERS} 增加时碰撞箱高度按 {@code 层数/8} 插值，
- * 与雪层一致。满 8 层后若上方还有空间，由 {@code FalloutZoneManager}
- * 负责在上一格新起一层，从而实现「1.5 格」的总高度。</p>
+ * <p>原版雪层 {@code SnowLayerBlock} 的等价物，使用独立贴图，
+ * 允许堆叠 1~8 层；非创造模式生物直接踩踏或穿过厚尘埃层时会受到短暂辐射虚弱/中毒惩罚。</p>
  */
 public class RadioactiveDustBlock extends Block {
 
@@ -97,6 +94,34 @@ public class RadioactiveDustBlock extends Block {
     @Override
     public boolean isPathfindable(BlockState state, BlockGetter level, BlockPos pos, PathComputationType type) {
         return type == PathComputationType.AIR && !this.hasCollision || super.isPathfindable(state, level, pos, type);
+    }
+
+    @Override
+    public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        applyDustHazard(state, level, entity);
+        super.entityInside(state, level, pos, entity);
+    }
+
+    @Override
+    public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
+        applyDustHazard(state, level, entity);
+        super.stepOn(level, pos, state, entity);
+    }
+
+    private static void applyDustHazard(BlockState state, Level level, Entity entity) {
+        if (level.isClientSide || level.getGameTime() % 20 != 0) {
+            return;
+        }
+        if (!(entity instanceof LivingEntity living)) {
+            return;
+        }
+        if (living instanceof Player player && (player.isCreative() || player.isSpectator())) {
+            return;
+        }
+        living.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0, false, false, true));
+        if (state.getValue(LAYERS) >= 3 && living.getItemBySlot(EquipmentSlot.FEET).isEmpty()) {
+            living.addEffect(new MobEffectInstance(MobEffects.POISON, 40, 0, false, false, true));
+        }
     }
 
     @Override

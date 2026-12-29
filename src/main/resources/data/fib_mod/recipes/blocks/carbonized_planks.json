@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "fib_mod:carbonized_log"
+    }
+  ],
+  "result": {
+    "item": "fib_mod:carbonized_planks",
+    "count": 4
+  }
+}

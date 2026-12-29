@@ -25,6 +25,16 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
     protected void addTags(HolderLookup.@NotNull Provider pProvider) {
         this.tag(BlockTags.MINEABLE_WITH_PICKAXE)
                 .add(
+                        ModBlocks.VAULT_GATE.get(),
+                        ModBlocks.VAULT_WALL.get(),
+                        ModBlocks.OIL_DRUM.get(),
+                        ModBlocks.TRASH_CAN.get(),
+                        ModBlocks.ICE_MAKER.get(),
+                        ModBlocks.RADIO_STATION.get(),
+                        ModBlocks.TURRET_POWER_SUPPLY.get(),
+                        ModBlocks.BOWL_BLOCK.get(),
+                        ModBlocks.ENGINEER_WORKBENCH.get(),
+                        ModBlocks.SCIENTISTS_EXPERIMENTAL_PLATFORM.get(),
                         ModBlocks.CONCRETE_BARRIER.get(),
                         ModBlocks.STREET_HYDRANT.get(),
                         ModBlocks.RUSTED_DUMPSTER.get(),
@@ -35,17 +45,30 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                         ModBlocks.METAL_LOCKER.get(),
                         ModBlocks.POLAR_VENT_RADIATOR.get(),
                         ModBlocks.INSULATED_BULKHEAD_DOOR.get(),
+                        ModBlocks.NEON_SIGN_BOARD.get(),
                         ModBlocks.RUINED_OBSIDIAN_PILLAR.get(),
                         ModBlocks.ANCIENT_BRONZE_BRAZIER.get(),
                         ModBlocks.CHARRED_RELIC_ALTAR.get(),
                         ModBlocks.RTG.get(),
                         ModBlocks.SOLAR_PANEL.get(),
                         ModBlocks.ROTATING_WARNING_LIGHT.get(),
-                        ModBlocks.CHAIN_LINK_FENCE.get()
+                        ModBlocks.CHAIN_LINK_FENCE.get(),
+                        ModBlocks.BIO_REACTOR.get(),
+                        ModBlocks.CRYO_BOMB.get(),
+                        ModBlocks.GENE_CENTRIFUGE.get(),
+                        ModBlocks.GENE_SEQUENCER.get(),
+                        ModBlocks.GENE_SPLICER.get(),
+                        ModBlocks.THERMAL_INCUBATOR.get(),
+                        ModBlocks.GENE_SYNTHESIZER.get(),
+                        ModBlocks.BIO_CLONING_VAT.get()
                 );
 
         this.tag(BlockTags.MINEABLE_WITH_AXE)
                 .add(
+                        ModBlocks.CRATE.get(),
+                        ModBlocks.RU_MENG_DOLL.get(),
+                        ModBlocks.TRAFFIC_CONE.get(),
+                        ModBlocks.HOSPITAL_CURTAIN.get(),
                         ModBlocks.SHUTTERED_WINDOW.get(),
                         ModBlocks.OFFICE_CUBICLE_WALL.get(),
                         ModBlocks.CARBONIZED_LOG.get(),
@@ -54,6 +77,18 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
                         ModBlocks.CARBONIZED_SLAB.get(),
                         ModBlocks.CHARRED_WOOD_PILE.get(),
                         ModBlocks.LARGE_CHARRED_WOOD_PILE.get()
+                );
+
+        this.tag(BlockTags.MINEABLE_WITH_SHOVEL)
+                .add(
+                        ModBlocks.CONTAMINATED_SOIL.get(),
+                        ModBlocks.RADIOACTIVE_DUST.get(),
+                        ModBlocks.CORPSE_1.get(),
+                        ModBlocks.CORPSE_2.get(),
+                        ModBlocks.CORPSE_3.get(),
+                        ModBlocks.CORPSE_4.get(),
+                        ModBlocks.CORPSE_5.get(),
+                        ModBlocks.CORPSE_6.get()
                 );
     }
 }

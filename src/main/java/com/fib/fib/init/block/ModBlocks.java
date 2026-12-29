@@ -7,7 +7,16 @@ import com.fib.fib.init.block.base.SimpleShapeBlock;
 import com.fib.fib.init.block.custom.corpse.*;
 import com.fib.fib.init.block.custom.*;
 import com.fib.fib.init.block.custom.city.AncientBronzeBrazierBlock;
+import com.fib.fib.init.block.custom.city.BrokenStreetLampBlock;
+import com.fib.fib.init.block.custom.city.CharredRelicAltarBlock;
 import com.fib.fib.init.block.custom.city.CityContainerBlock;
+import com.fib.fib.init.block.custom.city.ConcreteBarrierBlock;
+import com.fib.fib.init.block.custom.city.ManholeCoverBlock;
+import com.fib.fib.init.block.custom.city.OfficeCubicleWallBlock;
+import com.fib.fib.init.block.custom.city.PolarVentRadiatorBlock;
+import com.fib.fib.init.block.custom.city.ShutteredWindowBlock;
+import com.fib.fib.init.block.custom.city.StreetHydrantBlock;
+import com.fib.fib.init.block.custom.city.TrafficConeBlock;
 import com.fib.fib.init.block.custom.nuke.CharredWoodPileBlock;
 import com.fib.fib.init.block.custom.nuke.ContaminatedSoilBlock;
 import com.fib.fib.init.block.custom.nuke.RadioactiveDustBlock;
@@ -40,7 +49,7 @@ public class ModBlocks {
             DeferredRegister.create(ForgeRegistries.BLOCKS, FIBMod.MOD_ID);
     //方块注册
       public static final RegistryObject<Block> VAULT_GATE =
-            registryBlock("vault_gate", () -> new Block(BlockBehaviour.Properties.of().strength(3000,5000).noLootTable()));
+            registryBlock("vault_gate", () -> new VaultGateBlock(BlockBehaviour.Properties.of().strength(3000, 5000).noLootTable().noOcclusion()));
 
       public static final RegistryObject<Block> VAULT_WALL =
             registryBlock("vault_wall", () -> new Block(BlockBehaviour.Properties.of().strength(3000,5000).noLootTable()));
@@ -237,7 +246,7 @@ public class ModBlocks {
 
     /** 警示路锥：非满格装饰方块，方便载具与走位绕行。 */
     public static final RegistryObject<Block> TRAFFIC_CONE =
-            registryBlock("traffic_cone", () -> new SimpleShapeBlock(
+            registryBlock("traffic_cone", () -> new TrafficConeBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.COLOR_ORANGE)
                             .strength(0.5F)
@@ -247,10 +256,10 @@ public class ModBlocks {
 
     /** 水泥防撞墩：水平四向放置。 */
     public static final RegistryObject<Block> CONCRETE_BARRIER =
-            registryBlock("concrete_barrier", () -> new HorizontalModelBlock(
+            registryBlock("concrete_barrier", () -> new ConcreteBarrierBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.STONE)
-                            .strength(2.5F, 8.0F)
+                            .strength(3.0F, 24.0F)
                             .sound(SoundType.STONE)
                             .requiresCorrectToolForDrops()
                             .noOcclusion(),
@@ -258,7 +267,7 @@ public class ModBlocks {
 
     /** 老式消防栓：水平四向放置。 */
     public static final RegistryObject<Block> STREET_HYDRANT =
-            registryBlock("street_hydrant", () -> new HorizontalModelBlock(
+            registryBlock("street_hydrant", () -> new StreetHydrantBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.COLOR_RED)
                             .strength(2.0F, 6.0F)
@@ -280,18 +289,19 @@ public class ModBlocks {
 
     /** 破损路灯杆：顶部悬臂朝向 facing 方向。 */
     public static final RegistryObject<Block> BROKEN_STREET_LAMP_POST =
-            registryBlock("broken_street_lamp_post", () -> new HorizontalModelBlock(
+            registryBlock("broken_street_lamp_post", () -> new BrokenStreetLampBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.METAL)
                             .strength(2.5F, 6.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
-                            .noOcclusion(),
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 12 : 0),
                     Block.box(5, 0, 5, 11, 16, 11)));
 
     /** 下水道井盖：1px 厚地面装饰盖板。 */
     public static final RegistryObject<Block> MANHOLE_COVER =
-            registryBlock("manhole_cover", () -> new SimpleShapeBlock(
+            registryBlock("manhole_cover", () -> new ManholeCoverBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.METAL)
                             .strength(2.0F, 6.0F)
@@ -320,7 +330,7 @@ public class ModBlocks {
 
     /** 封窗木板 / 防爆百叶：贴墙薄片装饰。 */
     public static final RegistryObject<Block> SHUTTERED_WINDOW =
-            registryBlock("shuttered_window", () -> new HorizontalModelBlock(
+            registryBlock("shuttered_window", () -> new ShutteredWindowBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.WOOD)
                             .strength(1.5F, 4.0F)
@@ -330,7 +340,7 @@ public class ModBlocks {
 
     /** 办公隔断板：2px 宽自动连接隔断墙。 */
     public static final RegistryObject<Block> OFFICE_CUBICLE_WALL =
-            registryBlock("office_cubicle_wall", () -> new IronBarsBlock(
+            registryBlock("office_cubicle_wall", () -> new OfficeCubicleWallBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.COLOR_LIGHT_GRAY)
                             .strength(1.0F, 3.0F)
@@ -361,13 +371,14 @@ public class ModBlocks {
 
     /** 极地壁挂暖气片：支持右键开关 lit，点亮时微弱发光。 */
     public static final RegistryObject<Block> POLAR_VENT_RADIATOR =
-            registryBlock("polar_vent_radiator", () -> new LitHorizontalModelBlock(
+            registryBlock("polar_vent_radiator", () -> new PolarVentRadiatorBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.METAL)
                             .strength(2.0F, 6.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
                             .noOcclusion()
+                            .randomTicks()
                             .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 5 : 0),
                     Block.box(1, 2, 12, 16, 14, 16), true, false));
 
@@ -416,7 +427,7 @@ public class ModBlocks {
 
     /** 焦黑遗迹石台：常驻 7 级微光，12px 高石台。 */
     public static final RegistryObject<Block> CHARRED_RELIC_ALTAR =
-            registryBlock("charred_relic_altar", () -> new SimpleShapeBlock(
+            registryBlock("charred_relic_altar", () -> new CharredRelicAltarBlock(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.COLOR_BLACK)
                             .strength(4.0F, 12.0F)

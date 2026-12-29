@@ -1,18 +1,37 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,open=false": {
       "model": "fib_mod:block/shuttered_window"
     },
-    "facing=east": {
+    "facing=east,open=false": {
       "model": "fib_mod:block/shuttered_window",
       "y": 90
     },
-    "facing=south": {
+    "facing=south,open=false": {
       "model": "fib_mod:block/shuttered_window",
       "y": 180
     },
-    "facing=west": {
+    "facing=west,open=false": {
       "model": "fib_mod:block/shuttered_window",
+      "y": 270
+    },
+    "facing=north,open=true": {
+      "model": "fib_mod:block/shuttered_window",
+      "x": 90
+    },
+    "facing=east,open=true": {
+      "model": "fib_mod:block/shuttered_window",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south,open=true": {
+      "model": "fib_mod:block/shuttered_window",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west,open=true": {
+      "model": "fib_mod:block/shuttered_window",
+      "x": 90,
       "y": 270
     }
   }

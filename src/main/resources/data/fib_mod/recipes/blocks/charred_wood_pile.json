@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "   ",
+    "CC ",
+    "CC "
+  ],
+  "key": {
+    "C": {
+      "item": "fib_mod:carbonized_log"
+    }
+  },
+  "result": {
+    "item": "fib_mod:charred_wood_pile",
+    "count": 2
+  }
+}

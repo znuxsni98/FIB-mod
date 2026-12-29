@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P  ",
+    "PP ",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "fib_mod:carbonized_planks"
+    }
+  },
+  "result": {
+    "item": "fib_mod:carbonized_stairs",
+    "count": 4
+  }
+}

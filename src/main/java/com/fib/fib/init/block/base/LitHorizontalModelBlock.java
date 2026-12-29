@@ -21,7 +21,7 @@ import org.jetbrains.annotations.NotNull;
  * 带开关亮灭状态 ({@code lit}) 的水平四向装饰方块基类。
  * <p>
  * 继承 {@link HorizontalModelBlock} 的朝向与四向碰撞箱自动旋转能力，
- * 并支持玩家右键切换 {@code LIT} 状态（如壁挂暖气片、幸存者商店灯箱）。
+ * 支持玩家右键切换 {@code LIT} 状态与红石信号联动控制（如壁挂暖气片、幸存者商店灯箱）。
  */
 public class LitHorizontalModelBlock extends HorizontalModelBlock {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -56,5 +56,17 @@ public class LitHorizontalModelBlock extends HorizontalModelBlock {
         level.setBlock(pos, state.setValue(LIT, nextLit), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4F, nextLit ? 0.6F : 0.5F);
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void neighborChanged(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
+                                @NotNull Block neighborBlock, @NotNull BlockPos neighborPos, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
+        if (!level.isClientSide) {
+            boolean powered = level.hasNeighborSignal(pos);
+            if (powered != state.getValue(LIT)) {
+                level.setBlock(pos, state.setValue(LIT, powered), Block.UPDATE_CLIENTS);
+            }
+        }
     }
 }

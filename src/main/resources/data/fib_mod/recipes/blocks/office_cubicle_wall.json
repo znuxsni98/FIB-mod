@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PIP",
+    "PPP",
+    "PIP"
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:light_gray_wool"
+    },
+    "I": {
+      "item": "minecraft:iron_nugget"
+    }
+  },
+  "result": {
+    "item": "fib_mod:office_cubicle_wall",
+    "count": 6
+  }
+}

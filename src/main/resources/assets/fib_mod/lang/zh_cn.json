@@ -559,5 +559,18 @@
   "gene.fib_mod.arcane_metabolism": "奥术代谢炉",
   "gene.fib_mod.arcane_metabolism.desc": "T3 魔法催化：净代谢消耗 -4，大幅拓展可承载的基因上限",
   "gene.fib_mod.chimera_overlord": "嵌合暴君",
-  "gene.fib_mod.chimera_overlord.desc": "T4 克隆体专属：生命 +30、攻击 +10、护甲 +10、击退抗性 +50%"
+  "gene.fib_mod.chimera_overlord.desc": "T4 克隆体专属：生命 +30、攻击 +10、护甲 +10、击退抗性 +50%",
+  "block.fib_mod.turret_power_supply": "炮塔无线供电器",
+  "message.fib_mod.trash_can.incinerated": "已快速焚毁 %sx %s",
+  "message.fib_mod.lab_platform.scan_food": "实验检测：%s | 饱食度 +%s，饱和度 +%s",
+  "message.fib_mod.lab_platform.scan_durability": "实验检测：%s | 剩余耐久 %s / %s",
+  "message.fib_mod.lab_platform.scan_item": "实验检测：%s | 最大堆叠 %s",
+  "message.fib_mod.radio_station.blocked": "空间不足：无线电台需要主格、左侧 1 格及上方 1 格净空",
+  "message.fib_mod.radio_station.status": "[应急频段] 第 %s 天 %s | 天气：%s | 坐标：%s, %s, %s",
+  "message.fib_mod.radio_station.weather_clear": "晴朗",
+  "message.fib_mod.radio_station.weather_rain": "降水",
+  "message.fib_mod.radio_station.weather_thunder": "雷暴",
+  "message.fib_mod.bowl_block.rinsed": "已用清洗盆冲洗净化异常状态",
+  "message.fib_mod.polar_radiator.warmed": "壁挂暖气片的热流驱散了严寒",
+  "message.fib_mod.relic_altar.resonated": "焦黑石台泛起微弱灵魂共鸣，视野暂时清晰"
 }
