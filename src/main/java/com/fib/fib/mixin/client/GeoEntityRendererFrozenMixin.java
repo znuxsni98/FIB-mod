@@ -23,13 +23,12 @@ public abstract class GeoEntityRendererFrozenMixin<T extends Entity & GeoAnimata
             new ResourceLocation("minecraft", "textures/block/packed_ice.png");
 
     @Inject(
-            method = "getTextureLocation(Lsoftware/bernie/geckolib/core/animatable/GeoAnimatable;)Lnet/minecraft/resources/ResourceLocation;",
+            method = "getTextureLocation(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/resources/ResourceLocation;",
             at = @At("HEAD"),
             cancellable = true,
-            remap = false,
             require = 0
     )
-    private void fib$replaceGeoTextureWithIce(GeoAnimatable animatable, CallbackInfoReturnable<ResourceLocation> cir) {
+    private void fib$replaceGeoTextureWithIce(Entity animatable, CallbackInfoReturnable<ResourceLocation> cir) {
         if (animatable instanceof LivingEntity living && living.hasEffect(ModEffects.FROZEN_SOLID.get())) {
             cir.setReturnValue(FIB$FROZEN_ICE_TEXTURE);
         }
