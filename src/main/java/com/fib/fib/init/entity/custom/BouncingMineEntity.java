@@ -15,7 +15,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 跳雷实体（参考 S-Mine）。
- * <p>生物踩踏后先弹射至空中（约 1.8 格胸口高度），随后空爆并向四周倾泻 40 枚高密度破片。</p>
+ * <p>生物踩踏后先弹射至空中（约 1.8 格胸口高度），随后空爆并向四周倾泻 40 枚高密度破片；
+ * 空爆不破坏地形方块，但保留将下方泥土/草方块灼烧转化为沙土/泥土/缠根泥土/灰化土的效果。</p>
  */
 public class BouncingMineEntity extends AbstractLandmineEntity {
 
@@ -82,7 +83,9 @@ public class BouncingMineEntity extends AbstractLandmineEntity {
     @Override
     protected void onDetonate(ServerLevel level) {
         Vec3 origin = this.position().add(0.0, 0.15, 0.0);
-        level.explode(this, origin.x, origin.y, origin.z, 5.0F, Level.ExplosionInteraction.TNT);
+        // 不破坏地形方块，但保留冲击伤害与爆炸特效
+        level.explode(this, origin.x, origin.y, origin.z, 5.0F, Level.ExplosionInteraction.NONE);
+        // 保留爆炸后更改泥土/草方块种类的机制
         scorchDirtCrater(level, this.blockPosition().below(2), 6);
         // 空爆释放更多破片（40 枚，覆盖 -25° 到 +45° 全向杀伤带）
         spawnConeShrapnel(level, origin, 40, -25.0D, 45.0D, 1.35D, 2.05D);

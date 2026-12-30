@@ -121,6 +121,11 @@ public class ClientSetup {
         );
 
         event.registerEntityRenderer(
+                ModEntities.CRYO_BOMB.get(),
+                com.fib.fib.client.render.entity.CryoBombRenderer::new
+        );
+
+        event.registerEntityRenderer(
                 ModEntities.BIO_REACTOR_SEAT.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new
         );

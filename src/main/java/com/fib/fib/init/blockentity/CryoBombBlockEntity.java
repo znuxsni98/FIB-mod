@@ -62,13 +62,13 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
     public static final int MAX_COUNTDOWN_SECONDS = 120;
 
     /** 与原版闪电苦力怕一致的爆炸威力（3 * 2 = 6.0F）。 */
-    public static final float BLAST_POWER = 6.0F;
+    public static final float BLAST_POWER = 9.0F;
     /** 深度冰封半径（1 个区块 = 16 格）。 */
     public static final int FREEZE_RADIUS = 16;
     /** 降雪与低温场半径（2 个区块 = 32 格）。 */
     public static final int SNOW_RADIUS = 32;
     /** 破片数量。 */
-    public static final int SHRAPNEL_COUNT = 16;
+    public static final int SHRAPNEL_COUNT = 36;
 
     private int countdownSeconds = 10;
     private boolean armed = false;
@@ -217,32 +217,38 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
         if (level.getBlockState(pos).getBlock() instanceof CryoBombBlock) {
             level.removeBlock(pos, false);
         }
+        executeDetonation(level, new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D));
+    }
 
-        double cx = pos.getX() + 0.5D;
-        double cy = pos.getY() + 0.5D;
-        double cz = pos.getZ() + 0.5D;
-        Vec3 center = new Vec3(cx, cy, cz);
+    public static void executeDetonation(ServerLevel level, Vec3 center) {
+        double cx = center.x;
+        double cy = center.y;
+        double cz = center.z;
+        BlockPos pos = BlockPos.containing(cx, cy, cz);
 
-        // 1. 闪电苦力怕级别方块破坏爆炸（6.0F）
+        // 1. 1.5 倍方块破坏爆炸（9.0F）
         level.explode(null, cx, cy, cz, BLAST_POWER, Level.ExplosionInteraction.TNT);
 
-        // 2. 半径 1 个区块（16 格）内深度冰封 + 净化 Spore 真菌方块
+        // 2. 立即向四周高速抛射 36 枚径向破片 + 针对周围生物的定向破片（在覆雪前发射，避免被雪层阻挡）
+        spawnCryoShrapnel(level, cx, cy + 0.65D, cz);
+
+        // 3. 按距离立即施加高强度分级冰冻伤害与冰冻 Buff
+        applyDistanceGradedFreezeDamage(level, center);
+
+        // 4. 登记爆后 0~3 秒三段式极寒碎冰冲击波与二次破片
+        CryoBombColdZoneManager.registerShockwave(level, center);
+
+        // 5. 半径 1 个区块（16 格）内深度冰封 + 净化 Spore 真菌方块
         freezeCoreZone(level, pos);
         TurretSporeCompat.purifyBlocksOnly(level, center, FREEZE_RADIUS);
 
-        // 3. 半径 2 个区块（32 格）内产生渐薄积雪与冻结露天水面
+        // 6. 半径 2 个区块（32 格）内产生渐薄积雪与冻结露天水面
         generateOuterSnowZone(level, pos);
 
-        // 4. 按距离施加分级冰冻伤害与冰冻 Buff 时长
-        applyDistanceGradedFreezeDamage(level, center);
-
-        // 5. 向四周高速抛射 16 枚冰冻破片（单枚约 15 颗心伤害）
-        spawnCryoShrapnel(level, cx, cy + 0.35D, cz);
-
-        // 6. 登记 5 分钟 LSO 环境低温场（中心 -60°C / 靠中心 -40°C / 靠里 -20°C / 边缘 +5°C）
+        // 7. 登记 5 分钟 LSO 环境低温场（中心 -60°C / 靠中心 -40°C / 靠里 -20°C / 边缘 +5°C）
         CryoBombColdZoneManager.registerZone(level, pos, CryoBombColdZoneManager.DEFAULT_DURATION_TICKS);
 
-        // 7. 声效与爆发寒潮粒子
+        // 8. 声效与爆发寒潮粒子
         spawnDetonationEffects(level, cx, cy, cz);
     }
 
@@ -408,45 +414,49 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
 
             if (dist <= 8.0D) {
                 // 核心区（-60°C）
-                freezeDamage = 24.0F;
+                freezeDamage = 32.0F;
                 freezingTicks = 600; // 30s
                 freezingAmp = 2;
                 slowTicks = 400;
                 slowAmp = 2;
-                frozenTicksAdd = 420;
+                frozenTicksAdd = 450;
                 sporeStacks = 2;
             } else if (dist <= 16.0D) {
                 // 靠中心区（-40°C）
-                freezeDamage = 16.0F;
+                freezeDamage = 20.0F;
                 freezingTicks = 400; // 20s
                 freezingAmp = 1;
                 slowTicks = 300;
                 slowAmp = 1;
-                frozenTicksAdd = 300;
+                frozenTicksAdd = 320;
                 sporeStacks = 1;
             } else if (dist <= 24.0D) {
                 // 靠里区（-20°C）
-                freezeDamage = 8.0F;
+                freezeDamage = 10.0F;
                 freezingTicks = 240; // 12s
                 freezingAmp = 0;
                 slowTicks = 200;
                 slowAmp = 0;
-                frozenTicksAdd = 180;
+                frozenTicksAdd = 200;
                 sporeStacks = 1;
             } else {
                 // 边缘区（+5°C）
-                freezeDamage = 3.0F;
+                freezeDamage = 4.0F;
                 freezingTicks = 120; // 6s
                 freezingAmp = 0;
                 slowTicks = 100;
                 slowAmp = 0;
-                frozenTicksAdd = 100;
+                frozenTicksAdd = 120;
                 sporeStacks = 0;
             }
 
-            // 先清零短暂无敌帧，确保爆炸之后的极寒冲击伤害完整结算
+            // 先清零短暂无敌帧，确保爆炸之后的极寒冲击伤害完整结算；免疫 freeze 时回退 magic
             entity.invulnerableTime = 0;
-            entity.hurt(level.damageSources().freeze(), freezeDamage);
+            boolean hurt = entity.hurt(level.damageSources().freeze(), freezeDamage);
+            if (!hurt && entity.isAlive()) {
+                entity.invulnerableTime = 0;
+                entity.hurt(level.damageSources().magic(), freezeDamage);
+            }
             entity.setTicksFrozen(Math.min(entity.getTicksRequiredToFreeze() + 450,
                     entity.getTicksFrozen() + frozenTicksAdd));
             entity.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), freezingTicks, freezingAmp));
@@ -463,21 +473,53 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
      */
     private static void spawnCryoShrapnel(ServerLevel level, double cx, double cy, double cz) {
         RandomSource rand = level.getRandom();
-        int lowRing = 10;
-        int highRing = SHRAPNEL_COUNT - lowRing;
+        int lowRing = 16;
+        int midRing = 12;
+        int highRing = SHRAPNEL_COUNT - lowRing - midRing;
 
         for (int i = 0; i < lowRing; i++) {
-            double yaw = (Math.PI * 2.0D * i) / lowRing + (rand.nextDouble() - 0.5D) * 0.25D;
-            double pitch = 0.08D + rand.nextDouble() * 0.22D;
-            double speed = 1.25D + rand.nextDouble() * 0.40D;
+            double yaw = (Math.PI * 2.0D * i) / lowRing + (rand.nextDouble() - 0.5D) * 0.18D;
+            double pitch = 0.03D + rand.nextDouble() * 0.14D;
+            double speed = 1.45D + rand.nextDouble() * 0.40D;
             spawnOneShrapnel(level, cx, cy, cz, yaw, pitch, speed);
         }
 
+        for (int i = 0; i < midRing; i++) {
+            double yaw = (Math.PI * 2.0D * i) / midRing + 0.20D + (rand.nextDouble() - 0.5D) * 0.22D;
+            double pitch = 0.18D + rand.nextDouble() * 0.18D;
+            double speed = 1.35D + rand.nextDouble() * 0.38D;
+            spawnOneShrapnel(level, cx, cy + 0.15D, cz, yaw, pitch, speed);
+        }
+
         for (int i = 0; i < highRing; i++) {
-            double yaw = (Math.PI * 2.0D * i) / highRing + 0.32D + (rand.nextDouble() - 0.5D) * 0.28D;
-            double pitch = 0.34D + rand.nextDouble() * 0.28D;
-            double speed = 1.10D + rand.nextDouble() * 0.35D;
-            spawnOneShrapnel(level, cx, cy + 0.2D, cz, yaw, pitch, speed);
+            double yaw = (Math.PI * 2.0D * i) / highRing + 0.35D + (rand.nextDouble() - 0.5D) * 0.26D;
+            double pitch = 0.36D + rand.nextDouble() * 0.26D;
+            double speed = 1.20D + rand.nextDouble() * 0.35D;
+            spawnOneShrapnel(level, cx, cy + 0.25D, cz, yaw, pitch, speed);
+        }
+
+        // 针对 24 格内可见/邻近生物追加定向破片，避免目标从稀疏扇面缝隙漏掉
+        Vec3 origin = new Vec3(cx, cy, cz);
+        List<LivingEntity> nearby = level.getEntitiesOfClass(
+                LivingEntity.class, new AABB(origin, origin).inflate(24.0D), LivingEntity::isAlive);
+        for (LivingEntity target : nearby) {
+            Vec3 aim = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(origin);
+            double dist = aim.length();
+            if (dist < 0.3D || dist > 24.0D) continue;
+            Vec3 dir = aim.normalize();
+            int aimedCount = dist <= 10.0D ? 2 : 1;
+            for (int k = 0; k < aimedCount; k++) {
+                double spread = 0.06D;
+                Vec3 vel = dir.add(
+                        (rand.nextDouble() - 0.5D) * spread,
+                        (rand.nextDouble() - 0.5D) * spread + 0.04D,
+                        (rand.nextDouble() - 0.5D) * spread
+                ).normalize().scale(1.65D + rand.nextDouble() * 0.35D);
+                CryoShrapnelEntity shard = new CryoShrapnelEntity(
+                        level, cx + dir.x * 0.6D, cy + dir.y * 0.4D, cz + dir.z * 0.6D);
+                shard.setDeltaMovement(vel);
+                level.addFreshEntity(shard);
+            }
         }
     }
 

@@ -55,6 +55,7 @@ public abstract class AbstractLandmineEntity extends Entity {
     private static final int ARM_DELAY_TICKS = 40;
     private int ageTicks = 0;
     private boolean detonated = false;
+    private boolean landedSoundPlayed = false;
 
     protected AbstractLandmineEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -178,12 +179,21 @@ public abstract class AbstractLandmineEntity extends Entity {
         }
         this.move(MoverType.SELF, this.getDeltaMovement());
         if (this.onGround()) {
-            this.setDeltaMovement(this.getDeltaMovement().multiply(0.5D, 0.0D, 0.5D));
+            if (!landedSoundPlayed && !level().isClientSide) {
+                landedSoundPlayed = true;
+                level().playSound(null, getX(), getY(), getZ(),
+                        SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 0.75F, 0.95F);
+            }
+            this.setDeltaMovement(this.getDeltaMovement().multiply(0.45D, 0.0D, 0.45D));
+        } else {
+            this.setDeltaMovement(this.getDeltaMovement().multiply(0.985D, 0.985D, 0.985D));
         }
 
         if (level().isClientSide || detonated) return;
 
-        ageTicks++;
+        if (this.onGround() || ageTicks > 0) {
+            ageTicks++;
+        }
         if (!isArmed() && ageTicks >= ARM_DELAY_TICKS) {
             setArmed(true);
             level().playSound(null, getX(), getY(), getZ(),

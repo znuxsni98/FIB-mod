@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 冰冻炸弹高速破片投射物。
  * <p>单枚命中实体造成约 15 颗心（30.0F）的极寒穿透伤害并附加强烈冰冻效果；
- * 命中方块时碎裂并冻结落点表面。</p>
+ * 穿透雪层/草丛等非实心方块，命中实心方块时碎裂并冻结落点表面。</p>
  */
 public class CryoShrapnelEntity extends ThrowableProjectile {
 
@@ -47,7 +47,7 @@ public class CryoShrapnelEntity extends ThrowableProjectile {
 
     @Override
     protected float getGravity() {
-        return 0.035F;
+        return 0.032F;
     }
 
     @Override
@@ -77,12 +77,17 @@ public class CryoShrapnelEntity extends ThrowableProjectile {
         Entity target = result.getEntity();
         // 避免破片伤害被同 tick 爆炸无敌帧吞掉
         target.invulnerableTime = 0;
-        target.hurt(level().damageSources().freeze(), SHRAPNEL_DAMAGE);
+        boolean hurt = target.hurt(level().damageSources().freeze(), SHRAPNEL_DAMAGE);
+        // 若目标免疫原版冰冻伤害（或部分模组生物免疫 freeze tag），回退魔法穿透伤害确保破片命中生效
+        if (!hurt && target.isAlive()) {
+            target.invulnerableTime = 0;
+            target.hurt(level().damageSources().magic(), SHRAPNEL_DAMAGE);
+        }
 
         if (target instanceof LivingEntity living) {
             living.setTicksFrozen(Math.min(living.getTicksRequiredToFreeze() + 260, living.getTicksFrozen() + 180));
-            living.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 140, 1));
-            living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 2));
+            living.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 160, 1));
+            living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 2));
             SporeColdManager.applyCryoRocketFrostbite(living);
         }
 
@@ -105,13 +110,19 @@ public class CryoShrapnelEntity extends ThrowableProjectile {
 
     @Override
     protected void onHitBlock(BlockHitResult result) {
-        super.onHitBlock(result);
         if (level().isClientSide) return;
 
         BlockPos hitPos = result.getBlockPos();
+        BlockState hitState = level().getBlockState(hitPos);
+
+        // 穿透积雪、草丛、可替换方块等非实心阻挡物，避免刚生成的雪层把破片直接吞掉
+        if (hitState.is(Blocks.SNOW) || hitState.canBeReplaced() || !hitState.blocksMotion()) {
+            return;
+        }
+
+        super.onHitBlock(result);
         BlockPos adjPos = hitPos.relative(result.getDirection());
 
-        BlockState hitState = level().getBlockState(hitPos);
         if (hitState.is(Blocks.WATER)) {
             level().setBlockAndUpdate(hitPos, Blocks.PACKED_ICE.defaultBlockState());
         } else if (level().getBlockState(adjPos).isAir()

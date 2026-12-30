@@ -86,6 +86,11 @@ public class ModItems {
                     com.fib.fib.init.entity.custom.CryoMineEntity::new,
                     "tooltip.fib_mod.cryo_mine"));
 
+    /** 冰冻炸弹（放置为实体，原尺寸 1:1 渲染）。 */
+    public static final RegistryObject<Item> CRYO_BOMB =
+            ITEMS.register("cryo_bomb", () -> new com.fib.fib.init.item.custom.CryoBombItem(
+                    new Item.Properties().stacksTo(4)));
+
     /** 绊线（2 个为一组，最长 16 格）。 */
     public static final RegistryObject<Item> TRIPWIRE =
             ITEMS.register("tripwire", () -> new com.fib.fib.init.item.custom.TripwireItem(

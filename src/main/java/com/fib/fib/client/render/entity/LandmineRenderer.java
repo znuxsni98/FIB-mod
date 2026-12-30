@@ -16,10 +16,10 @@ import org.joml.Matrix4f;
 /**
  * 四种实体地雷通用 3D 几何渲染器。
  * <ul>
- *   <li>kind 0 = 反坦克地雷（宽大橄榄绿重型压盘 + 黄黑警示圈）</li>
- *   <li>kind 1 = 标准地雷（紧凑军绿地雷 + 暗灰压板 + 红引信点）</li>
- *   <li>kind 2 = 跳雷（S-Mine 圆柱罐 + 顶部三叉触发触角）</li>
- *   <li>kind 3 = 冰冻地雷（寒霜蓝白八角罐 + 发光冰蓝核心）</li>
+ *   <li>kind 0 = 反坦克地雷（双层八边形棱柱：上方红色，下方军绿色）</li>
+ *   <li>kind 1 = 标准地雷（双层方块：上方暗红，下方军绿色）</li>
+ *   <li>kind 2 = 跳雷（S-Mine 竖直橄榄绿罐体 + 上下灰钢环 + 暗灰顶盖 + 顶部三叉金属触发角）</li>
+ *   <li>kind 3 = 冰冻地雷（双层八边形棱柱：上方冰蓝，下方深寒钢蓝）</li>
  * </ul>
  * <p>埋土状态（{@code isBuried}）下整体下沉，仅露出顶部压盘/触角。</p>
  */
@@ -27,6 +27,17 @@ public class LandmineRenderer extends EntityRenderer<AbstractLandmineEntity> {
 
     private static final ResourceLocation WHITE_TEX =
             new ResourceLocation("minecraft", "textures/block/white_concrete.png");
+
+    private static final float[] OCT_COS = new float[8];
+    private static final float[] OCT_SIN = new float[8];
+
+    static {
+        for (int i = 0; i < 8; i++) {
+            double angle = Math.toRadians(22.5D + i * 45.0D);
+            OCT_COS[i] = (float) Math.cos(angle);
+            OCT_SIN[i] = (float) Math.sin(angle);
+        }
+    }
 
     public LandmineRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -41,13 +52,13 @@ public class LandmineRenderer extends EntityRenderer<AbstractLandmineEntity> {
         int kind = entity.getMineKindId();
         boolean buried = entity.isBuried();
 
-        // 埋土时整体下沉，仅露出顶部一点点压盘或三叉触角
+        // 埋土时整体下沉，仅露出顶部压盘或三叉触角
         if (buried) {
             float sink = switch (kind) {
-                case 0 -> 0.135F;
-                case 2 -> 0.175F;
-                case 3 -> 0.115F;
-                default -> 0.105F;
+                case 0 -> 0.125F;
+                case 2 -> 0.255F;
+                case 3 -> 0.110F;
+                default -> 0.095F;
             };
             poseStack.translate(0.0F, -sink, 0.0F);
         }
@@ -58,57 +69,117 @@ public class LandmineRenderer extends EntityRenderer<AbstractLandmineEntity> {
         Matrix3f norm = pose.normal();
 
         switch (kind) {
-            case 0 -> renderAntiTankMine(vc, mat, norm, packedLight, entity.isArmed());
-            case 2 -> renderBouncingMine(vc, mat, norm, packedLight, entity.isArmed());
-            case 3 -> renderCryoMine(vc, mat, norm, packedLight, entity.isArmed());
-            default -> renderStandardMine(vc, mat, norm, packedLight, entity.isArmed());
+            case 0 -> renderAntiTankMine(vc, mat, norm, packedLight);
+            case 2 -> renderBouncingMine(vc, mat, norm, packedLight);
+            case 3 -> renderCryoMine(vc, mat, norm, packedLight);
+            default -> renderStandardMine(vc, mat, norm, packedLight);
         }
 
         poseStack.popPose();
         super.render(entity, yaw, partialTicks, poseStack, buffer, packedLight);
     }
 
-    private static void renderAntiTankMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light, boolean armed) {
-        // 宽大橄榄绿底盘
-        drawBox(vc, mat, norm, -0.34F, 0.0F, -0.34F, 0.34F, 0.12F, 0.34F, 72, 86, 56, light);
-        // 上层加强环
-        drawBox(vc, mat, norm, -0.26F, 0.12F, -0.26F, 0.26F, 0.155F, 0.26F, 56, 68, 44, light);
-        // 黄色警示条
-        drawBox(vc, mat, norm, -0.27F, 0.125F, -0.05F, 0.27F, 0.15F, 0.05F, 215, 178, 46, light);
-        // 中央重型压盘（埋土后露出）
-        drawBox(vc, mat, norm, -0.15F, 0.155F, -0.15F, 0.15F, 0.185F, 0.15F, 92, 102, 74, light);
-        // 武装状态指示点
-        int r = armed ? 230 : 60, g = armed ? 45 : 195, b = armed ? 45 : 70;
-        drawBox(vc, mat, norm, -0.03F, 0.185F, -0.03F, 0.03F, 0.198F, 0.03F, r, g, b, 0x00F000F0);
+    /** 反坦克地雷：双层八边形（下方军绿，上方红）。 */
+    private static void renderAntiTankMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light) {
+        drawOctagonPrism(vc, mat, norm, 0.35F, 0.0F, 0.105F, 62, 84, 48, light);
+        drawOctagonPrism(vc, mat, norm, 0.22F, 0.105F, 0.175F, 198, 42, 38, light);
     }
 
-    private static void renderStandardMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light, boolean armed) {
-        drawBox(vc, mat, norm, -0.20F, 0.0F, -0.20F, 0.20F, 0.10F, 0.20F, 64, 78, 52, light);
-        drawBox(vc, mat, norm, -0.13F, 0.10F, -0.13F, 0.13F, 0.135F, 0.13F, 48, 52, 46, light);
-        int r = armed ? 225 : 65, g = armed ? 50 : 190, b = armed ? 45 : 70;
-        drawBox(vc, mat, norm, -0.025F, 0.135F, -0.025F, 0.025F, 0.148F, 0.025F, r, g, b, 0x00F000F0);
+    /** 标准地雷：2 个叠加方块（下方军绿，上方暗红）。 */
+    private static void renderStandardMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light) {
+        drawBox(vc, mat, norm, -0.22F, 0.0F, -0.22F, 0.22F, 0.085F, 0.22F, 62, 82, 48, light);
+        drawBox(vc, mat, norm, -0.14F, 0.085F, -0.14F, 0.14F, 0.145F, 0.14F, 134, 30, 30, light);
     }
 
-    private static void renderBouncingMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light, boolean armed) {
-        // S-Mine 圆柱体罐身
-        drawBox(vc, mat, norm, -0.16F, 0.0F, -0.16F, 0.16F, 0.18F, 0.16F, 76, 84, 62, light);
-        // 顶盖颈部
-        drawBox(vc, mat, norm, -0.055F, 0.18F, -0.055F, 0.055F, 0.215F, 0.055F, 95, 100, 90, light);
-        // 标志性三叉金属触角（埋土后露出地面）
-        drawBox(vc, mat, norm, -0.015F, 0.215F, -0.015F, 0.015F, 0.265F, 0.015F, 145, 150, 145, light);
-        drawBox(vc, mat, norm, -0.075F, 0.215F, -0.012F, -0.045F, 0.255F, 0.012F, 138, 142, 138, light);
-        drawBox(vc, mat, norm, 0.045F, 0.215F, -0.012F, 0.075F, 0.255F, 0.012F, 138, 142, 138, light);
-        drawBox(vc, mat, norm, -0.012F, 0.215F, 0.045F, 0.012F, 0.255F, 0.075F, 138, 142, 138, light);
+    /** 跳雷（参考经典 S-Mine 造型）：竖直深橄榄绿罐体 + 上下灰钢环 + 暗灰顶盖 + 顶部三叉金属触发角。 */
+    private static void renderBouncingMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light) {
+        // 底部深灰底座
+        drawBox(vc, mat, norm, -0.115F, 0.0F, -0.115F, 0.115F, 0.025F, 0.115F, 34, 38, 36, light);
+        // 下部灰钢箍环
+        drawBox(vc, mat, norm, -0.12F, 0.025F, -0.12F, 0.12F, 0.06F, 0.12F, 70, 76, 82, light);
+        // 主体深橄榄绿弹体
+        drawBox(vc, mat, norm, -0.12F, 0.06F, -0.12F, 0.12F, 0.225F, 0.12F, 48, 56, 36, light);
+        // 上部灰钢箍环
+        drawBox(vc, mat, norm, -0.12F, 0.225F, -0.12F, 0.12F, 0.265F, 0.12F, 88, 98, 106, light);
+        // 顶部暗灰八角压盖
+        drawOctagonPrism(vc, mat, norm, 0.145F, 0.265F, 0.30F, 54, 54, 62, light);
+        // 中央引信杆
+        drawBox(vc, mat, norm, -0.022F, 0.30F, -0.022F, 0.022F, 0.345F, 0.022F, 40, 40, 46, light);
+
+        // 标志性阶梯状三叉金属触发角（3 方向外展上翘）
+        // 左叉 (-X)
+        drawBox(vc, mat, norm, -0.070F, 0.335F, -0.018F, -0.022F, 0.385F, 0.018F, 52, 52, 60, light);
+        drawBox(vc, mat, norm, -0.105F, 0.370F, -0.018F, -0.065F, 0.435F, 0.018F, 58, 58, 66, light);
+        // 右叉 (+X)
+        drawBox(vc, mat, norm, 0.022F, 0.335F, -0.018F, 0.070F, 0.385F, 0.018F, 52, 52, 60, light);
+        drawBox(vc, mat, norm, 0.065F, 0.370F, -0.018F, 0.105F, 0.435F, 0.018F, 58, 58, 66, light);
+        // 后叉 (+Z)
+        drawBox(vc, mat, norm, -0.018F, 0.335F, 0.022F, 0.018F, 0.385F, 0.070F, 52, 52, 60, light);
+        drawBox(vc, mat, norm, -0.018F, 0.370F, 0.065F, 0.018F, 0.435F, 0.105F, 58, 58, 66, light);
     }
 
-    private static void renderCryoMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light, boolean armed) {
-        // 寒霜钢壳
-        drawBox(vc, mat, norm, -0.22F, 0.0F, -0.22F, 0.22F, 0.11F, 0.22F, 48, 88, 128, light);
-        drawBox(vc, mat, norm, -0.16F, 0.11F, -0.16F, 0.16F, 0.145F, 0.16F, 185, 224, 245, light);
-        // 发光极寒核心
-        int glow = 0x00F000F0;
-        drawBox(vc, mat, norm, -0.08F, 0.145F, -0.08F, 0.08F, 0.168F, 0.08F,
-                armed ? 90 : 120, armed ? 235 : 210, 255, glow);
+    /** 冰冻地雷：双层八边形（下方深寒钢蓝，上方冰晶浅蓝）。 */
+    private static void renderCryoMine(VertexConsumer vc, Matrix4f mat, Matrix3f norm, int light) {
+        drawOctagonPrism(vc, mat, norm, 0.25F, 0.0F, 0.095F, 46, 86, 128, light);
+        drawOctagonPrism(vc, mat, norm, 0.165F, 0.095F, 0.155F, 146, 222, 248, light);
+    }
+
+    /**
+     * 绘制标准八边形棱柱（8 个侧面 + 顶面 + 底面）。
+     */
+    private static void drawOctagonPrism(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
+                                         float radius, float y0, float y1,
+                                         int r, int g, int b, int light) {
+        // 8 个侧面
+        for (int i = 0; i < 8; i++) {
+            int next = (i + 1) & 7;
+            float x0 = OCT_COS[i] * radius;
+            float z0 = OCT_SIN[i] * radius;
+            float x1 = OCT_COS[next] * radius;
+            float z1 = OCT_SIN[next] * radius;
+
+            float nx = (OCT_COS[i] + OCT_COS[next]) * 0.5F;
+            float nz = (OCT_SIN[i] + OCT_SIN[next]) * 0.5F;
+            float nLen = (float) Math.sqrt(nx * nx + nz * nz);
+            if (nLen > 1e-4F) {
+                nx /= nLen;
+                nz /= nLen;
+            }
+            float shade = 0.78F + 0.14F * ((nx + nz) * 0.5F + 0.5F);
+            int sr = (int) (r * shade);
+            int sg = (int) (g * shade);
+            int sb = (int) (b * shade);
+
+            quad(vc, mat, norm,
+                    x1, y1, z1,
+                    x1, y0, z1,
+                    x0, y0, z0,
+                    x0, y1, z0,
+                    nx, 0.0F, nz, sr, sg, sb, light);
+        }
+
+        // 顶面与底面（拆分为 4 个退化四边形扇片）
+        int br = (int) (r * 0.65F);
+        int bg = (int) (g * 0.65F);
+        int bb = (int) (b * 0.65F);
+        for (int i = 0; i < 8; i += 2) {
+            int i1 = (i + 1) & 7;
+            int i2 = (i + 2) & 7;
+            // Top (+Y)
+            quad(vc, mat, norm,
+                    0.0F, y1, 0.0F,
+                    OCT_COS[i2] * radius, y1, OCT_SIN[i2] * radius,
+                    OCT_COS[i1] * radius, y1, OCT_SIN[i1] * radius,
+                    OCT_COS[i] * radius, y1, OCT_SIN[i] * radius,
+                    0.0F, 1.0F, 0.0F, r, g, b, light);
+            // Bottom (-Y)
+            quad(vc, mat, norm,
+                    0.0F, y0, 0.0F,
+                    OCT_COS[i] * radius, y0, OCT_SIN[i] * radius,
+                    OCT_COS[i1] * radius, y0, OCT_SIN[i1] * radius,
+                    OCT_COS[i2] * radius, y0, OCT_SIN[i2] * radius,
+                    0.0F, -1.0F, 0.0F, br, bg, bb, light);
+        }
     }
 
     private static void drawBox(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
@@ -117,15 +188,15 @@ public class LandmineRenderer extends EntityRenderer<AbstractLandmineEntity> {
         // Top
         quad(vc, mat, norm, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0, r, g, b, light);
         // Bottom
-        quad(vc, mat, norm, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0, -1, 0, (int)(r*0.65f), (int)(g*0.65f), (int)(b*0.65f), light);
+        quad(vc, mat, norm, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0, -1, 0, (int) (r * 0.65f), (int) (g * 0.65f), (int) (b * 0.65f), light);
         // North (-Z)
-        quad(vc, mat, norm, x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0, 0, 0, -1, (int)(r*0.82f), (int)(g*0.82f), (int)(b*0.82f), light);
+        quad(vc, mat, norm, x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0, 0, 0, -1, (int) (r * 0.82f), (int) (g * 0.82f), (int) (b * 0.82f), light);
         // South (+Z)
-        quad(vc, mat, norm, x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1, 0, 0, 1, (int)(r*0.88f), (int)(g*0.88f), (int)(b*0.88f), light);
+        quad(vc, mat, norm, x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1, 0, 0, 1, (int) (r * 0.88f), (int) (g * 0.88f), (int) (b * 0.88f), light);
         // West (-X)
-        quad(vc, mat, norm, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, -1, 0, 0, (int)(r*0.76f), (int)(g*0.76f), (int)(b*0.76f), light);
+        quad(vc, mat, norm, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, -1, 0, 0, (int) (r * 0.76f), (int) (g * 0.76f), (int) (b * 0.76f), light);
         // East (+X)
-        quad(vc, mat, norm, x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0, 1, 0, 0, (int)(r*0.92f), (int)(g*0.92f), (int)(b*0.92f), light);
+        quad(vc, mat, norm, x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0, 1, 0, 0, (int) (r * 0.92f), (int) (g * 0.92f), (int) (b * 0.92f), light);
     }
 
     private static void quad(VertexConsumer vc, Matrix4f mat, Matrix3f norm,

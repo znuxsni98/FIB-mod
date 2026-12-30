@@ -215,6 +215,19 @@ public class ModEntities {
                             .build("cryo_mine")
             );
 
+    /** 冰冻炸弹实体（原尺寸 1:1 渲染，支持密码定时与密码解除）。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.CryoBombEntity>> CRYO_BOMB =
+            ENTITIES.register("cryo_bomb", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.CryoBombEntity>of(
+                                    com.fib.fib.init.entity.custom.CryoBombEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.85F, 0.85F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .fireImmune()
+                            .build("cryo_bomb")
+            );
+
     /** 绊线锚点实体。 */
     public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.TripwireAnchorEntity>> TRIPWIRE_ANCHOR =
             ENTITIES.register("tripwire_anchor", () ->

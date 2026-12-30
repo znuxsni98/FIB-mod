@@ -15,7 +15,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * 绊线锚点与连线渲染器：绘制金属岩钉，并在配对的两个锚点之间拉出细钢丝绊线。
+ * 绊线锚点与连线渲染器：绘制金属岩钉，并在配对的两个锚点之间拉出黑灰色细绊线。
  */
 public class TripwireAnchorRenderer extends EntityRenderer<TripwireAnchorEntity> {
 
@@ -46,9 +46,9 @@ public class TripwireAnchorRenderer extends EntityRenderer<TripwireAnchorEntity>
         // 1. 渲染锚点金属钉
         VertexConsumer solid = buffer.getBuffer(RenderType.entitySolid(WHITE_TEX));
         float s = 0.055F;
-        drawCube(solid, mat, norm, -s, -s, -s, s, s, s, 95, 102, 110, packedLight);
+        drawCube(solid, mat, norm, -s, -s, -s, s, s, s, 68, 72, 78, packedLight);
 
-        // 2. 若为主锚点且已配对，绘制绷紧的细绊线
+        // 2. 若为主锚点且已配对，绘制绷紧的黑灰色细绊线
         if (entity.hasPartner() && entity.isPrimaryRenderer()) {
             Vec3 partner = entity.getPartnerPos();
             float dx = (float) (partner.x - entity.getX());
@@ -62,11 +62,11 @@ public class TripwireAnchorRenderer extends EntityRenderer<TripwireAnchorEntity>
             float nz = len > 1e-4F ? dz / len : 0.0F;
 
             line.vertex(mat, 0.0F, 0.0F, 0.0F)
-                    .color(190, 196, 204, 215)
+                    .color(42, 45, 48, 240)
                     .normal(norm, nx, ny, nz)
                     .endVertex();
             line.vertex(mat, dx, dy, dz)
-                    .color(190, 196, 204, 215)
+                    .color(42, 45, 48, 240)
                     .normal(norm, nx, ny, nz)
                     .endVertex();
         }

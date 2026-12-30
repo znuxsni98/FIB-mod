@@ -9,7 +9,18 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import com.fib.fib.init.effect.ModEffects;
+import com.fib.fib.init.entity.custom.CryoShrapnelEntity;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.event.TickEvent;
@@ -58,6 +69,19 @@ public final class CryoBombColdZoneManager {
 
     /** 运行时内存镜像（按维度索引），供客户端/服务端快速查询而无需反复查 SavedData。 */
     private static final Map<ResourceKey<Level>, List<ColdZone>> ACTIVE_ZONES = new ConcurrentHashMap<>();
+    /** 爆后 0~3 秒内的极寒冲击波与二次破片脉冲（确保瞬间冰冻与破片杀伤体感明显）。 */
+    private static final Map<ResourceKey<Level>, List<ShockwaveBurst>> ACTIVE_SHOCKWAVES = new ConcurrentHashMap<>();
+
+    private static final class ShockwaveBurst {
+        final Vec3 center;
+        final long startTick;
+        int pulsesFired = 0;
+
+        ShockwaveBurst(Vec3 center, long startTick) {
+            this.center = center;
+            this.startTick = startTick;
+        }
+    }
 
     private static volatile boolean lsoProxyAttempted = false;
     private static volatile boolean lsoProxyInstalled = false;
@@ -180,6 +204,76 @@ public final class CryoBombColdZoneManager {
     /**
      * 在指定位置登记一个冰冻炸弹环境低温场。
      */
+    /**
+     * 登记 0~3 秒爆后极寒冲击波序列（分别在 +0.7s / +1.6s / +2.6s 触发碎冰冲击伤害与二次破片）。
+     */
+    public static void registerShockwave(ServerLevel level, Vec3 center) {
+        ACTIVE_SHOCKWAVES.computeIfAbsent(level.dimension(), k -> new CopyOnWriteArrayList<>())
+                .add(new ShockwaveBurst(center, level.getGameTime()));
+    }
+
+    private static void tickShockwaves(ServerLevel sl, long now) {
+        List<ShockwaveBurst> bursts = ACTIVE_SHOCKWAVES.get(sl.dimension());
+        if (bursts == null || bursts.isEmpty()) return;
+
+        int[] pulseDelays = new int[]{14, 32, 52};
+        for (ShockwaveBurst burst : bursts) {
+            long elapsed = now - burst.startTick;
+            while (burst.pulsesFired < pulseDelays.length && elapsed >= pulseDelays[burst.pulsesFired]) {
+                int idx = burst.pulsesFired;
+                burst.pulsesFired++;
+                fireShockwavePulse(sl, burst.center, idx);
+            }
+        }
+        bursts.removeIf(b -> b.pulsesFired >= pulseDelays.length);
+    }
+
+    private static void fireShockwavePulse(ServerLevel level, Vec3 center, int pulseIndex) {
+        AABB box = new AABB(center, center).inflate(24.0D);
+        List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
+        for (LivingEntity entity : entities) {
+            double dist = entity.position().distanceTo(center);
+            if (dist > 24.0D) continue;
+            float dmg = dist <= 8.0D ? 10.0F : (dist <= 16.0D ? 6.0F : 3.0F);
+            entity.invulnerableTime = 0;
+            boolean hurt = entity.hurt(level.damageSources().freeze(), dmg);
+            if (!hurt && entity.isAlive()) {
+                entity.invulnerableTime = 0;
+                entity.hurt(level.damageSources().magic(), dmg);
+            }
+            entity.setTicksFrozen(Math.min(entity.getTicksRequiredToFreeze() + 450, entity.getTicksFrozen() + 120));
+            entity.addEffect(new MobEffectInstance(ModEffects.FREEZING.get(), 180, dist <= 8.0D ? 2 : 1));
+            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, dist <= 8.0D ? 2 : 1));
+            SporeColdManager.applyCryoRocketFrostbite(entity);
+        }
+
+        // 第 1 次脉冲（+0.7s）追加一轮 12 枚二次极寒破片
+        if (pulseIndex == 0) {
+            RandomSource rand = level.getRandom();
+            for (int i = 0; i < 12; i++) {
+                double yaw = (Math.PI * 2.0D * i) / 12.0D + (rand.nextDouble() - 0.5D) * 0.22D;
+                double pitch = 0.06D + rand.nextDouble() * 0.26D;
+                double speed = 1.35D + rand.nextDouble() * 0.35D;
+                double vx = Math.cos(yaw) * Math.cos(pitch);
+                double vy = Math.sin(pitch);
+                double vz = Math.sin(yaw) * Math.cos(pitch);
+                CryoShrapnelEntity shard = new CryoShrapnelEntity(
+                        level, center.x + vx * 0.8D, center.y + 0.6D + vy * 0.35D, center.z + vz * 0.8D);
+                shard.setDeltaMovement(vx * speed, vy * speed, vz * speed);
+                level.addFreshEntity(shard);
+            }
+        }
+
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.PLAYER_HURT_FREEZE, SoundSource.BLOCKS, 2.4F, 0.75F + pulseIndex * 0.12F);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 2.0F, 0.85F + pulseIndex * 0.1F);
+        level.sendParticles(ParticleTypes.SNOWFLAKE,
+                center.x, center.y + 0.8D, center.z, 90, 5.0D + pulseIndex * 2.5D, 2.5D, 5.0D + pulseIndex * 2.5D, 0.18D);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()),
+                center.x, center.y + 0.8D, center.z, 45, 4.0D + pulseIndex * 2.0D, 2.0D, 4.0D + pulseIndex * 2.0D, 0.15D);
+    }
+
     public static void registerZone(ServerLevel level, BlockPos center, int durationTicks) {
         installLsoProxy();
         long now = level.getGameTime();
@@ -322,6 +416,7 @@ public final class CryoBombColdZoneManager {
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel sl)) return;
         long now = sl.getGameTime();
+        tickShockwaves(sl, now);
         List<ColdZone> zones = ACTIVE_ZONES.get(sl.dimension());
         if (zones == null || zones.isEmpty()) return;
 
@@ -356,11 +451,13 @@ public final class CryoBombColdZoneManager {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel sl) {
             ACTIVE_ZONES.remove(sl.dimension());
+            ACTIVE_SHOCKWAVES.remove(sl.dimension());
         }
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         ACTIVE_ZONES.clear();
+        ACTIVE_SHOCKWAVES.clear();
     }
 }

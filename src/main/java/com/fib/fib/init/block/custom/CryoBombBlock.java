@@ -94,7 +94,7 @@ public class CryoBombBlock extends BaseEntityBlock {
         }
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof CryoBombBlockEntity bomb && player instanceof ServerPlayer serverPlayer) {
-            NetworkHooks.openScreen(serverPlayer, bomb, pos);
+            NetworkHooks.openScreen(serverPlayer, bomb, buf -> { buf.writeVarInt(-1); buf.writeBlockPos(pos); });
         }
         return InteractionResult.CONSUME;
     }

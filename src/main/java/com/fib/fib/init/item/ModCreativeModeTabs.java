@@ -125,7 +125,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.THERMAL_INCUBATOR.get());
                         pOutput.accept(ModBlocks.GENE_SYNTHESIZER.get());
                         pOutput.accept(ModBlocks.BIO_CLONING_VAT.get());
-                        pOutput.accept(ModBlocks.CRYO_BOMB.get());
+                        pOutput.accept(ModItems.CRYO_BOMB.get());
 
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.FREEZING.get()));
                         pOutput.accept(PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.LONG_FREEZING.get()));

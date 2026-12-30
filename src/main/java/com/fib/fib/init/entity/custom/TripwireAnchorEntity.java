@@ -337,6 +337,9 @@ public class TripwireAnchorEntity extends ThrowableProjectile {
         for (AbstractLandmineEntity mine : level.getEntitiesOfClass(AbstractLandmineEntity.class, near, Entity::isAlive)) {
             mine.triggerDetonation();
         }
+        for (CryoBombEntity cryo : level.getEntitiesOfClass(CryoBombEntity.class, near.inflate(0.5D), Entity::isAlive)) {
+            cryo.detonateNow();
+        }
 
         // 2. 对附着方块执行原版红石充能 / 引爆连接的炸弹方块
         if (attachedBlockPos != null) {
