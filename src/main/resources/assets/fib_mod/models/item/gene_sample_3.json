@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "fib_mod:item/dna_tube_bg",
+    "layer1": "fib_mod:item/dna_strand_a_3",
+    "layer2": "fib_mod:item/dna_strand_b_3",
+    "layer3": "fib_mod:item/dna_rungs_3"
+  }
+}

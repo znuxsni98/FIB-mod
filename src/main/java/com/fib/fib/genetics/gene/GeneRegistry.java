@@ -85,21 +85,30 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
             return result;
         }
 
-        // 1. 优先根据物种特征匹配主题基因
+        // 1. 优先根据物种特征匹配主题基因（原版全生态 + 模组生物可复用基因池）
         List<ResourceLocation> themed = getThemedGenes(sourceEntityId);
         if (!themed.isEmpty()) {
             ResourceLocation pick = themed.get(random.nextInt(themed.size()));
             if (GENES.containsKey(pick)) {
                 result.add(pick);
             }
+            // 同物种有 35% 概率额外带出第二条复用主题基因
+            if (themed.size() > 1 && random.nextFloat() < 0.35F) {
+                ResourceLocation pick2 = themed.get(random.nextInt(themed.size()));
+                if (GENES.containsKey(pick2) && !result.contains(pick2)) {
+                    result.add(pick2);
+                }
+            }
         }
 
-        // 2. 补充随机正面或共生基因（避免重复）
-        if (result.isEmpty() || random.nextFloat() < 0.45F) {
+        // 2. 补充随机正面或共生基因（避免重复，原型基因·达尔文不通过普通随机池直接白给）
+        if (result.isEmpty() || (result.size() < 2 && random.nextFloat() < 0.45F)) {
             List<GeneDefinition> candidates = new ArrayList<>();
+            ResourceLocation darwinId = id("archetype_darwin");
             for (GeneDefinition def : GENES.values()) {
                 if ((def.getKind() == GeneKind.POSITIVE || def.getKind() == GeneKind.SYMBIOTIC)
                         && def.getHostFilter() != GeneHostFilter.NON_PLAYER_ONLY
+                        && !def.getId().equals(darwinId)
                         && !result.contains(def.getId())) {
                     candidates.add(def);
                 }
@@ -123,40 +132,104 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
         return result;
     }
 
+    /**
+     * 原版生物与模组生物的主题基因池（多物种可复用基础基因，同时赋予独特核心基因）。
+     */
     private static List<ResourceLocation> getThemedGenes(@Nullable String entityId) {
         if (entityId == null || entityId.isEmpty()) {
             return Collections.emptyList();
         }
         String lower = entityId.toLowerCase();
         List<ResourceLocation> pool = new ArrayList<>();
+
         if (lower.contains("spore") || lower.contains("fungal")) {
             pool.add(id("spore_regeneration"));
             pool.add(id("chitin_carapace"));
             pool.add(id("venom_spit"));
-        } else if (lower.contains("iron_golem") || lower.contains("ravager")) {
+        } else if (lower.contains("warden")) {
+            pool.add(id("warden_resonance"));
+            pool.add(id("titan_muscle"));
+            pool.add(id("archetype_darwin"));
+        } else if (lower.contains("wither_skeleton") || lower.contains("wither")) {
+            pool.add(id("wither_blood"));
+            pool.add(id("iron_poise"));
+            if (lower.endsWith(":wither") || lower.equals("wither")) {
+                pool.add(id("archetype_darwin"));
+            }
+        } else if (lower.contains("ender_dragon")) {
+            pool.add(id("archetype_darwin"));
+            pool.add(id("ender_blink"));
+            pool.add(id("titan_muscle"));
+        } else if (lower.contains("iron_golem") || lower.contains("ravager") || lower.contains("piglin_brute")) {
+            pool.add(id("iron_bulwark"));
             pool.add(id("titan_muscle"));
             pool.add(id("iron_poise"));
             pool.add(id("thick_hide"));
+        } else if (lower.contains("cat") || lower.contains("ocelot") || lower.contains("fox")) {
+            pool.add(id("feline_agility"));
+            pool.add(id("swift_step"));
+            pool.add(id("night_vision"));
+        } else if (lower.contains("wolf")) {
+            pool.add(id("canine_pack"));
+            pool.add(id("predator_fangs"));
+            pool.add(id("swift_step"));
+        } else if (lower.contains("blaze") || lower.contains("magma_cube") || lower.contains("strider") || lower.contains("ghast")) {
+            pool.add(id("blaze_core"));
+            pool.add(id("vital_surge"));
+        } else if (lower.contains("slime") || lower.contains("frog") || lower.contains("rabbit")) {
+            pool.add(id("slime_elasticity"));
+            pool.add(id("swift_step"));
+        } else if (lower.contains("phantom") || lower.contains("bat") || lower.contains("parrot")) {
+            pool.add(id("phantom_glider"));
+            pool.add(id("night_vision"));
+            pool.add(id("feline_agility"));
+        } else if (lower.contains("turtle") || lower.contains("shulker")) {
+            pool.add(id("turtle_shell"));
+            pool.add(id("thick_hide"));
+            pool.add(id("aquatic_gills"));
+        } else if (lower.contains("axolotl")) {
+            pool.add(id("axolotl_mend"));
+            pool.add(id("aquatic_gills"));
+            pool.add(id("vital_surge"));
+        } else if (lower.contains("guardian")) {
+            pool.add(id("guardian_thorns"));
+            pool.add(id("aquatic_gills"));
+            pool.add(id("thick_hide"));
+        } else if (lower.contains("creeper")) {
+            pool.add(id("creeper_volatile"));
+            pool.add(id("swift_step"));
+        } else if (lower.contains("bee")) {
+            pool.add(id("bee_pollen"));
+            pool.add(id("venom_spit"));
+        } else if (lower.contains("villager") || lower.contains("witch") || lower.contains("evoker") || lower.contains("vindicator") || lower.contains("pillager")) {
+            pool.add(id("villager_intellect"));
+            pool.add(id("vital_surge"));
+        } else if (lower.contains("goat") || lower.contains("horse") || lower.contains("hoglin") || lower.contains("zoglin") || lower.contains("cow") || lower.contains("pig")) {
+            pool.add(id("goat_charge"));
+            pool.add(id("thick_hide"));
+            pool.add(id("titan_muscle"));
+        } else if (lower.contains("glow_squid") || lower.contains("allay")) {
+            pool.add(id("glow_bioluminescence"));
+            pool.add(id("aquatic_gills"));
+            pool.add(id("night_vision"));
         } else if (lower.contains("spider")) {
             pool.add(id("arachnid_reflex"));
             pool.add(id("venom_spit"));
             pool.add(id("night_vision"));
-        } else if (lower.contains("enderman")) {
+        } else if (lower.contains("enderman") || lower.contains("endermite")) {
             pool.add(id("ender_blink"));
             pool.add(id("swift_step"));
-        } else if (lower.contains("polar") || lower.contains("stray") || lower.contains("cryo")) {
+        } else if (lower.contains("polar") || lower.contains("stray") || lower.contains("cryo") || lower.contains("snow_golem")) {
             pool.add(id("cryo_blood"));
             pool.add(id("thick_hide"));
-        } else if (lower.contains("zombie") || lower.contains("husk") || lower.contains("drowned")) {
+        } else if (lower.contains("zombie") || lower.contains("husk") || lower.contains("drowned") || lower.contains("skeleton")) {
             pool.add(id("predator_fangs"));
             pool.add(id("vital_surge"));
             pool.add(id("aquatic_gills"));
-        } else if (lower.contains("dolphin") || lower.contains("guardian") || lower.contains("squid")) {
+        } else if (lower.contains("dolphin") || lower.contains("squid") || lower.contains("cod") || lower.contains("salmon") || lower.contains("pufferfish")) {
             pool.add(id("aquatic_gills"));
             pool.add(id("swift_step"));
-        } else if (lower.contains("bat") || lower.contains("cat") || lower.contains("phantom")) {
-            pool.add(id("night_vision"));
-            pool.add(id("swift_step"));
+            pool.add(id("axolotl_mend"));
         }
         return pool;
     }

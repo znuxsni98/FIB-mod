@@ -1,0 +1,25 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "low",
+  "allowed_entities": "all",
+  "fragment_tag": "aquatic",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 4.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 3.0,
+      "operation": "addition"
+    }
+  ],
+  "potion_effects": [
+    {
+      "effect": "minecraft:water_breathing",
+      "amplifier": 0
+    }
+  ]
+}

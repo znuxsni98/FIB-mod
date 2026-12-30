@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 挂载在 {@link net.minecraft.world.entity.LivingEntity} 上的基因工程 Capability 接口。
@@ -53,6 +54,14 @@ public interface IGeneData {
     int getSkillCooldown();
 
     void setSkillCooldown(int ticks);
+
+    Map<String, Integer> getDarwinAdaptations();
+
+    int getDarwinHits(String damageKey);
+
+    int recordDarwinHit(String damageKey);
+
+    void clearDarwinAdaptations();
 
     CompoundTag serializeNBT();
 

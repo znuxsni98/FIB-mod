@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 3,
+  "temp_mode": "high",
+  "allowed_entities": "all",
+  "fragment_tag": "thermal",
+  "fire_damage_multiplier": 0.0,
+  "potion_effects": [
+    {
+      "effect": "minecraft:fire_resistance",
+      "amplifier": 0
+    }
+  ]
+}

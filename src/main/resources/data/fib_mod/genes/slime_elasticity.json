@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "agility",
+  "potion_effects": [
+    {
+      "effect": "minecraft:jump_boost",
+      "amplifier": 1
+    }
+  ],
+  "incoming_damage_multiplier": 0.92
+}

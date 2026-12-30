@@ -1,0 +1,24 @@
+{
+  "kind": "positive",
+  "metabolism": 5,
+  "temp_mode": "high",
+  "allowed_entities": "all",
+  "fragment_tag": "apex",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 16.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 5.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.6,
+      "operation": "addition"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": 1,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "poison_on_melee": true,
+  "potion_effects": [
+    {
+      "effect": "minecraft:regeneration",
+      "amplifier": 0
+    }
+  ]
+}

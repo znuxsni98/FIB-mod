@@ -1,0 +1,19 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "agility",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_knockback",
+      "amount": 1.5,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.12,
+      "operation": "multiply_base"
+    }
+  ]
+}

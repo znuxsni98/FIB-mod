@@ -2,6 +2,7 @@ package com.fib.fib.mixin;
 
 import com.fib.fib.init.effect.FreezingMobEffect;
 import com.fib.fib.init.effect.ModEffects;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.init.effect.RadiationMobEffect;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -85,6 +86,45 @@ public abstract class LivingEntityMixin {
     @ModifyVariable(method = "setHealth", at = @At("HEAD"), argsOnly = true)
     private float fib$radiationClampSetHealth(float requestedHealth) {
         LivingEntity self = (LivingEntity) (Object) this;
-        return RadiationMobEffect.filterSetHealth(self, self.getHealth(), requestedHealth);
+        float filtered = RadiationMobEffect.filterSetHealth(self, self.getHealth(), requestedHealth);
+        return DarwinAdaptationHandler.filterSetHealth(self, self.getHealth(), filtered);
+    }
+
+    /**
+     * 原型基因·达尔文底层强免疫拦截：在 hurt() 入口阻断已免疫伤害（含 /kill 与无视无敌帧伤害），
+     * 并用 try/finally 标记合法 hurt 上下文，区分正常受击与外部模组绕过 hurt 直接 setHealth 注入。
+     */
+    @WrapMethod(method = "hurt")
+    private boolean fib$darwinWrapHurt(DamageSource source, float amount, Operation<Boolean> original) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (DarwinAdaptationHandler.shouldBlockHurt(self, source, amount)) {
+            return false;
+        }
+        DarwinAdaptationHandler.enterManagedHurt();
+        try {
+            return original.call(source, amount);
+        } finally {
+            DarwinAdaptationHandler.exitManagedHurt();
+        }
+    }
+
+    /**
+     * 原型基因·达尔文防死亡兜底：已免疫伤害源或 /kill 触发 die() 时阻止死亡并维持最低生命。
+     */
+    @WrapMethod(method = "die")
+    private void fib$darwinWrapDie(DamageSource source, Operation<Void> original) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (DarwinAdaptationHandler.shouldPreventDeath(self, source)) {
+            if (self.getHealth() <= 0.0F) {
+                DarwinAdaptationHandler.enterManagedHurt();
+                try {
+                    self.setHealth(Math.max(1.0F, self.getMaxHealth() * 0.25F));
+                } finally {
+                    DarwinAdaptationHandler.exitManagedHurt();
+                }
+            }
+            return;
+        }
+        original.call(source);
     }
 }

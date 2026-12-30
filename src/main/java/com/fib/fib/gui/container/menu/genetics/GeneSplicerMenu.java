@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.SlotItemHandler;
 
 /**
- * 基因剪辑台容器菜单。
+ * 基因剪辑台容器菜单（4 槽位：样本 A 主链 + 样本 B 供体链 + 双输出槽）。
  */
 public class GeneSplicerMenu extends AbstractContainerMenu {
 
@@ -39,14 +39,17 @@ public class GeneSplicerMenu extends AbstractContainerMenu {
         addPlayerHotbar(inv);
 
         var handler = this.blockEntity.getItemHandler();
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT, 44, 26));
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_1, 112, 26) {
+        // 左侧双输入槽（样本 A 主链、样本 B 供体链）
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT, 28, 26));
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT_B, 28, 62));
+        // 右侧双输出槽
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_1, 188, 26) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
             }
         });
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_2, 136, 26) {
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_2, 188, 62) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -62,6 +65,14 @@ public class GeneSplicerMenu extends AbstractContainerMenu {
     public int getMaxEnergy() { return Math.max(1, data.get(3) * 10); }
     public int getMode() { return data.get(4); }
 
+    public ItemStack getSampleA() {
+        return this.slots.get(36).getItem();
+    }
+
+    public ItemStack getSampleB() {
+        return this.slots.get(37).getItem();
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot sourceSlot = slots.get(index);
@@ -72,10 +83,10 @@ public class GeneSplicerMenu extends AbstractContainerMenu {
         ItemStack copy = sourceStack.copy();
 
         if (index < 36) {
-            if (!moveItemStackTo(sourceStack, 36, 37, false)) {
+            if (!moveItemStackTo(sourceStack, 36, 38, false)) {
                 return ItemStack.EMPTY;
             }
-        } else if (index < 39) {
+        } else if (index < 40) {
             if (!moveItemStackTo(sourceStack, 0, 36, false)) {
                 return ItemStack.EMPTY;
             }
@@ -101,14 +112,14 @@ public class GeneSplicerMenu extends AbstractContainerMenu {
     private void addPlayerInventory(Inventory inv) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(inv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                this.addSlot(new Slot(inv, col + row * 9 + 9, 28 + col * 18, 122 + row * 18));
             }
         }
     }
 
     private void addPlayerHotbar(Inventory inv) {
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(inv, col, 8 + col * 18, 142));
+            this.addSlot(new Slot(inv, col, 28 + col * 18, 180));
         }
     }
 }

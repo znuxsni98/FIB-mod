@@ -37,6 +37,7 @@ import java.util.List;
  * 基因注射器：
  * <ul>
  *   <li>副手持基因样本、主手持空注射器右键即可装填样本。</li>
+ *   <li>空注射器潜行右键可抽取自身血液样本（对生物潜行右键可抽取目标血液样本），放入科学家实验台即可检测基因强化数据。</li>
  *   <li>装填后右键给自己注射，或对生物右键给目标生物注射。</li>
  *   <li>注射后会变为“已污染”状态；未消毒重复注射将触发中毒与额外排异，对着水源或装水炼药锅右键可清洗消毒。</li>
  * </ul>
@@ -107,11 +108,19 @@ public class GeneSyringeItem extends Item {
             }
         }
 
-        // 2. 若未装填且另一只手持基因样本，则装填样本
+        // 2. 空注射器潜行右键：抽取玩家自身血液检测样本
+        if (!hasLoadedSample(syringe) && player.isShiftKeyDown()) {
+            if (!level.isClientSide) {
+                drawBloodSample(player, player, syringe);
+            }
+            return InteractionResultHolder.sidedSuccess(syringe, level.isClientSide);
+        }
+
+        // 3. 若未装填且另一只手持基因样本，则装填样本（血液样本不可直接当强化剂注射）
         if (!hasLoadedSample(syringe)) {
             InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             ItemStack other = player.getItemInHand(otherHand);
-            if (other.getItem() instanceof GeneSampleItem) {
+            if (other.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(other)) {
                 if (!level.isClientSide) {
                     loadSample(syringe, other);
                     if (!player.getAbilities().instabuild) {
@@ -127,7 +136,7 @@ public class GeneSyringeItem extends Item {
             return InteractionResultHolder.pass(syringe);
         }
 
-        // 3. 已装填：给自己注射
+        // 4. 已装填：给自己注射
         if (!level.isClientSide) {
             injectInto(player, player, syringe);
         }
@@ -137,6 +146,14 @@ public class GeneSyringeItem extends Item {
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
         if (!hasLoadedSample(stack)) {
+            // 空注射器潜行右键生物：抽取目标血液检测样本
+            if (player.isShiftKeyDown()) {
+                if (!player.level().isClientSide) {
+                    ItemStack realStack = player.getItemInHand(hand);
+                    drawBloodSample(player, target, realStack);
+                }
+                return InteractionResult.sidedSuccess(player.level().isClientSide);
+            }
             return InteractionResult.PASS;
         }
         if (!player.level().isClientSide) {
@@ -144,6 +161,21 @@ public class GeneSyringeItem extends Item {
             injectInto(player, target, realStack);
         }
         return InteractionResult.sidedSuccess(player.level().isClientSide);
+    }
+
+    private static void drawBloodSample(Player operator, LivingEntity target, ItemStack syringe) {
+        if (!operator.getAbilities().instabuild) {
+            target.hurt(operator.damageSources().generic(), target == operator ? 2.0F : 1.0F);
+        }
+        ItemStack bloodSample = GeneSampleItem.createBloodSample(target);
+        if (!operator.getInventory().add(bloodSample)) {
+            operator.drop(bloodSample, false);
+        }
+        setContaminated(syringe, true);
+        operator.level().playSound(null, target.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 0.8F, 0.9F);
+        operator.displayClientMessage(
+                Component.translatable("message.fib_mod.genetics.blood_drawn", target.getDisplayName())
+                        .withStyle(ChatFormatting.RED), true);
     }
 
     private static void injectInto(Player operator, LivingEntity target, ItemStack syringe) {
@@ -251,6 +283,8 @@ public class GeneSyringeItem extends Item {
         } else {
             tooltip.add(Component.translatable("tooltip.fib_mod.gene_syringe.empty")
                     .withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.fib_mod.gene_syringe.draw_blood_hint")
+                    .withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.ITALIC));
         }
     }
 }

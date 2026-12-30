@@ -1,8 +1,12 @@
 package com.fib.fib.init.item.custom.genetics;
 
+import com.fib.fib.genetics.capability.GeneData;
+import com.fib.fib.genetics.capability.GeneDataProvider;
+import com.fib.fib.genetics.capability.IGeneData;
+import com.fib.fib.genetics.client.DarwinTooltipHelper;
 import com.fib.fib.genetics.gene.GeneDefinition;
-import com.fib.fib.genetics.gene.GeneKind;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.init.item.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -12,17 +16,21 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 基因样本：承载待测序/已测序基因序列、纯度（0~100）与稳定度（0~100）。
+ * 基因样本：承载待测序/已测序基因序列、纯度（0~100）与稳定度（0~100），
+ * 亦支持作为玩家/生物血液检测样本放入科学家实验台（基因分析仪）查看体内完整基因强化数据。
  */
 public class GeneSampleItem extends Item {
 
@@ -31,6 +39,10 @@ public class GeneSampleItem extends Item {
     public static final String TAG_STABILITY = "Stability";
     public static final String TAG_IDENTIFIED = "Identified";
     public static final String TAG_SOURCE = "SourceEntity";
+
+    public static final String TAG_BLOOD_SAMPLE = "BloodSample";
+    public static final String TAG_BLOOD_OWNER = "BloodOwner";
+    public static final String TAG_BLOOD_DATA = "BloodGeneData";
 
     public GeneSampleItem(Properties properties) {
         super(properties);
@@ -47,6 +59,56 @@ public class GeneSampleItem extends Item {
             stack.getOrCreateTag().putString(TAG_SOURCE, sourceEntity);
         }
         return stack;
+    }
+
+    /**
+     * 抽取指定生物或玩家的血液检测样本，完整快照其当前基因槽位、排异值与达尔文适应进度。
+     */
+    public static ItemStack createBloodSample(LivingEntity entity) {
+        ItemStack stack = new ItemStack(ModItems.GENE_SAMPLE.get());
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putBoolean(TAG_BLOOD_SAMPLE, true);
+        tag.putString(TAG_BLOOD_OWNER, entity.getDisplayName().getString());
+        tag.putInt(TAG_PURITY, 100);
+        tag.putInt(TAG_STABILITY, 100);
+        tag.putBoolean(TAG_IDENTIFIED, true);
+
+        List<ResourceLocation> expressed = new ArrayList<>();
+        IGeneData data = GeneDataProvider.get(entity).orElse(null);
+        if (data != null) {
+            tag.put(TAG_BLOOD_DATA, data.saveNbt());
+            for (var slot : data.getSlots()) {
+                if (slot.getGeneId() != null) {
+                    expressed.add(slot.getGeneId());
+                }
+            }
+        }
+        setGenes(stack, expressed);
+        return stack;
+    }
+
+    public static boolean isBloodSample(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        return tag != null && tag.getBoolean(TAG_BLOOD_SAMPLE);
+    }
+
+    public static String getBloodOwnerName(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains(TAG_BLOOD_OWNER)) {
+            return tag.getString(TAG_BLOOD_OWNER);
+        }
+        return "Unknown";
+    }
+
+    @Nullable
+    public static GeneData getBloodGeneData(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.getBoolean(TAG_BLOOD_SAMPLE) || !tag.contains(TAG_BLOOD_DATA, Tag.TAG_COMPOUND)) {
+            return null;
+        }
+        GeneData data = new GeneData();
+        data.loadNbt(tag.getCompound(TAG_BLOOD_DATA));
+        return data;
     }
 
     public static List<ResourceLocation> getGenes(ItemStack stack) {
@@ -110,7 +172,34 @@ public class GeneSampleItem extends Item {
     }
 
     @Override
+    public Component getName(ItemStack stack) {
+        if (isBloodSample(stack)) {
+            return Component.translatable("item.fib_mod.gene_sample.blood", getBloodOwnerName(stack));
+        }
+        return super.getName(stack);
+    }
+
+    @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        if (isBloodSample(stack)) {
+            tooltip.add(Component.translatable("tooltip.fib_mod.gene_sample.blood_owner", getBloodOwnerName(stack))
+                    .withStyle(ChatFormatting.RED));
+            GeneData bloodData = getBloodGeneData(stack);
+            if (bloodData != null) {
+                tooltip.add(Component.translatable("tooltip.fib_mod.gene_sample.blood_summary",
+                                bloodData.getSlots().size(),
+                                IGeneData.MAX_SLOTS,
+                                String.format("%.1f", bloodData.getRejection()))
+                        .withStyle(ChatFormatting.AQUA));
+            }
+            tooltip.add(Component.translatable("tooltip.fib_mod.gene_sample.blood_hint")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            if (getGenes(stack).contains(DarwinAdaptationHandler.DARWIN_GENE_ID)) {
+                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> DarwinTooltipHelper.appendDarwinTooltip(tooltip));
+            }
+            return;
+        }
+
         int purity = getPurity(stack);
         int stability = getStability(stack);
         boolean identified = isIdentified(stack);
@@ -134,7 +223,11 @@ public class GeneSampleItem extends Item {
         }
 
         tooltip.add(Component.translatable("tooltip.fib_mod.gene_sample.genes_header").withStyle(ChatFormatting.GRAY));
+        boolean hasDarwin = false;
         for (ResourceLocation id : genes) {
+            if (DarwinAdaptationHandler.DARWIN_GENE_ID.equals(id)) {
+                hasDarwin = true;
+            }
             GeneDefinition def = GeneRegistry.get(id);
             if (def != null) {
                 ChatFormatting color = switch (def.getKind()) {
@@ -154,6 +247,10 @@ public class GeneSampleItem extends Item {
             } else {
                 tooltip.add(Component.literal("  " + id).withStyle(ChatFormatting.DARK_GRAY));
             }
+        }
+
+        if (hasDarwin) {
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> DarwinTooltipHelper.appendDarwinTooltip(tooltip));
         }
     }
 }

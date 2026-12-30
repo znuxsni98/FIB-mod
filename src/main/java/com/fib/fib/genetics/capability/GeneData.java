@@ -12,7 +12,9 @@ import net.minecraft.util.RandomSource;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * {@link IGeneData} 的默认实现，负责二倍体基因槽位、排异值与代谢预算的存储与序列化。
@@ -23,6 +25,7 @@ public class GeneData implements IGeneData {
     private float rejection = 0.0F;
     private int bonusMetabolism = 0;
     private int skillCooldown = 0;
+    private final Map<String, Integer> darwinAdaptations = new LinkedHashMap<>();
 
     @Override
     public List<GeneSlot> getSlots() {
@@ -166,6 +169,28 @@ public class GeneData implements IGeneData {
     }
 
     @Override
+    public Map<String, Integer> getDarwinAdaptations() {
+        return Collections.unmodifiableMap(darwinAdaptations);
+    }
+
+    @Override
+    public int getDarwinHits(String damageKey) {
+        return darwinAdaptations.getOrDefault(damageKey, 0);
+    }
+
+    @Override
+    public int recordDarwinHit(String damageKey) {
+        int next = darwinAdaptations.getOrDefault(damageKey, 0) + 1;
+        darwinAdaptations.put(damageKey, next);
+        return next;
+    }
+
+    @Override
+    public void clearDarwinAdaptations() {
+        darwinAdaptations.clear();
+    }
+
+    @Override
     public CompoundTag serializeNBT() {
         CompoundTag tag = new CompoundTag();
         ListTag list = new ListTag();
@@ -176,6 +201,13 @@ public class GeneData implements IGeneData {
         tag.putFloat("Rejection", rejection);
         tag.putInt("BonusMetabolism", bonusMetabolism);
         tag.putInt("SkillCooldown", skillCooldown);
+        if (!darwinAdaptations.isEmpty()) {
+            CompoundTag adaptTag = new CompoundTag();
+            for (Map.Entry<String, Integer> e : darwinAdaptations.entrySet()) {
+                adaptTag.putInt(e.getKey(), e.getValue());
+            }
+            tag.put("DarwinAdapt", adaptTag);
+        }
         return tag;
     }
 
@@ -192,6 +224,16 @@ public class GeneData implements IGeneData {
         this.rejection = Mth.clamp(tag.getFloat("Rejection"), 0.0F, 100.0F);
         this.bonusMetabolism = Math.max(0, tag.getInt("BonusMetabolism"));
         this.skillCooldown = Math.max(0, tag.getInt("SkillCooldown"));
+        this.darwinAdaptations.clear();
+        if (tag.contains("DarwinAdapt", Tag.TAG_COMPOUND)) {
+            CompoundTag adaptTag = tag.getCompound("DarwinAdapt");
+            for (String key : adaptTag.getAllKeys()) {
+                int hits = adaptTag.getInt(key);
+                if (hits > 0) {
+                    this.darwinAdaptations.put(key, hits);
+                }
+            }
+        }
     }
 
     @Override

@@ -1,0 +1,21 @@
+{
+  "kind": "positive",
+  "metabolism": 3,
+  "temp_mode": "low",
+  "allowed_entities": "all",
+  "fragment_tag": "aquatic",
+  "chill_attacker": true,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 4.0,
+      "operation": "addition"
+    }
+  ],
+  "potion_effects": [
+    {
+      "effect": "minecraft:conduit_power",
+      "amplifier": 0
+    }
+  ]
+}

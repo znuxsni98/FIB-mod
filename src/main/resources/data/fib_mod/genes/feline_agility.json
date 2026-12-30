@@ -1,0 +1,21 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "agility",
+  "scares_entity_tag": "creeper",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.14,
+      "operation": "multiply_base"
+    }
+  ],
+  "potion_effects": [
+    {
+      "effect": "minecraft:jump_boost",
+      "amplifier": 0
+    }
+  ]
+}

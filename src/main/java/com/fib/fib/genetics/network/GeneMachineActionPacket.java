@@ -13,30 +13,40 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * C2S：基因实验台机器按钮操作包（基因剪辑台剔除/拆解、基因测序仪蓝图刻录等）。
+ * C2S：基因实验台机器按钮与互动 DNA 节点操作包。
  */
 public class GeneMachineActionPacket {
 
     public static final int ACTION_SPLICER_PURGE = 0;
     public static final int ACTION_SPLICER_DISSECT = 1;
     public static final int ACTION_SEQUENCER_COPY = 2;
+    public static final int ACTION_SPLICER_CUT_NODE = 3;
+    public static final int ACTION_SPLICER_SPLICE_NODE = 4;
 
     private final BlockPos pos;
     private final int action;
+    private final int param;
 
     public GeneMachineActionPacket(BlockPos pos, int action) {
+        this(pos, action, 0);
+    }
+
+    public GeneMachineActionPacket(BlockPos pos, int action, int param) {
         this.pos = pos;
         this.action = action;
+        this.param = param;
     }
 
     public GeneMachineActionPacket(FriendlyByteBuf buf) {
         this.pos = buf.readBlockPos();
         this.action = buf.readVarInt();
+        this.param = buf.readVarInt();
     }
 
     public void toBytes(FriendlyByteBuf buf) {
         buf.writeBlockPos(pos);
         buf.writeVarInt(action);
+        buf.writeVarInt(param);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
@@ -57,10 +67,12 @@ public class GeneMachineActionPacket {
                         || !pos.equals(menu.blockEntity.getBlockPos())) {
                     return;
                 }
-                if (action == ACTION_SPLICER_PURGE) {
-                    splicer.setMode(GeneSplicerBlockEntity.MODE_PURGE);
-                } else if (action == ACTION_SPLICER_DISSECT) {
-                    splicer.setMode(GeneSplicerBlockEntity.MODE_DISSECT);
+                switch (action) {
+                    case ACTION_SPLICER_PURGE -> splicer.setMode(GeneSplicerBlockEntity.MODE_PURGE);
+                    case ACTION_SPLICER_DISSECT -> splicer.setMode(GeneSplicerBlockEntity.MODE_DISSECT);
+                    case ACTION_SPLICER_CUT_NODE -> splicer.cutGeneAt(param);
+                    case ACTION_SPLICER_SPLICE_NODE -> splicer.spliceGeneFromB(param);
+                    default -> {}
                 }
             } else if (be instanceof GeneSequencerBlockEntity sequencer && action == ACTION_SEQUENCER_COPY) {
                 if (!(player.containerMenu instanceof GeneSequencerMenu menu)

@@ -1,0 +1,14 @@
+{
+  "kind": "positive",
+  "metabolism": -2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "arcane",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.luck",
+      "amount": 2.0,
+      "operation": "addition"
+    }
+  ]
+}

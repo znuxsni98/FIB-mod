@@ -1,0 +1,19 @@
+{
+  "kind": "positive",
+  "metabolism": 3,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "carapace",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 6.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.45,
+      "operation": "addition"
+    }
+  ]
+}

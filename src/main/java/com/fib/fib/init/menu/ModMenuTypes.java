@@ -141,6 +141,13 @@ public class ModMenuTypes {
                     com.fib.fib.gui.container.menu.genetics.BioCloningVatMenu::new
             );
 
+    public static final RegistryObject<MenuType<com.fib.fib.gui.container.menu.genetics.ScientistLabMenu>>
+            SCIENTIST_LAB_MENU =
+            registerMenuType(
+                    "scientist_lab_menu",
+                    com.fib.fib.gui.container.menu.genetics.ScientistLabMenu::new
+            );
+
     //endregion
 
     /**

@@ -1,0 +1,15 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 2,
+  "temp_mode": "high",
+  "allowed_entities": "all",
+  "fragment_tag": "volatile",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 3.5,
+      "operation": "addition"
+    }
+  ],
+  "fire_damage_multiplier": 1.25
+}

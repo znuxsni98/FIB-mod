@@ -255,6 +255,16 @@ public class ModBlockEntities {
                     ).build(null)
             );
 
+    /** 科学家实验平台（基因检测分析仪）方块实体。 */
+    public static final RegistryObject<BlockEntityType<com.fib.fib.init.blockentity.genetics.ScientistLabBlockEntity>>
+            SCIENTIST_LAB_BE =
+            BLOCK_ENTITIES.register("scientist_lab_be", () ->
+                    BlockEntityType.Builder.of(
+                            com.fib.fib.init.blockentity.genetics.ScientistLabBlockEntity::new,
+                            ModBlocks.SCIENTISTS_EXPERIMENTAL_PLATFORM.get()
+                    ).build(null)
+            );
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

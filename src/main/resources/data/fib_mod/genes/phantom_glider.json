@@ -1,0 +1,18 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 2,
+  "temp_mode": "low",
+  "allowed_entities": "all",
+  "fragment_tag": "aerial",
+  "photophobia": true,
+  "potion_effects": [
+    {
+      "effect": "minecraft:slow_falling",
+      "amplifier": 0
+    },
+    {
+      "effect": "minecraft:night_vision",
+      "amplifier": 0
+    }
+  ]
+}

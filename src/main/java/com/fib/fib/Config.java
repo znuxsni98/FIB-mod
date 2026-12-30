@@ -30,6 +30,12 @@ public class Config {
     public static final ForgeConfigSpec.BooleanValue SPAWN_BLOCK_SPORE_MOB_SPAWN;
     public static final ForgeConfigSpec.IntValue SPAWN_SAFE_MOB_RADIUS_BLOCKS;
 
+    // ==================== 基因工程 · 原型基因·达尔文配置 ====================
+    public static final ForgeConfigSpec.ConfigValue<List<? extends Double>> DARWIN_ADAPTATION_CURVE;
+    public static final ForgeConfigSpec.BooleanValue DARWIN_BLOCK_KILL_COMMAND;
+    public static final ForgeConfigSpec.BooleanValue DARWIN_BLOCK_SET_HEALTH_INJECTION;
+    public static final ForgeConfigSpec.IntValue DARWIN_MAX_TRACKED_TYPES;
+
     static {
         BUILDER.push("IceMaker");
         ICE_MAKER_BASE_ENERGY_USAGE = BUILDER
@@ -67,6 +73,23 @@ public class Config {
         SPAWN_SAFE_MOB_RADIUS_BLOCKS = BUILDER
                 .comment("主世界出生点安全区拦截 spore:* 自然刷怪的水平半径（格）")
                 .defineInRange("spawnSafeMobRadiusBlocks", 200, 0, 1024);
+        BUILDER.pop();
+
+        BUILDER.push("GeneticsDarwin");
+        DARWIN_ADAPTATION_CURVE = BUILDER
+                .comment("原型基因·达尔文受到同种武器/伤害类型时的伤害倍率曲线（默认 [1.0, 0.8, 0.5, 0.2, 0.0]，即第5次起完全免疫）")
+                .defineList("adaptationCurve",
+                        List.of(1.0D, 0.8D, 0.5D, 0.2D, 0.0D),
+                        obj -> obj instanceof Number n && n.doubleValue() >= 0.0D && n.doubleValue() <= 1.0D);
+        DARWIN_BLOCK_KILL_COMMAND = BUILDER
+                .comment("达尔文基因是否同时适配并拦截 /kill、虚空与无视无敌帧的致死伤害")
+                .define("blockKillAndVoid", true);
+        DARWIN_BLOCK_SET_HEALTH_INJECTION = BUILDER
+                .comment("达尔文基因是否拦截外部模组绕过 hurt() 直接调用 setHealth() 强行扣血的注入")
+                .define("blockSetHealthInjection", true);
+        DARWIN_MAX_TRACKED_TYPES = BUILDER
+                .comment("单名生物最多同时记录的适应伤害类型上限")
+                .defineInRange("maxTrackedDamageTypes", 64, 8, 512);
         BUILDER.pop();
     }
 

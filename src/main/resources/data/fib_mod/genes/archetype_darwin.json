@@ -1,0 +1,19 @@
+{
+  "kind": "positive",
+  "metabolism": 4,
+  "temp_mode": "high",
+  "allowed_entities": "all",
+  "fragment_tag": "archetype",
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 6.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 2.0,
+      "operation": "addition"
+    }
+  ]
+}

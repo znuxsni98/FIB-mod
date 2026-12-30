@@ -30,6 +30,8 @@ dependencies {
     // Curios
     compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api")
     runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:5.14.1+1.20.1")
+    // Biomancy 血肉重铸 (1.20.1 Forge 2.8.19.0)
+    implementation fg.deobf("curse.maven:biomancy-492939:5886758")
     // PlayerAnimator (软依赖：方块精细交互动画)
     compileOnly fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20")
     runtimeOnly fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20")

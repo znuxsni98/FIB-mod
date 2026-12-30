@@ -1,0 +1,16 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 3,
+  "temp_mode": "high",
+  "allowed_entities": "all",
+  "fragment_tag": "necrotic",
+  "poison_on_melee": true,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 3.0,
+      "operation": "addition"
+    }
+  ],
+  "extra_hunger_drain": 0.15
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "positive",
+  "metabolism": 2,
+  "temp_mode": "low",
+  "allowed_entities": "all",
+  "fragment_tag": "aquatic",
+  "potion_effects": [
+    {
+      "effect": "minecraft:regeneration",
+      "amplifier": 0
+    },
+    {
+      "effect": "minecraft:dolphins_grace",
+      "amplifier": 0
+    }
+  ]
+}

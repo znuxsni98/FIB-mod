@@ -4,13 +4,12 @@ import com.fib.fib.genetics.network.GeneMachineActionPacket;
 import com.fib.fib.gui.container.menu.genetics.GeneSequencerMenu;
 import com.fib.fib.network.ModMessages;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * 基因测序仪暗色实验终端 GUI，附带“刻录蓝图”按钮。
+ * 基因测序仪淡蓝生物科技 GUI（旋转 DNA + 六边形槽位 + 自定义非原版蓝图刻录按钮）。
  */
 public class GeneSequencerScreen extends AbstractContainerScreen<GeneSequencerMenu> {
 
@@ -22,69 +21,48 @@ public class GeneSequencerScreen extends AbstractContainerScreen<GeneSequencerMe
     }
 
     @Override
-    protected void init() {
-        super.init();
-        addRenderableWidget(Button.builder(
-                        Component.translatable("gui.fib_mod.gene_sequencer.copy_blueprint"),
-                        b -> ModMessages.sendToServer(new GeneMachineActionPacket(
-                                menu.blockEntity.getBlockPos(),
-                                GeneMachineActionPacket.ACTION_SEQUENCER_COPY)))
-                .bounds(this.leftPos + 100, this.topPos + 52, 64, 16)
-                .build());
-    }
-
-    @Override
     protected void renderBg(GuiGraphics gg, float partialTick, int mouseX, int mouseY) {
         int x = this.leftPos;
         int y = this.topPos;
 
-        gg.fill(x, y, x + imageWidth, y + imageHeight, 0xFF161C24);
-        gg.renderOutline(x, y, imageWidth, imageHeight, 0xFF395066);
-        gg.fill(x + 2, y + 2, x + imageWidth - 2, y + 16, 0xFF1E2936);
+        GeneGuiRenderer.drawBioPanel(gg, x, y, imageWidth, imageHeight, 0xFF62C3FF);
+        GeneGuiRenderer.drawEnergyBar(gg, x + 10, y + 22, 10, 46, menu.getEnergy(), menu.getMaxEnergy());
 
-        // FE 能量槽
-        int eX = x + 12;
-        int eY = y + 20;
-        int eW = 12;
-        int eH = 48;
-        gg.fill(eX, eY, eX + eW, eY + eH, 0xFF0D1117);
-        gg.renderOutline(eX, eY, eW, eH, 0xFF395066);
-        int fillH = (int) ((long) menu.getEnergy() * (eH - 2) / menu.getMaxEnergy());
-        if (fillH > 0) {
-            gg.fill(eX + 1, eY + eH - 1 - fillH, eX + eW - 1, eY + eH - 1, 0xFF2ED573);
-        }
+        // 六边形测序与蓝图槽位
+        GeneGuiRenderer.drawHexSlot(gg, x + 44, y + 30, 0xFF56E1FF);
+        GeneGuiRenderer.drawHexSlot(gg, x + 102, y + 30, 0xFF62C3FF);
+        GeneGuiRenderer.drawHexSlot(gg, x + 140, y + 30, 0xFFFFD866);
 
-        // 槽位底框
-        drawSlotBox(gg, x + 44, y + 30);
-        drawSlotBox(gg, x + 102, y + 30);
-        drawSlotBox(gg, x + 140, y + 30);
+        // 旋转 DNA 扫描柱 + 测序进度条
+        float speed = menu.getProgress() > 0 ? 4.8F : 1.8F;
+        GeneGuiRenderer.drawRotatingDna(gg, x + 81, y + 20, 10, 32, speed, 0xFF62C3FF, 0xFF8CF5FF);
+        GeneGuiRenderer.drawProgressBar(gg, x + 66, y + 54, 30, 7, menu.getProgress(), menu.getMaxProgress(), 0xFF62C3FF);
 
-        // 进度条
-        int pX = x + 66;
-        int pY = y + 34;
-        int pW = 30;
-        int pH = 8;
-        gg.fill(pX, pY, pX + pW, pY + pH, 0xFF0D1117);
-        gg.renderOutline(pX, pY, pW, pH, 0xFF395066);
-        int progW = (int) ((long) menu.getProgress() * (pW - 2) / menu.getMaxProgress());
-        if (progW > 0) {
-            gg.fill(pX + 1, pY + 1, pX + 1 + progW, pY + pH - 1, 0xFF54A0FF);
-        }
+        // 自定义非原版“刻录蓝图”科技按钮
+        boolean hoverCopy = GeneGuiRenderer.isInside(mouseX, mouseY, x + 100, y + 53, 64, 15);
+        GeneGuiRenderer.drawSciFiButton(gg, this.font, x + 100, y + 53, 64, 15,
+                Component.translatable("gui.fib_mod.gene_sequencer.copy_blueprint"),
+                false, hoverCopy, 0xFF62C3FF);
 
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                drawSlotBox(gg, x + 8 + col * 18, y + 84 + row * 18);
-            }
+        GeneGuiRenderer.drawPlayerInventorySlots(gg, x + 8, y + 84, y + 142);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && GeneGuiRenderer.isInside((int) mouseX, (int) mouseY,
+                this.leftPos + 100, this.topPos + 53, 64, 15)) {
+            ModMessages.sendToServer(new GeneMachineActionPacket(
+                    menu.blockEntity.getBlockPos(),
+                    GeneMachineActionPacket.ACTION_SEQUENCER_COPY));
+            return true;
         }
-        for (int col = 0; col < 9; col++) {
-            drawSlotBox(gg, x + 8 + col * 18, y + 142);
-        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
-        gg.drawString(this.font, this.title, 8, 5, 0xFFE6F4FF, false);
-        gg.drawString(this.font, this.playerInventoryTitle, 8, this.inventoryLabelY, 0xFF9EB3C2, false);
+        gg.drawString(this.font, this.title, 8, 6, GeneGuiRenderer.COL_TEXT_TITLE, false);
+        gg.drawString(this.font, this.playerInventoryTitle, 8, this.inventoryLabelY, GeneGuiRenderer.COL_TEXT_SUB, false);
     }
 
     @Override
@@ -93,17 +71,10 @@ public class GeneSequencerScreen extends AbstractContainerScreen<GeneSequencerMe
         super.render(gg, mouseX, mouseY, partialTick);
         renderTooltip(gg, mouseX, mouseY);
 
-        int eX = this.leftPos + 12;
-        int eY = this.topPos + 20;
-        if (mouseX >= eX && mouseX <= eX + 12 && mouseY >= eY && mouseY <= eY + 48) {
+        if (GeneGuiRenderer.isInside(mouseX, mouseY, this.leftPos + 10, this.topPos + 22, 10, 46)) {
             gg.renderTooltip(this.font,
                     Component.literal(menu.getEnergy() + " / " + menu.getMaxEnergy() + " FE"),
                     mouseX, mouseY);
         }
-    }
-
-    private static void drawSlotBox(GuiGraphics gg, int sx, int sy) {
-        gg.fill(sx - 1, sy - 1, sx + 17, sy + 17, 0xFF0E131A);
-        gg.renderOutline(sx - 1, sy - 1, 18, 18, 0xFF33475B);
     }
 }
