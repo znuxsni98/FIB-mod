@@ -101,8 +101,6 @@ public final class FibEyeQuoteEvents {
                             copy.enchant(Enchantments.BINDING_CURSE, 1);
                             stacks.setStackInSlot(i, copy);
                             onEyeBoundFirstTime(player);
-                        } else if (!FibEyeQuotes.hasPlayed(player, "eye_01_bind")) {
-                            onEyeBoundFirstTime(player);
                         }
                     }
                 }
@@ -122,7 +120,6 @@ public final class FibEyeQuoteEvents {
             player.sendSystemMessage(Component.literal("§5[莫测之眼] §d它已与你的魂魄紧锁……你无法再将其摘下。")
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
         }
-        FibEyeQuotes.play(player, "eye_01_bind", 25, false);
     }
 
     @SubscribeEvent
