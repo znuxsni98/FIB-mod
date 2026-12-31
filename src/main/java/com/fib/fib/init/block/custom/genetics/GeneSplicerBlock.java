@@ -33,4 +33,9 @@ public class GeneSplicerBlock extends AbstractGeneMachineBlock {
         }
         return createTickerHelper(type, ModBlockEntities.GENE_SPLICER_BE.get(), GeneSplicerBlockEntity::serverTick);
     }
+
+    @Override
+    public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
+    }
 }

@@ -33,4 +33,9 @@ public class GeneCentrifugeBlock extends AbstractGeneMachineBlock {
         }
         return createTickerHelper(type, ModBlockEntities.GENE_CENTRIFUGE_BE.get(), GeneCentrifugeBlockEntity::serverTick);
     }
+
+    @Override
+    public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
+    }
 }

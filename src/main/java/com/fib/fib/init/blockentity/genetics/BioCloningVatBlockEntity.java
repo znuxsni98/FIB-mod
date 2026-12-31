@@ -48,6 +48,12 @@ import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,7 +68,7 @@ import java.util.UUID;
  *   <li>槽位 2：可选强化基因样本（与主模板重叠的基因将自动纯合为 AA 1.35× 克隆体）。</li>
  * </ul>
  */
-public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvider {
+public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvider, GeoBlockEntity {
 
     public static final int SLOT_TEMPLATE = 0;
     public static final int SLOT_BIOMASS = 1;
@@ -358,5 +364,23 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
         energyStorage.deserializeNBT(IntTag.valueOf(tag.getInt("Energy")));
         progress = tag.getInt("Progress");
         ownerUuid = tag.hasUUID("OwnerUuid") ? tag.getUUID("OwnerUuid") : null;
+    }
+
+    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
+    private static final RawAnimation ANIM_WORKING = RawAnimation.begin().thenLoop("working");
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "machine_ctrl", 4, state -> {
+            BlockState bs = this.getBlockState();
+            boolean working = bs.hasProperty(AbstractGeneMachineBlock.LIT) && bs.getValue(AbstractGeneMachineBlock.LIT);
+            return state.setAndContinue(working ? ANIM_WORKING : ANIM_IDLE);
+        }));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.geoCache;
     }
 }

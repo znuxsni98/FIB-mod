@@ -121,6 +121,8 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.GENE_SPLICER.get());
                         pOutput.accept(ModItems.ANTI_PLASMID.get());
                         pOutput.accept(ModItems.MUTAGEN_POTION.get());
+                        pOutput.accept(ModItems.ORK_GENE_SLURRY.get());
+                        pOutput.accept(ModItems.ORK_WAAAGH_MUTAGEN.get());
                         pOutput.accept(ModItems.STABILIZER_ELIXIR.get());
                         pOutput.accept(ModBlocks.THERMAL_INCUBATOR.get());
                         pOutput.accept(ModBlocks.GENE_SYNTHESIZER.get());

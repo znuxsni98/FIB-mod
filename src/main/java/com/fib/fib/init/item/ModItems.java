@@ -222,6 +222,16 @@ public class ModItems {
             ITEMS.register("stabilizer_elixir", () -> new com.fib.fib.init.item.custom.genetics.StabilizerElixirItem(
                     new Item.Properties().stacksTo(16)));
 
+    /** 绿皮粗制基因浓浆（Create 动力搅拌器快捷路线）。 */
+    public static final RegistryObject<Item> ORK_GENE_SLURRY =
+            ITEMS.register("ork_gene_slurry", () -> new com.fib.fib.init.item.custom.genetics.OrkGeneBrewItem(
+                    new Item.Properties().stacksTo(16), false));
+
+    /** WAAAGH! 狂暴突变剂（Create 动力搅拌器加热路线）。 */
+    public static final RegistryObject<Item> ORK_WAAAGH_MUTAGEN =
+            ITEMS.register("ork_waaagh_mutagen", () -> new com.fib.fib.init.item.custom.genetics.OrkGeneBrewItem(
+                    new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON), true));
+
     public static void register(IEventBus eventBus) {
         com.fib.fib.miscellaneous.turret.TurretItems.init();
         ITEMS.register(eventBus);

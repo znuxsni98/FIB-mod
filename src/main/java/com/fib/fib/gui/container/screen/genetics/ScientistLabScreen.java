@@ -24,14 +24,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 科学家实验平台（基因检测分析仪）淡蓝生物科技 GUI：
+ * 科学家实验平台（基因检测分析仪）PNG 纹理界面（224×214，零冗余 DNA 装饰）：
  * <ul>
- *   <li>左侧六边形检测槽可放入血样或基因样本；空槽时自动实时扫描当前玩家自身基因。</li>
- *   <li>右侧可滚动展示已植入基因、纯合/杂合状态、排异值与代谢负荷。</li>
- *   <li>若检测到「原型基因·达尔文」，按住 Shift 可展开并滚动查看已适应的武器/伤害类型减伤进度表。</li>
+ *   <li>左侧样本检测槽 + 实时生物体征脉搏示波器（取代冗余 DNA 装饰）。</li>
+ *   <li>右侧可滚动展示已植入基因、纯合/杂合状态、排异值与代谢负荷，支持 Shift 展开达尔文适应表。</li>
  * </ul>
  */
 public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu> {
+
+    private static final ResourceLocation GUI_TEX = new ResourceLocation("fib_mod", "textures/gui/scientist_lab_gui.png");
 
     private int listScroll = 0;
 
@@ -48,25 +49,33 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         int x = this.leftPos;
         int y = this.topPos;
 
-        GeneGuiRenderer.drawBioPanel(gg, x, y, imageWidth, imageHeight, 0xFF56E1FF);
+        gg.blit(GUI_TEX, x, y, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
 
-        // 左侧样本分析舱 + 旋转 DNA 双螺旋
-        gg.fill(x + 8, y + 22, x + 52, y + 116, 0x99091724);
-        gg.renderOutline(x + 8, y + 22, 44, 94, 0xFF2B6F94);
-        GeneGuiRenderer.drawHexSlot(gg, x + 20, y + 30, 0xFF56E1FF);
-        GeneGuiRenderer.drawRotatingDna(gg, x + 30, y + 56, 12, 54, 2.2F, 0xFF5CE1FF, 0xFF43F2B0);
-
-        // 右侧数据全息视窗
-        gg.fill(x + 56, y + 22, x + 216, y + 116, 0xBB091724);
-        gg.renderOutline(x + 56, y + 22, 160, 94, 0xFF398AB3);
-
-        // 玩家物品栏
-        GeneGuiRenderer.drawPlayerInventorySlots(gg, x + 32, y + 132, y + 190);
+        // 左侧实时生物心电/脉搏波形监视器（无 DNA 装饰）
+        int bx = x + 13;
+        int by = y + 57;
+        int bw = 34;
+        int bh = 52;
+        int midY = by + bh / 2;
+        long t = System.currentTimeMillis() / 55L;
+        for (int dx = 0; dx < bw; dx++) {
+            int phase = (int) ((dx + t) % 18);
+            int offset = switch (phase) {
+                case 6 -> -3;
+                case 7 -> 4;
+                case 8 -> -12;
+                case 9 -> 8;
+                case 10 -> -2;
+                default -> 0;
+            };
+            int py = midY + offset;
+            gg.fill(bx + dx, py, bx + dx + 1, py + 2, 0xFF4CF2B0);
+        }
     }
 
     @Override
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
-        gg.drawString(this.font, this.title, 8, 6, GeneGuiRenderer.COL_TEXT_TITLE, false);
+        gg.drawString(this.font, this.title, 8, 5, GeneGuiRenderer.COL_TEXT_TITLE, false);
         gg.drawString(this.font, this.playerInventoryTitle, 32, this.inventoryLabelY, GeneGuiRenderer.COL_TEXT_SUB, false);
 
         ItemStack sample = menu.getAnalyzedSample();
@@ -92,8 +101,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             subjectTitle = Component.translatable("gui.fib_mod.scientist_lab.self_subject").getString();
         }
 
-        // 顶部受检者名称
-        gg.drawString(this.font, subjectTitle, 61, 26, 0xFF6CE5FF, false);
+        gg.drawString(this.font, subjectTitle, 61, 25, 0xFF6CE5FF, false);
 
         if (analyzingRawSample) {
             renderSampleGeneList(gg, sample);
@@ -105,7 +113,6 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             return;
         }
 
-        // 排异值 & 代谢负荷紧凑状态栏
         int usedMetab = 0;
         for (GeneSlot slot : activeData.getSlots()) {
             GeneDefinition def = GeneRegistry.get(slot.getDominant());
@@ -117,22 +124,18 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
                 activeData.getSlots().size(), IGeneData.MAX_SLOTS,
                 String.format("%.0f", activeData.getRejection()),
                 usedMetab, activeData.getMetabolismBudget()).getString();
-        gg.drawString(this.font, stats, 61, 37, 0xFFB8E9FF, false);
+        gg.drawString(this.font, stats, 61, 38, 0xFFB8E9FF, false);
 
-        // 排异值微进度条
         int rejPct = Math.min(100, Math.round(activeData.getRejection()));
         int rejCol = rejPct >= 70 ? 0xFFFF5E57 : (rejPct >= 40 ? 0xFFFFC048 : 0xFF2ED573);
-        GeneGuiRenderer.drawProgressBar(gg, 61, 47, 150, 4, rejPct, 100, rejCol);
+        GeneGuiRenderer.drawProgressBar(gg, 61, 48, 150, 4, rejPct, 100, rejCol);
 
         boolean hasDarwin = activeData.hasExpressedGene(DarwinAdaptationHandler.DARWIN_GENE_ID);
-
-        // 若持有原型基因·达尔文且按住 Shift，切换到可滚动的达尔文伤害适应计数表
         if (hasDarwin && Screen.hasShiftDown()) {
             renderDarwinAdaptationList(gg, activeData.getDarwinAdaptations());
             return;
         }
 
-        // 普通模式：滚动列出已植入基因
         List<GeneSlot> slots = activeData.getSlots();
         if (slots.isEmpty()) {
             gg.drawString(this.font, Component.translatable("gui.fib_mod.scientist_lab.no_genes"), 61, 58, 0xFF7FA6BD, false);
@@ -143,7 +146,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         int maxScroll = Math.max(0, slots.size() - maxRows);
         listScroll = Math.min(listScroll, maxScroll);
 
-        int rowY = 55;
+        int rowY = 56;
         for (int i = listScroll; i < Math.min(slots.size(), listScroll + maxRows); i++) {
             GeneSlot slot = slots.get(i);
             GeneDefinition def = GeneRegistry.get(slot.getDominant());

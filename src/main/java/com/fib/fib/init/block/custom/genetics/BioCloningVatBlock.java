@@ -47,4 +47,9 @@ public class BioCloningVatBlock extends AbstractGeneMachineBlock {
         }
         return createTickerHelper(type, ModBlockEntities.BIO_CLONING_VAT_BE.get(), BioCloningVatBlockEntity::serverTick);
     }
+
+    @Override
+    public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
+    }
 }

@@ -35,6 +35,12 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +53,7 @@ import java.util.List;
  *   <li>模式 1（拆解碎片）：消耗纯度 ≥ 60% 的已测序样本 A，拆解为 1~2 枚基因碎片。</li>
  * </ul>
  */
-public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider {
+public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider, GeoBlockEntity {
 
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_INPUT_B = 1;
@@ -72,9 +78,14 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider 
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return (slot == SLOT_INPUT || slot == SLOT_INPUT_B)
-                    && stack.getItem() instanceof GeneSampleItem
-                    && !GeneSampleItem.isBloodSample(stack);
+            if (slot == SLOT_INPUT) {
+                return stack.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(stack);
+            }
+            if (slot == SLOT_INPUT_B) {
+                return (stack.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(stack))
+                        || stack.getItem() instanceof GeneFragmentItem;
+            }
+            return false;
         }
     };
 
@@ -246,6 +257,95 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider 
         return true;
     }
 
+    /**
+     * 互动替换：用右侧供体槽（基因碎片或已测序供体样本）的指定基因，替换样本 A 链上 targetIndex 位置的基因片段。
+     */
+    public boolean replaceGeneAt(int targetIndex, int donorIndex) {
+        ItemStack inputA = itemHandler.getStackInSlot(SLOT_INPUT);
+        ItemStack donor = itemHandler.getStackInSlot(SLOT_INPUT_B);
+        if (inputA.isEmpty() || donor.isEmpty()
+                || !(inputA.getItem() instanceof GeneSampleItem)
+                || GeneSampleItem.isBloodSample(inputA)
+                || !GeneSampleItem.isIdentified(inputA)) {
+            return false;
+        }
+        if (energyStorage.getEnergyStored() < INTERACTIVE_SPLICE_ENERGY) {
+            return false;
+        }
+
+        List<ResourceLocation> genesA = new ArrayList<>(GeneSampleItem.getGenes(inputA));
+        if (targetIndex < 0 || targetIndex >= genesA.size()) {
+            return false;
+        }
+
+        ResourceLocation replacementGene;
+        boolean donorIsFragment = donor.getItem() instanceof GeneFragmentItem;
+        List<ResourceLocation> genesB = null;
+        if (donorIsFragment) {
+            replacementGene = GeneFragmentItem.getGeneId(donor);
+            if (replacementGene == null) {
+                return false;
+            }
+        } else if (donor.getItem() instanceof GeneSampleItem
+                && !GeneSampleItem.isBloodSample(donor)
+                && GeneSampleItem.isIdentified(donor)) {
+            genesB = new ArrayList<>(GeneSampleItem.getGenes(donor));
+            if (donorIndex < 0 || donorIndex >= genesB.size()) {
+                return false;
+            }
+            replacementGene = genesB.get(donorIndex);
+        } else {
+            return false;
+        }
+
+        // 不允许替换为链上其他位置已存在的重复基因
+        for (int i = 0; i < genesA.size(); i++) {
+            if (i != targetIndex && replacementGene.equals(genesA.get(i))) {
+                return false;
+            }
+        }
+
+        int nextEnergy = Math.max(0, energyStorage.getEnergyStored() - INTERACTIVE_SPLICE_ENERGY);
+        energyStorage.deserializeNBT(IntTag.valueOf(nextEnergy));
+
+        int stabilityA = GeneSampleItem.getStability(inputA);
+        if (stabilityA <= 0) {
+            itemHandler.setStackInSlot(SLOT_INPUT, new ItemStack(ModItems.MUTAGEN_SLUDGE.get()));
+        } else {
+            genesA.set(targetIndex, replacementGene);
+            ItemStack updatedA = inputA.copy();
+            GeneSampleItem.setGenes(updatedA, genesA);
+            GeneSampleItem.setStability(updatedA, Math.max(0, stabilityA - 15));
+            if (!donorIsFragment) {
+                int mergedPurity = (GeneSampleItem.getPurity(inputA) + GeneSampleItem.getPurity(donor)) / 2;
+                GeneSampleItem.setPurity(updatedA, mergedPurity);
+            }
+            itemHandler.setStackInSlot(SLOT_INPUT, updatedA);
+        }
+
+        if (donorIsFragment) {
+            donor.shrink(1);
+            itemHandler.setStackInSlot(SLOT_INPUT_B, donor);
+        } else if (genesB != null) {
+            genesB.remove(donorIndex);
+            if (genesB.isEmpty()) {
+                donor.shrink(1);
+                itemHandler.setStackInSlot(SLOT_INPUT_B, donor);
+            } else {
+                ItemStack updatedB = donor.copy();
+                GeneSampleItem.setGenes(updatedB, genesB);
+                GeneSampleItem.setStability(updatedB, Math.max(0, GeneSampleItem.getStability(donor) - 10));
+                itemHandler.setStackInSlot(SLOT_INPUT_B, updatedB);
+            }
+        }
+
+        if (level != null) {
+            level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.85F, 1.5F);
+        }
+        setChanged();
+        return true;
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, GeneSplicerBlockEntity be) {
         boolean canRun = be.canProcess();
         boolean running = false;
@@ -392,5 +492,23 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider 
         energyStorage.deserializeNBT(IntTag.valueOf(tag.getInt("Energy")));
         progress = tag.getInt("Progress");
         mode = tag.getInt("Mode") == MODE_DISSECT ? MODE_DISSECT : MODE_PURGE;
+    }
+
+    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
+    private static final RawAnimation ANIM_WORKING = RawAnimation.begin().thenLoop("working");
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "machine_ctrl", 4, state -> {
+            BlockState bs = this.getBlockState();
+            boolean working = bs.hasProperty(AbstractGeneMachineBlock.LIT) && bs.getValue(AbstractGeneMachineBlock.LIT);
+            return state.setAndContinue(working ? ANIM_WORKING : ANIM_IDLE);
+        }));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.geoCache;
     }
 }

@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.SlotItemHandler;
 
 /**
- * 基因剪辑台容器菜单（4 槽位：样本 A 主链 + 样本 B 供体链 + 双输出槽）。
+ * 基因重组台容器菜单（紧凑 176×206 布局：左上样本 A 主链 + 右上替换供体槽 + 底部双输出槽）。
  */
 public class GeneSplicerMenu extends AbstractContainerMenu {
 
@@ -39,17 +39,17 @@ public class GeneSplicerMenu extends AbstractContainerMenu {
         addPlayerHotbar(inv);
 
         var handler = this.blockEntity.getItemHandler();
-        // 左侧双输入槽（样本 A 主链、样本 B 供体链）
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT, 28, 26));
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT_B, 28, 62));
-        // 右侧双输出槽
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_1, 188, 26) {
+        // 左上：样本 A 主链；右上：替换供体槽（基因碎片或供体样本）
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT, 18, 22));
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_INPUT_B, 146, 22));
+        // 中下右侧：自动净化/拆解输出槽
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_1, 126, 100) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
             }
         });
-        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_2, 188, 62) {
+        this.addSlot(new SlotItemHandler(handler, GeneSplicerBlockEntity.SLOT_OUT_2, 148, 100) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -112,14 +112,14 @@ public class GeneSplicerMenu extends AbstractContainerMenu {
     private void addPlayerInventory(Inventory inv) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(inv, col + row * 9 + 9, 28 + col * 18, 122 + row * 18));
+                this.addSlot(new Slot(inv, col + row * 9 + 9, 8 + col * 18, 124 + row * 18));
             }
         }
     }
 
     private void addPlayerHotbar(Inventory inv) {
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(inv, col, 28 + col * 18, 180));
+            this.addSlot(new Slot(inv, col, 8 + col * 18, 182));
         }
     }
 }

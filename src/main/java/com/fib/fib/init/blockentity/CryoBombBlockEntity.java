@@ -240,6 +240,7 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
 
         // 5. 半径 1 个区块（16 格）内深度冰封 + 净化 Spore 真菌方块
         freezeCoreZone(level, pos);
+        generateBlastIceSpikes(level, pos);
         TurretSporeCompat.purifyBlocksOnly(level, center, FREEZE_RADIUS);
 
         // 6. 半径 2 个区块（32 格）内产生渐薄积雪与冻结露天水面
@@ -578,4 +579,63 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
     public AbstractContainerMenu createMenu(int id, Inventory inv, Player player) {
         return new CryoBombMenu(id, inv, this, this.data);
     }
+
+    /**
+     * 在爆心周围生成 8 根放射状斜向冰刺簇（外层浮冰 PACKED_ICE、核心与尖端蓝冰 BLUE_ICE）。
+     * 仅替换空气/雪层/可替换植被，不覆盖容器或不可破坏方块。
+     */
+    private static void generateBlastIceSpikes(ServerLevel level, BlockPos center) {
+        net.minecraft.util.RandomSource rand = level.getRandom();
+        int spikeCount = 8;
+        for (int i = 0; i < spikeCount; i++) {
+            double angle = (Math.PI * 2.0D * i / spikeCount) + (rand.nextDouble() - 0.5D) * 0.35D;
+            double dirX = Math.cos(angle);
+            double dirZ = Math.sin(angle);
+            double startDist = 1.6D + rand.nextDouble() * 1.4D;
+            int length = 4 + rand.nextInt(3); // 4~6 格高
+
+            // 找到该方向起点的地表高度（沿 Y 向下探测最多 5 格）
+            int bx = center.getX() + (int) Math.round(dirX * startDist);
+            int bz = center.getZ() + (int) Math.round(dirZ * startDist);
+            int baseY = center.getY();
+            for (int dy = 0; dy >= -5; dy--) {
+                BlockPos check = new BlockPos(bx, center.getY() + dy, bz);
+                if (!level.getBlockState(check).isAir() && !level.getBlockState(check).canBeReplaced()) {
+                    baseY = check.getY() + 1;
+                    break;
+                }
+            }
+
+            // 沿斜向上方向生长冰刺
+            for (int step = 0; step < length; step++) {
+                double progress = step / (double) Math.max(1, length - 1);
+                double sx = bx + dirX * (step * 0.55D);
+                double sy = baseY + step * 0.92D;
+                double sz = bz + dirZ * (step * 0.55D);
+                BlockPos sp = BlockPos.containing(sx, sy, sz);
+                boolean isTip = step >= length - 2;
+                BlockState iceState = isTip ? Blocks.BLUE_ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState();
+                placeIceSpikeBlock(level, sp, iceState);
+
+                // 冰刺基部加粗（底部 2 层增加十字护冰）
+                if (progress < 0.45D) {
+                    for (Direction d : Direction.Plane.HORIZONTAL) {
+                        if (rand.nextFloat() < 0.65F) {
+                            placeIceSpikeBlock(level, sp.relative(d), Blocks.PACKED_ICE.defaultBlockState());
+                        }
+                    }
+                    placeIceSpikeBlock(level, sp.below(), Blocks.PACKED_ICE.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    private static void placeIceSpikeBlock(ServerLevel level, BlockPos pos, BlockState iceState) {
+        if (!level.isInWorldBounds(pos)) return;
+        BlockState existing = level.getBlockState(pos);
+        if (existing.isAir() || existing.canBeReplaced() || existing.is(Blocks.SNOW) || existing.is(Blocks.ICE)) {
+            level.setBlock(pos, iceState, Block.UPDATE_ALL);
+        }
+    }
+
 }

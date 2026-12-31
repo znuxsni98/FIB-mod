@@ -22,6 +22,7 @@ public class GeneMachineActionPacket {
     public static final int ACTION_SEQUENCER_COPY = 2;
     public static final int ACTION_SPLICER_CUT_NODE = 3;
     public static final int ACTION_SPLICER_SPLICE_NODE = 4;
+    public static final int ACTION_SPLICER_REPLACE_NODE = 5;
 
     private final BlockPos pos;
     private final int action;
@@ -72,6 +73,13 @@ public class GeneMachineActionPacket {
                     case ACTION_SPLICER_DISSECT -> splicer.setMode(GeneSplicerBlockEntity.MODE_DISSECT);
                     case ACTION_SPLICER_CUT_NODE -> { if (splicer.cutGeneAt(param)) menu.broadcastChanges(); }
                     case ACTION_SPLICER_SPLICE_NODE -> { if (splicer.spliceGeneFromB(param)) menu.broadcastChanges(); }
+                    case ACTION_SPLICER_REPLACE_NODE -> {
+                        int targetIdx = (param >> 8) & 0xFF;
+                        int donorIdx = param & 0xFF;
+                        if (splicer.replaceGeneAt(targetIdx, donorIdx)) {
+                            menu.broadcastChanges();
+                        }
+                    }
                     default -> {}
                 }
             } else if (be instanceof GeneSequencerBlockEntity sequencer && action == ACTION_SEQUENCER_COPY) {

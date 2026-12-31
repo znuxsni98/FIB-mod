@@ -4,17 +4,22 @@ import com.fib.fib.gui.container.menu.genetics.BioCloningVatMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * 生物克隆舱淡蓝生物科技 GUI（旋转 DNA + 六边形胚胎培育槽位）。
+ * 生物克隆槽 PNG 纹理界面（右侧竖直玻璃营养液缸与上升气泡，零冗余 DNA 装饰）。
  */
 public class BioCloningVatScreen extends AbstractContainerScreen<BioCloningVatMenu> {
+
+    private static final ResourceLocation GUI_TEX = new ResourceLocation("fib_mod", "textures/gui/bio_cloning_vat_gui.png");
 
     public BioCloningVatScreen(BioCloningVatMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
         this.imageWidth = 176;
         this.imageHeight = 166;
+        this.inventoryLabelX = 8;
         this.inventoryLabelY = 73;
     }
 
@@ -23,32 +28,45 @@ public class BioCloningVatScreen extends AbstractContainerScreen<BioCloningVatMe
         int x = this.leftPos;
         int y = this.topPos;
 
-        GeneGuiRenderer.drawBioPanel(gg, x, y, imageWidth, imageHeight, 0xFF43F2B0);
-        GeneGuiRenderer.drawEnergyBar(gg, x + 10, y + 22, 10, 46, menu.getEnergy(), menu.getMaxEnergy());
+        gg.blit(GUI_TEX, x, y, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
 
-        // 六边形基因蓝图、营养质、胚胎槽位
-        GeneGuiRenderer.drawHexSlot(gg, x + 44, y + 24, 0xFF56E1FF);
-        GeneGuiRenderer.drawHexSlot(gg, x + 44, y + 48, 0xFF43F2B0);
-        GeneGuiRenderer.drawHexSlot(gg, x + 76, y + 36, 0xFFFFD866);
+        // FE 能量条
+        GeneGuiRenderer.drawEnergyBar(gg, x + 11, y + 22, 7, 48, menu.getEnergy(), menu.getMaxEnergy());
 
-        // 右侧旋转 DNA 培养舱 + 克隆进度条
-        float speed = menu.getProgress() > 0 ? 3.8F : 1.5F;
-        GeneGuiRenderer.drawRotatingDna(gg, x + 156, y + 22, 8, 44, speed, 0xFF43F2B0, 0xFF5CE1FF);
-        GeneGuiRenderer.drawProgressBar(gg, x + 102, y + 40, 44, 9, menu.getProgress(), menu.getMaxProgress(), 0xFF43F2B0);
+        // 右侧竖直营养液培养缸实时液面与气泡
+        int vatX = x + 107;
+        int vatY = y + 22;
+        int vatW = 54;
+        int vatH = 48;
+        int prog = menu.getProgress();
+        int maxP = menu.getMaxProgress();
+        float pct = maxP > 0 ? Mth.clamp((float) prog / (float) maxP, 0.0F, 1.0F) : 0.0F;
+        int liquidH = prog > 0 ? Math.max(8, Math.round(vatH * pct)) : 10;
+        int topLiquidY = vatY + vatH - liquidH;
 
-        GeneGuiRenderer.drawPlayerInventorySlots(gg, x + 8, y + 84, y + 142);
+        gg.fillGradient(vatX, topLiquidY, vatX + vatW, vatY + vatH, 0xCC2BE8A6, 0xDD137C69);
+        gg.fill(vatX, topLiquidY, vatX + vatW, topLiquidY + 1, 0xEE99FFDF);
+
+        // 动态上升气泡
+        long now = System.currentTimeMillis() / (prog > 0 ? 75L : 220L);
+        for (int b = 0; b < 5; b++) {
+            int bx = vatX + 7 + (b * 10);
+            int span = Math.max(4, liquidH - 4);
+            int by = vatY + vatH - 3 - (int) ((now + b * 7L) % span);
+            if (by > topLiquidY + 1) {
+                gg.fill(bx, by, bx + 2, by + 2, 0xAAAEFFE8);
+            }
+        }
+
+        // 进度百分比
+        int pctInt = Math.round(pct * 100.0F);
+        gg.drawCenteredString(this.font, pctInt + "%", vatX + vatW / 2, vatY + 20, 0xFFE6FFF7);
     }
 
     @Override
     protected void renderLabels(GuiGraphics gg, int mouseX, int mouseY) {
-        gg.drawString(this.font, this.title, 8, 6, GeneGuiRenderer.COL_TEXT_TITLE, false);
+        gg.drawString(this.font, this.title, 8, 5, GeneGuiRenderer.COL_TEXT_TITLE, false);
         gg.drawString(this.font, this.playerInventoryTitle, 8, this.inventoryLabelY, GeneGuiRenderer.COL_TEXT_SUB, false);
-
-        int pct = menu.getProgress() * 100 / menu.getMaxProgress();
-        Component status = pct > 0
-                ? Component.translatable("gui.fib_mod.bio_cloning_vat.cloning", pct)
-                : Component.translatable("gui.fib_mod.bio_cloning_vat.idle");
-        gg.drawString(this.font, status, 102, 26, pct > 0 ? 0xFF43F2B0 : 0xFF8AB8CC, false);
     }
 
     @Override
@@ -56,11 +74,8 @@ public class BioCloningVatScreen extends AbstractContainerScreen<BioCloningVatMe
         renderBackground(gg);
         super.render(gg, mouseX, mouseY, partialTick);
         renderTooltip(gg, mouseX, mouseY);
-
-        if (GeneGuiRenderer.isInside(mouseX, mouseY, this.leftPos + 10, this.topPos + 22, 10, 46)) {
-            gg.renderTooltip(this.font,
-                    Component.literal(menu.getEnergy() + " / " + menu.getMaxEnergy() + " FE"),
-                    mouseX, mouseY);
+        if (GeneGuiRenderer.isInside(mouseX, mouseY, leftPos + 10, topPos + 21, 9, 50)) {
+            gg.renderTooltip(this.font, Component.literal(menu.getEnergy() + " / " + menu.getMaxEnergy() + " FE"), mouseX, mouseY);
         }
     }
 }

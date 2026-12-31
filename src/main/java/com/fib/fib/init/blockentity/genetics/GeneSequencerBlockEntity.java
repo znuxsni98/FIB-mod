@@ -28,6 +28,12 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * 基因测序仪方块实体：
@@ -37,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li>槽位 2：可选基因蓝图槽（点击界面按钮可将已测序样本刻录到蓝图上）</li>
  * </ul>
  */
-public class GeneSequencerBlockEntity extends BlockEntity implements MenuProvider {
+public class GeneSequencerBlockEntity extends BlockEntity implements MenuProvider, GeoBlockEntity {
 
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
@@ -235,5 +241,23 @@ public class GeneSequencerBlockEntity extends BlockEntity implements MenuProvide
         }
         energyStorage.deserializeNBT(IntTag.valueOf(tag.getInt("Energy")));
         progress = tag.getInt("Progress");
+    }
+
+    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
+    private static final RawAnimation ANIM_WORKING = RawAnimation.begin().thenLoop("working");
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "machine_ctrl", 4, state -> {
+            BlockState bs = this.getBlockState();
+            boolean working = bs.hasProperty(AbstractGeneMachineBlock.LIT) && bs.getValue(AbstractGeneMachineBlock.LIT);
+            return state.setAndContinue(working ? ANIM_WORKING : ANIM_IDLE);
+        }));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.geoCache;
     }
 }

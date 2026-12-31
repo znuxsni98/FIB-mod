@@ -80,6 +80,26 @@ public class ClientSetup {
                 com.fib.fib.client.render.block.BioReactorBlockEntityRenderer::new
         );
 
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.GENE_CENTRIFUGE_BE.get(),
+                ctx -> new com.fib.fib.client.render.block.genetics.GeneMachineGeoRenderer<>("gene_centrifuge")
+        );
+
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.GENE_SEQUENCER_BE.get(),
+                ctx -> new com.fib.fib.client.render.block.genetics.GeneMachineGeoRenderer<>("gene_sequencer")
+        );
+
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.GENE_SPLICER_BE.get(),
+                ctx -> new com.fib.fib.client.render.block.genetics.GeneMachineGeoRenderer<>("gene_splicer")
+        );
+
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.BIO_CLONING_VAT_BE.get(),
+                ctx -> new com.fib.fib.client.render.block.genetics.GeneMachineGeoRenderer<>("bio_cloning_vat")
+        );
+
         event.registerEntityRenderer(
                 ModEntities.ICE_BALL.get(),
                 IceBallRenderer::new
