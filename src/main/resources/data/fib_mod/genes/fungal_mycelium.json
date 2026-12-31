@@ -1,0 +1,26 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 2,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "vital",
+  "fire_damage_multiplier": 1.5,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 4.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 3.0,
+      "operation": "addition"
+    }
+  ],
+  "potion_effects": [
+    {
+      "effect": "minecraft:regeneration",
+      "amplifier": 0
+    }
+  ]
+}

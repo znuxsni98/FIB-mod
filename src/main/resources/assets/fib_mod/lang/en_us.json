@@ -695,5 +695,13 @@
   "tooltip.fib_mod.ork_gene.slurry": "Crude gene paste violently blended in a Create Mechanical Mixer.",
   "tooltip.fib_mod.ork_gene.waaagh": "Heated Create Mixer greenskin mutagen brew — drink and charge!",
   "item.fib_mod.empty_sample_container": "Empty Sample Container",
-  "message.fib_mod.genetics.darwin_immutable": "Archetype Gene: Darwin is locked into the host genome and cannot be removed or modified!"
+  "message.fib_mod.genetics.darwin_immutable": "Archetype Gene: Darwin is locked into the host genome and cannot be removed or modified!",
+  "gene.fib_mod.fungal_mycelium": "Fungal Mycelium",
+  "gene.fib_mod.fungal_mycelium.desc": "Symbiotic: +4 Max Health, +3 Armor, and continuous Regeneration, +50% fire damage taken",
+  "gene.fib_mod.spore_acid_gland": "Spore Acid Gland",
+  "gene.fib_mod.spore_acid_gland.desc": "Active Symbiotic: +2 Attack, venomous melee and corrosive spit skill, fire-vulnerable with hunger drain",
+  "gene.fib_mod.fungal_tendon_blade": "Fungal Tendon Blade",
+  "gene.fib_mod.fungal_tendon_blade.desc": "Symbiotic: +4.5 Attack, +20% Attack Speed, +10% Speed, fire-vulnerable with higher hunger drain",
+  "gene.fib_mod.hivemind_carapace": "Hivemind Calamity Carapace",
+  "gene.fib_mod.hivemind_carapace.desc": "Symbiotic: +10 Health, +7 Armor, +3 Toughness, +40% Knockback Resistance, -8% Speed and fire-vulnerable"
 }

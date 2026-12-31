@@ -1,0 +1,35 @@
+{
+  "kind": "symbiotic",
+  "metabolism": 4,
+  "temp_mode": "normal",
+  "allowed_entities": "all",
+  "fragment_tag": "armor",
+  "fire_damage_multiplier": 1.55,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 10.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 7.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 3.0,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.4,
+      "operation": "addition"
+    },
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.08,
+      "operation": "multiply_base"
+    }
+  ]
+}

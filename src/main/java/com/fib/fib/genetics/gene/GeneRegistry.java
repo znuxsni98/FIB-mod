@@ -30,6 +30,16 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
     private static final Gson GSON = new GsonBuilder().create();
     private static final Map<ResourceLocation, GeneDefinition> GENES = new LinkedHashMap<>();
 
+    /** 仅用于未收录的未知模组生物的安全基础兜底池，避免跨物种泄露幻翼滑翔/村民智慧/监守者等专属基因。 */
+    private static final List<ResourceLocation> GENERIC_FALLBACK_GENES = List.of(
+            id("vital_surge"),
+            id("swift_step"),
+            id("thick_hide"),
+            id("iron_poise"),
+            id("night_vision"),
+            id("predator_fangs")
+    );
+
     public static final GeneRegistry INSTANCE = new GeneRegistry();
 
     private GeneRegistry() {
@@ -77,7 +87,8 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
     }
 
     /**
-     * 按来源生物 ID 抽取一份粗制样本应包含的基因列表（1~2 条正面/共生 + 1~2 条纯负面污染）。
+     * 按来源生物 ID 抽取一份粗制样本应包含的基因列表（1~2 条对应物种基因 + 1~2 条纯负面污染）。
+     * 已收录物种严格仅从该物种主题池抽取，不再混入无关物种的随机基因。
      */
     public static List<ResourceLocation> rollSampleGenes(@Nullable String sourceEntityId, RandomSource random) {
         List<ResourceLocation> result = new ArrayList<>();
@@ -85,36 +96,37 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
             return result;
         }
 
-        // 1. 优先根据物种特征匹配主题基因（原版全生态 + 模组生物可复用基因池）
+        // 1. 优先根据物种特征匹配主题基因（原版全生态 + Spore 真菌生物分级池）
         List<ResourceLocation> themed = getThemedGenes(sourceEntityId);
         if (!themed.isEmpty()) {
             ResourceLocation pick = themed.get(random.nextInt(themed.size()));
             if (GENES.containsKey(pick)) {
                 result.add(pick);
             }
-            // 同物种有 35% 概率额外带出第二条复用主题基因
-            if (themed.size() > 1 && random.nextFloat() < 0.35F) {
-                ResourceLocation pick2 = themed.get(random.nextInt(themed.size()));
-                if (GENES.containsKey(pick2) && !result.contains(pick2)) {
-                    result.add(pick2);
+            // 同物种有 40% 概率额外带出第二条同源主题基因
+            if (themed.size() > 1 && random.nextFloat() < 0.40F) {
+                List<ResourceLocation> remaining = new ArrayList<>();
+                for (ResourceLocation candidate : themed) {
+                    if (GENES.containsKey(candidate) && !result.contains(candidate)) {
+                        remaining.add(candidate);
+                    }
+                }
+                if (!remaining.isEmpty()) {
+                    result.add(remaining.get(random.nextInt(remaining.size())));
                 }
             }
         }
 
-        // 2. 补充随机正面或共生基因（避免重复，原型基因·达尔文不通过普通随机池直接白给）
-        if (result.isEmpty() || (result.size() < 2 && random.nextFloat() < 0.45F)) {
-            List<GeneDefinition> candidates = new ArrayList<>();
-            ResourceLocation darwinId = id("archetype_darwin");
-            for (GeneDefinition def : GENES.values()) {
-                if ((def.getKind() == GeneKind.POSITIVE || def.getKind() == GeneKind.SYMBIOTIC)
-                        && def.getHostFilter() != GeneHostFilter.NON_PLAYER_ONLY
-                        && !def.getId().equals(darwinId)
-                        && !result.contains(def.getId())) {
-                    candidates.add(def);
+        // 2. 仅当来源生物不在已知物种池中时，从安全通用基础池兜底抽取（绝不跨物种抽到幻翼/监守者/村民/达尔文等专属基因）
+        if (result.isEmpty()) {
+            List<ResourceLocation> fallback = new ArrayList<>();
+            for (ResourceLocation gid : GENERIC_FALLBACK_GENES) {
+                if (GENES.containsKey(gid)) {
+                    fallback.add(gid);
                 }
             }
-            if (!candidates.isEmpty()) {
-                result.add(candidates.get(random.nextInt(candidates.size())).getId());
+            if (!fallback.isEmpty()) {
+                result.add(fallback.get(random.nextInt(fallback.size())));
             }
         }
 
@@ -134,7 +146,7 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
     }
 
     /**
-     * 原版生物与模组生物的主题基因池（多物种可复用基础基因，同时赋予独特核心基因）。
+     * 原版生物与 Fungal Infection: Spore 真菌生物的主题基因池。
      */
     private static List<ResourceLocation> getThemedGenes(@Nullable String entityId) {
         if (entityId == null || entityId.isEmpty()) {
@@ -143,18 +155,37 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
         String lower = entityId.toLowerCase();
         List<ResourceLocation> pool = new ArrayList<>();
 
-        if (lower.contains("spore") || lower.contains("fungal")) {
-            pool.add(id("spore_regeneration"));
-            pool.add(id("chitin_carapace"));
-            pool.add(id("venom_spit"));
-        } else if (lower.contains("warden")) {
+        // Fungal Infection: Spore 全系真菌生物 + FIB 真菌教徒（优先匹配，防止 inf_villager/inf_vindicator 落入原版分支）
+        if (lower.startsWith("spore:") || lower.contains("spore") || lower.contains("fungal") || lower.contains("fungus")) {
+            if (containsAny(lower, "proto", "reconstructor", "sieger", "gazenbreacher", "hindenburg",
+                    "hohlfresser", "kraken", "leviathan", "brute", "ogre", "chimera", "mound")) {
+                pool.add(id("hivemind_carapace"));
+                pool.add(id("spore_regeneration"));
+                pool.add(id("chitin_carapace"));
+            } else if (containsAny(lower, "spitter", "busser", "griefer", "thorn", "mephitic",
+                    "volatile", "gastgaber", "howitzer")) {
+                pool.add(id("spore_acid_gland"));
+                pool.add(id("venom_spit"));
+                pool.add(id("spore_regeneration"));
+            } else if (containsAny(lower, "slasher", "lacerator", "knight", "leaper", "stalker",
+                    "wendigo", "vindicator", "inquisitor", "stahl", "verfall", "jagdhund", "nuckelavee")) {
+                pool.add(id("fungal_tendon_blade"));
+                pool.add(id("predator_fangs"));
+                pool.add(id("fungal_mycelium"));
+            } else {
+                pool.add(id("fungal_mycelium"));
+                pool.add(id("spore_regeneration"));
+                pool.add(id("chitin_carapace"));
+            }
+            return pool;
+        }
+
+        if (lower.contains("warden")) {
             pool.add(id("warden_resonance"));
             pool.add(id("titan_muscle"));
         } else if (lower.contains("wither_skeleton") || lower.contains("wither")) {
             pool.add(id("wither_blood"));
             pool.add(id("iron_poise"));
-            if (lower.endsWith(":wither") || lower.equals("wither")) {
-                }
         } else if (lower.contains("ender_dragon")) {
             pool.add(id("ender_blink"));
             pool.add(id("titan_muscle"));
@@ -199,9 +230,18 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
         } else if (lower.contains("bee")) {
             pool.add(id("bee_pollen"));
             pool.add(id("venom_spit"));
-        } else if (lower.contains("villager") || lower.contains("witch") || lower.contains("evoker") || lower.contains("vindicator") || lower.contains("pillager")) {
+        } else if (lower.contains("villager") || lower.contains("wandering_trader")) {
             pool.add(id("villager_intellect"));
             pool.add(id("vital_surge"));
+        } else if (lower.contains("pillager") || lower.contains("vindicator") || lower.contains("illusioner")) {
+            pool.add(id("predator_fangs"));
+            pool.add(id("swift_step"));
+            pool.add(id("iron_poise"));
+            pool.add(id("vital_surge"));
+        } else if (lower.contains("evoker") || lower.contains("witch")) {
+            pool.add(id("vital_surge"));
+            pool.add(id("night_vision"));
+            pool.add(id("venom_spit"));
         } else if (lower.contains("goat") || lower.contains("horse") || lower.contains("hoglin") || lower.contains("zoglin") || lower.contains("cow") || lower.contains("pig")) {
             pool.add(id("goat_charge"));
             pool.add(id("thick_hide"));
@@ -230,6 +270,15 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
             pool.add(id("axolotl_mend"));
         }
         return pool;
+    }
+
+    private static boolean containsAny(String haystack, String... needles) {
+        for (String n : needles) {
+            if (haystack.contains(n)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ResourceLocation id(String path) {

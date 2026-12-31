@@ -695,5 +695,13 @@
   "tooltip.fib_mod.ork_gene.slurry": "在机械动力搅拌盆中直接把血肉与糖/史莱姆暴力搅成的土法基因糊。",
   "tooltip.fib_mod.ork_gene.waaagh": "机械动力加热搅拌的高烈度绿皮狂暴基因汤——喝下即刻大干一场！",
   "item.fib_mod.empty_sample_container": "空样本容器",
-  "message.fib_mod.genetics.darwin_immutable": "原型基因·达尔文已锁定宿主基因组，无法被切除或修改！"
+  "message.fib_mod.genetics.darwin_immutable": "原型基因·达尔文已锁定宿主基因组，无法被切除或修改！",
+  "gene.fib_mod.fungal_mycelium": "菌丝共生体",
+  "gene.fib_mod.fungal_mycelium.desc": "共生：最大生命 +4、护甲 +3 与持续再生，但火焰伤害提高 50%",
+  "gene.fib_mod.spore_acid_gland": "孢子腐蚀腺",
+  "gene.fib_mod.spore_acid_gland.desc": "主动共生：攻击 +2、近战附毒并可喷吐腐蚀毒液，但畏火且额外耗饥",
+  "gene.fib_mod.fungal_tendon_blade": "菌化镰刃肌腱",
+  "gene.fib_mod.fungal_tendon_blade.desc": "共生：攻击 +4.5、攻速 +20%、移速 +10%，但畏火且加快饥饿消耗",
+  "gene.fib_mod.hivemind_carapace": "蜂巢灾厄重壳",
+  "gene.fib_mod.hivemind_carapace.desc": "共生：生命 +10、护甲 +7、韧性 +3、击退抗性 +40%，但移速 -8% 且畏火"
 }

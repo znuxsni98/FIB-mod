@@ -1,5 +1,15 @@
 {
   "type": "create:mixing",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    },
+    {
+      "type": "forge:mod_loaded",
+      "modid": "biomancy"
+    }
+  ],
   "heatRequirement": "heated",
   "ingredients": [
     {
@@ -12,10 +22,11 @@
       "item": "minecraft:blaze_powder"
     },
     {
-      "item": "minecraft:gunpowder"
+      "item": "fib_mod:mutagen_sludge"
     },
     {
       "fluid": "minecraft:water",
+      "nbt": {},
       "amount": 250
     }
   ],
