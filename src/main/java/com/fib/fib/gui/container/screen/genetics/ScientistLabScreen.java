@@ -96,7 +96,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         if (activeData != null && activeData.hasExpressedGene(DarwinAdaptationHandler.DARWIN_GENE_ID)) {
             boolean hoverTab = GeneGuiRenderer.isInside(mouseX, mouseY, x + TAB_BTN_X, y + TAB_BTN_Y, TAB_BTN_W, TAB_BTN_H);
             boolean viewingDarwin = showDarwinTab || Screen.hasShiftDown();
-            Component tabLabel = Component.literal(viewingDarwin ? "基因列表" : "达尔文适应");
+            Component tabLabel = Component.translatable(viewingDarwin ? "gui.fib_mod.scientist_lab.tab_genes" : "gui.fib_mod.scientist_lab.tab_darwin");
             GeneGuiRenderer.drawSciFiButton(gg, this.font, x + TAB_BTN_X, y + TAB_BTN_Y, TAB_BTN_W, TAB_BTN_H,
                     tabLabel, viewingDarwin, hoverTab, 0xFFFFD866);
         }
@@ -187,7 +187,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             GeneDefinition def = GeneRegistry.get(slot.getDominant());
             boolean isDarwin = DarwinAdaptationHandler.DARWIN_GENE_ID.equals(slot.getDominant());
             Component nameComp = def != null ? def.getDisplayName() : Component.literal(slot.getDominant().getPath());
-            String zygosity = slot.isHomozygous() ? "[纯合]" : "[杂合]";
+            String zygosity = Component.translatable(slot.isHomozygous() ? "gui.fib_mod.scientist_lab.homozygous" : "gui.fib_mod.scientist_lab.heterozygous").getString();
             int col = isDarwin ? 0xFFFFD866 : (slot.isHomozygous() ? 0xFF5CF2C2 : 0xFFCDEFFF);
 
             if (isDarwin) {
@@ -197,7 +197,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
                         immuneCount++;
                     }
                 }
-                String darwinText = nameComp.getString() + " [免疫" + immuneCount + "/适应" + adaptMap.size() + "]";
+                String darwinText = Component.translatable("gui.fib_mod.scientist_lab.darwin_counts", nameComp.getString(), immuneCount, adaptMap.size()).getString();
                 gg.drawString(this.font, DarwinTooltipHelper.animatedGradientText(darwinText), 61, rowY, 0xFFFFFFFF, false);
             } else {
                 gg.drawString(this.font, "• " + nameComp.getString() + " " + zygosity, 61, rowY, col, false);
@@ -206,9 +206,9 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         }
 
         if (hasDarwin) {
-            String hint = adaptMap.isEmpty()
-                    ? "点击右上「达尔文适应」或按住 Shift 查看"
-                    : ("已免疫 " + countImmune(adaptMap) + " 项伤害 · 点右上或按Shift查看");
+            Component hint = adaptMap.isEmpty()
+                    ? Component.translatable("gui.fib_mod.scientist_lab.darwin_hint_empty")
+                    : Component.translatable("gui.fib_mod.scientist_lab.darwin_hint_counts", countImmune(adaptMap));
             gg.drawString(this.font, hint, 61, 104, 0xFF5CE1FF, false);
         } else if (slots.size() > maxRows) {
             gg.drawString(this.font, Component.translatable("gui.fib_mod.scientist_lab.scroll_hint",
@@ -231,7 +231,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             gg.drawString(this.font, Component.translatable("gui.fib_mod.scientist_lab.unidentified"), 61, 44, 0xFFFFC048, false);
             return;
         }
-        String meta = "纯度 " + GeneSampleItem.getPurity(sample) + "%  稳定度 " + GeneSampleItem.getStability(sample) + "%";
+        String meta = Component.translatable("gui.fib_mod.scientist_lab.sample_meta", GeneSampleItem.getPurity(sample), GeneSampleItem.getStability(sample)).getString();
         gg.drawString(this.font, meta, 61, 38, 0xFFB8E9FF, false);
         List<ResourceLocation> genes = GeneSampleItem.getGenes(sample);
         int maxRows = 5;
@@ -253,7 +253,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
     }
 
     private void renderDarwinAdaptationList(GuiGraphics gg, Map<String, Integer> adaptMap) {
-        gg.drawString(this.font, DarwinTooltipHelper.animatedGradientText("「物竞天择，适者生存」"), 61, 54, 0xFFFFFFFF, false);
+        gg.drawString(this.font, DarwinTooltipHelper.animatedGradientText(Component.translatable("gui.fib_mod.scientist_lab.darwin_motto").getString()), 61, 54, 0xFFFFFFFF, false);
         if (adaptMap.isEmpty()) {
             gg.drawString(this.font, Component.translatable("tooltip.fib_mod.darwin.no_records"), 61, 68, 0xFF7FA6BD, false);
             return;
@@ -271,7 +271,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             Map.Entry<String, Integer> e = entries.get(i);
             int hits = e.getValue();
             float mult = DarwinAdaptationHandler.getMultiplierForHits(hits);
-            String status = mult <= 0.0001F ? "免疫" : ("-" + Math.round((1.0F - mult) * 100.0F) + "%");
+            String status = mult <= 0.0001F ? Component.translatable("gui.fib_mod.scientist_lab.darwin_immune").getString() : ("-" + Math.round((1.0F - mult) * 100.0F) + "%");
             String key = DarwinTooltipHelper.formatDamageKey(e.getKey());
             if (key.length() > 16) {
                 key = key.substring(0, 15) + "…";

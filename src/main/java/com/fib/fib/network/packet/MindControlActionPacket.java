@@ -36,16 +36,17 @@ public class MindControlActionPacket {
         ctx.enqueueWork(() -> {
             ServerPlayer player = ctx.getSender();
             if (player == null) return;
+            ItemStack held = player.getMainHandItem();
+            if (!(held.getItem() instanceof PsychicDominatorItem)) {
+                held = player.getOffhandItem();
+            }
+            if (!(held.getItem() instanceof PsychicDominatorItem)) {
+                return;
+            }
             if (action == ACTION_RELEASE_ALL) {
                 MindControlManager.releaseAllByOwner(player);
             } else if (action == ACTION_CYCLE_MODE) {
-                ItemStack held = player.getMainHandItem();
-                if (!(held.getItem() instanceof PsychicDominatorItem)) {
-                    held = player.getOffhandItem();
-                }
-                if (held.getItem() instanceof PsychicDominatorItem) {
-                    PsychicDominatorItem.cycleMode(player, held);
-                }
+                PsychicDominatorItem.cycleMode(player, held);
             }
         });
         ctx.setPacketHandled(true);

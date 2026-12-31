@@ -251,7 +251,7 @@ public class GeneSynthesizerBlockEntity extends BlockEntity implements MenuProvi
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler, SLOT_OUTPUT));
         lazyEnergyHandler = LazyOptional.of(() -> energyStorage);
     }
 

@@ -58,11 +58,11 @@ public class GeneSplicerScreen extends AbstractContainerScreen<GeneSplicerMenu> 
     private static final int REPLACE_BTN_H = 14;
 
     private static final int MODE_PURGE_X = 16;
-    private static final int MODE_PURGE_Y = 102;
+    private static final int MODE_PURGE_Y = 101;
     private static final int MODE_DISSECT_X = 49;
-    private static final int MODE_DISSECT_Y = 102;
+    private static final int MODE_DISSECT_Y = 101;
     private static final int MODE_BTN_W = 30;
-    private static final int MODE_BTN_H = 12;
+    private static final int MODE_BTN_H = 11;
 
     private static final int ARROW_W = 11;
     private static final int SEG_AREA_X = HELIX_X + ARROW_W + 2;

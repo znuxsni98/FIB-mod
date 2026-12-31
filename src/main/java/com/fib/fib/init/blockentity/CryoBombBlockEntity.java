@@ -601,6 +601,7 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
             int baseY = center.getY();
             for (int dy = 0; dy >= -5; dy--) {
                 BlockPos check = new BlockPos(bx, center.getY() + dy, bz);
+                if (!level.isLoaded(check)) continue;
                 if (!level.getBlockState(check).isAir() && !level.getBlockState(check).canBeReplaced()) {
                     baseY = check.getY() + 1;
                     break;
@@ -632,8 +633,9 @@ public class CryoBombBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private static void placeIceSpikeBlock(ServerLevel level, BlockPos pos, BlockState iceState) {
-        if (!level.isInWorldBounds(pos)) return;
+        if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) return;
         BlockState existing = level.getBlockState(pos);
+        if (existing.hasBlockEntity()) return;
         if (existing.isAir() || existing.canBeReplaced() || existing.is(Blocks.SNOW) || existing.is(Blocks.ICE)) {
             level.setBlock(pos, iceState, Block.UPDATE_ALL);
         }

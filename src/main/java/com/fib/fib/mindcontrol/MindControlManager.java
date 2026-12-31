@@ -666,6 +666,13 @@ public final class MindControlManager {
     }
 
     @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            releaseAllByOwner(sp);
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         CONTROLLED_MOBS.clear();
         CONTROLLED_PLAYERS.clear();

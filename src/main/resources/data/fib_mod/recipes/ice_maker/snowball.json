@@ -16,5 +16,11 @@
     "count": 1
   },
   "processing_time": 40,
-  "energy_per_tick": 64
+  "energy_per_tick": 64,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "createdieselgenerators"
+    }
+  ]
 }

@@ -3,6 +3,7 @@ package com.fib.fib.init.blockentity.genetics;
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneKind;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.gui.container.menu.genetics.ThermalIncubatorMenu;
 import com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock;
 import com.fib.fib.init.blockentity.ModBlockEntities;
@@ -78,7 +79,7 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return switch (slot) {
                 case SLOT_MAIN -> stack.getItem() instanceof GeneSyringeItem
-                        || stack.getItem() instanceof GeneSampleItem
+                        || (stack.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(stack))
                         || stack.getItem() instanceof GeneFragmentItem;
                 case SLOT_REAGENT -> stack.is(Items.GLASS_BOTTLE)
                         || stack.is(Items.SUGAR)
@@ -248,7 +249,7 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
         }
 
         // 2. 样本稳定/提纯（常温或低温 + 稳定剂/紫水晶/糖 或 血肉重铸稳定血清）
-        if (main.getItem() instanceof GeneSampleItem && currentTemp != TEMP_HOT) {
+        if (main.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(main) && currentTemp != TEMP_HOT) {
             boolean bioStab = isBiomancyStabilizerReagent(reagent);
             boolean stdStab = reagent.getItem() instanceof StabilizerElixirItem
                     || reagent.is(Items.AMETHYST_SHARD)
@@ -293,14 +294,14 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
         ResourceLocation targetGene = null;
         if (main.getItem() instanceof GeneFragmentItem) {
             targetGene = GeneFragmentItem.getGeneId(main);
-        } else if (main.getItem() instanceof GeneSampleItem && GeneSampleItem.isIdentified(main)) {
+        } else if (main.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(main) && GeneSampleItem.isIdentified(main)) {
             List<ResourceLocation> genes = GeneSampleItem.getGenes(main);
             if (!genes.isEmpty()) {
                 targetGene = genes.get(0);
             }
         }
 
-        if (targetGene != null) {
+        if (targetGene != null && !DarwinAdaptationHandler.DARWIN_GENE_ID.equals(targetGene)) {
             if (currentTemp == TEMP_COLD
                     && (reagent.is(Items.GLASS_BOTTLE) || reagent.getItem() instanceof MutagenSludgeItem)) {
                 return AntiPlasmidItem.createForGene(targetGene);
@@ -341,7 +342,7 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler, SLOT_OUTPUT));
         lazyEnergyHandler = LazyOptional.of(() -> energyStorage);
     }
 

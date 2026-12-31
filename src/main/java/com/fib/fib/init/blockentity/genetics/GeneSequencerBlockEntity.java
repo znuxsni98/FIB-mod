@@ -62,7 +62,7 @@ public class GeneSequencerBlockEntity extends BlockEntity implements MenuProvide
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return switch (slot) {
-                case SLOT_INPUT -> stack.getItem() instanceof GeneSampleItem;
+                case SLOT_INPUT -> stack.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(stack);
                 case SLOT_BLUEPRINT -> stack.getItem() instanceof GeneBlueprintItem;
                 default -> false;
             };
@@ -203,7 +203,7 @@ public class GeneSequencerBlockEntity extends BlockEntity implements MenuProvide
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler, SLOT_OUTPUT));
         lazyEnergyHandler = LazyOptional.of(() -> energyStorage);
     }
 

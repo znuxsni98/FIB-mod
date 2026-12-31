@@ -67,7 +67,7 @@ public class ScientistLabBlockEntity extends BlockEntity implements MenuProvider
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler));
     }
 
     @Override

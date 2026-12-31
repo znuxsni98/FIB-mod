@@ -453,7 +453,7 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler, SLOT_OUT_1, SLOT_OUT_2));
         lazyEnergyHandler = LazyOptional.of(() -> energyStorage);
     }
 

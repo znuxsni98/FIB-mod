@@ -1,9 +1,9 @@
 {
   "kind": "symbiotic",
   "metabolism": 3,
-  "temp_mode": "high",
+  "temp_mode": "hot",
   "allowed_entities": "all",
-  "fragment_tag": "venom",
+  "fragment_tag": "toxin",
   "poison_on_melee": true,
   "active_skill": "venom_spit",
   "skill_cooldown_ticks": 140,

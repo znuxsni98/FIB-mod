@@ -3,7 +3,7 @@
   "metabolism": 4,
   "temp_mode": "normal",
   "allowed_entities": "all",
-  "fragment_tag": "armor",
+  "fragment_tag": "defense",
   "fire_damage_multiplier": 1.55,
   "attribute_modifiers": [
     {

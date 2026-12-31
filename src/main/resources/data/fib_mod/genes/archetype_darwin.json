@@ -1,7 +1,7 @@
 {
   "kind": "positive",
   "metabolism": 4,
-  "temp_mode": "high",
+  "temp_mode": "hot",
   "allowed_entities": "all",
   "fragment_tag": "archetype",
   "attribute_modifiers": [

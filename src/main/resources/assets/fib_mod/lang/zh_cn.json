@@ -703,5 +703,15 @@
   "gene.fib_mod.fungal_tendon_blade": "菌化镰刃肌腱",
   "gene.fib_mod.fungal_tendon_blade.desc": "共生：攻击 +4.5、攻速 +20%、移速 +10%，但畏火且加快饥饿消耗",
   "gene.fib_mod.hivemind_carapace": "蜂巢灾厄重壳",
-  "gene.fib_mod.hivemind_carapace.desc": "共生：生命 +10、护甲 +7、韧性 +3、击退抗性 +40%，但移速 -8% 且畏火"
+  "gene.fib_mod.hivemind_carapace.desc": "共生：生命 +10、护甲 +7、韧性 +3、击退抗性 +40%，但移速 -8% 且畏火",
+  "gui.fib_mod.scientist_lab.tab_genes": "基因列表",
+  "gui.fib_mod.scientist_lab.tab_darwin": "达尔文适应",
+  "gui.fib_mod.scientist_lab.homozygous": "[纯合]",
+  "gui.fib_mod.scientist_lab.heterozygous": "[杂合]",
+  "gui.fib_mod.scientist_lab.darwin_counts": "%s [免疫%s/适应%s]",
+  "gui.fib_mod.scientist_lab.darwin_hint_empty": "点击右上「达尔文适应」或按住 Shift 查看",
+  "gui.fib_mod.scientist_lab.darwin_hint_counts": "已免疫 %s 项伤害 · 点右上或按Shift查看",
+  "gui.fib_mod.scientist_lab.sample_meta": "纯度 %s%%  稳定度 %s%%",
+  "gui.fib_mod.scientist_lab.darwin_motto": "「物竞天择，适者生存」",
+  "gui.fib_mod.scientist_lab.darwin_immune": "免疫"
 }

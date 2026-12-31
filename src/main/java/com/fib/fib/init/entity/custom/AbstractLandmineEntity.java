@@ -203,7 +203,8 @@ public abstract class AbstractLandmineEntity extends Entity {
         if (isArmed()) {
             AABB triggerBox = this.getBoundingBox().inflate(0.18D, 0.22D, 0.18D);
             List<LivingEntity> entities = level().getEntitiesOfClass(
-                    LivingEntity.class, triggerBox, LivingEntity::isAlive);
+                    LivingEntity.class, triggerBox,
+                    e -> e.isAlive() && !(e instanceof net.minecraft.world.entity.player.Player p && p.isSpectator()));
             for (LivingEntity entity : entities) {
                 if (shouldTriggerFor(entity)) {
                     triggerDetonation();

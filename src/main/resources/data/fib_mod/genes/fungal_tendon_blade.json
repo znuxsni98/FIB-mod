@@ -3,7 +3,7 @@
   "metabolism": 3,
   "temp_mode": "normal",
   "allowed_entities": "all",
-  "fragment_tag": "feral",
+  "fragment_tag": "combat",
   "fire_damage_multiplier": 1.4,
   "extra_hunger_drain": 0.025,
   "attribute_modifiers": [

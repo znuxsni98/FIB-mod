@@ -1,9 +1,7 @@
 package com.fib.fib.init.item.custom;
 
-import com.fib.fib.client.render.item.LandmineItemRenderer;
 import com.fib.fib.init.entity.custom.AbstractLandmineEntity;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -16,7 +14,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.fml.DistExecutor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -62,12 +62,8 @@ public class LandmineItem extends Item {
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                return LandmineItemRenderer.getInstance();
-            }
-        });
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> com.fib.fib.client.render.item.LandmineClientHooks.initClient(consumer));
     }
 
     @Override
@@ -98,6 +94,7 @@ public class LandmineItem extends Item {
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
+
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
@@ -105,7 +102,6 @@ public class LandmineItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level,
                                 List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable(tooltipKey).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.fib_mod.landmine.bury_hint")
-                .withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.fib_mod.landmine.throw_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

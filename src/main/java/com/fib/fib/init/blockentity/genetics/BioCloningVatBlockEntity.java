@@ -328,7 +328,7 @@ public class BioCloningVatBlockEntity extends BlockEntity implements MenuProvide
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler));
         lazyEnergyHandler = LazyOptional.of(() -> energyStorage);
     }
 

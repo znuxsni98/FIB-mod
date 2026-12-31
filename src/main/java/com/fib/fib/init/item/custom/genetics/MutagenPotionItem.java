@@ -5,6 +5,7 @@ import com.fib.fib.genetics.capability.IGeneData;
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneKind;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.genetics.runtime.GeneRuntimeHandler;
 import com.fib.fib.init.item.ModItems;
 import net.minecraft.ChatFormatting;
@@ -108,7 +109,8 @@ public class MutagenPotionItem extends Item {
             List<GeneDefinition> goodPool = new ArrayList<>();
             List<GeneDefinition> badPool = new ArrayList<>();
             for (GeneDefinition def : GeneRegistry.all()) {
-                if (!def.getHostFilter().allows(player) || !def.getRequiresGenes().isEmpty()) {
+                if (DarwinAdaptationHandler.DARWIN_GENE_ID.equals(def.getId())
+                        || !def.getHostFilter().allows(player) || !def.getRequiresGenes().isEmpty()) {
                     continue;
                 }
                 if (def.getKind() == GeneKind.NEGATIVE) {

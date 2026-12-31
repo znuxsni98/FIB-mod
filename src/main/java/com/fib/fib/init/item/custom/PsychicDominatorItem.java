@@ -111,6 +111,9 @@ public class PsychicDominatorItem extends Item {
 
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             boolean creative = sp.getAbilities().instabuild;
+            if (creative) {
+                sp.getCooldowns().removeCooldown(this);
+            }
             switch (mode) {
                 case PULSE -> {
                     if (!creative && sp.getCooldowns().isOnCooldown(this)) {
@@ -200,8 +203,13 @@ public class PsychicDominatorItem extends Item {
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
         if (entity instanceof Player player && player.isShiftKeyDown() && player.level().isClientSide) {
-            ModMessages.sendToServer(new MindControlActionPacket(MindControlActionPacket.ACTION_RELEASE_ALL));
-            return true;
+            Boolean aimingAir = net.minecraftforge.fml.DistExecutor.unsafeCallWhenOn(
+                    net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> com.fib.fib.client.MindControlClientHooks::isAimingAtAir);
+            if (Boolean.TRUE.equals(aimingAir)) {
+                ModMessages.sendToServer(new MindControlActionPacket(MindControlActionPacket.ACTION_RELEASE_ALL));
+                return true;
+            }
         }
         return false;
     }

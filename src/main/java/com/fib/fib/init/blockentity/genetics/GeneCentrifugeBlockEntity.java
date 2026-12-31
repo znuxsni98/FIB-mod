@@ -71,7 +71,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return switch (slot) {
-                case SLOT_INPUT -> isEssenceItem(stack) || stack.getItem() instanceof GeneSampleItem;
+                case SLOT_INPUT -> isEssenceItem(stack) || (stack.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(stack));
                 case SLOT_SOLVENT -> isEmptyContainer(stack) || isSolventItem(stack);
                 default -> false;
             };
@@ -228,7 +228,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
         if (isEssenceItem(input)) {
             return isEmptyContainer(itemHandler.getStackInSlot(SLOT_SOLVENT));
         }
-        if (input.getItem() instanceof GeneSampleItem) {
+        if (input.getItem() instanceof GeneSampleItem && !GeneSampleItem.isBloodSample(input)) {
             return GeneSampleItem.getPurity(input) < 100;
         }
         return false;
@@ -279,7 +279,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
         if (solvent.isEmpty()) {
             return;
         }
-        if (solvent.is(Items.POTION)) {
+        if (solvent.is(Items.POTION) && solvent.getCount() == 1) {
             itemHandler.setStackInSlot(SLOT_SOLVENT, new ItemStack(Items.GLASS_BOTTLE));
         } else {
             solvent.shrink(1);
@@ -330,7 +330,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
     @Override
     public void onLoad() {
         super.onLoad();
-        lazyItemHandler = LazyOptional.of(() -> itemHandler);
+        lazyItemHandler = LazyOptional.of(() -> new OutputOnlyExtractHandler(itemHandler, SLOT_OUTPUT, SLOT_BYPRODUCT));
         lazyEnergyHandler = LazyOptional.of(() -> energyStorage);
     }
 

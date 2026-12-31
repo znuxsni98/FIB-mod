@@ -703,5 +703,15 @@
   "gene.fib_mod.fungal_tendon_blade": "Fungal Tendon Blade",
   "gene.fib_mod.fungal_tendon_blade.desc": "Symbiotic: +4.5 Attack, +20% Attack Speed, +10% Speed, fire-vulnerable with higher hunger drain",
   "gene.fib_mod.hivemind_carapace": "Hivemind Calamity Carapace",
-  "gene.fib_mod.hivemind_carapace.desc": "Symbiotic: +10 Health, +7 Armor, +3 Toughness, +40% Knockback Resistance, -8% Speed and fire-vulnerable"
+  "gene.fib_mod.hivemind_carapace.desc": "Symbiotic: +10 Health, +7 Armor, +3 Toughness, +40% Knockback Resistance, -8% Speed and fire-vulnerable",
+  "gui.fib_mod.scientist_lab.tab_genes": "Genes",
+  "gui.fib_mod.scientist_lab.tab_darwin": "Darwin",
+  "gui.fib_mod.scientist_lab.homozygous": "[AA]",
+  "gui.fib_mod.scientist_lab.heterozygous": "[Aa]",
+  "gui.fib_mod.scientist_lab.darwin_counts": "%s [Imm:%s/Adp:%s]",
+  "gui.fib_mod.scientist_lab.darwin_hint_empty": "Click [Darwin] or hold Shift to inspect",
+  "gui.fib_mod.scientist_lab.darwin_hint_counts": "%s immune · Click [Darwin] or hold Shift",
+  "gui.fib_mod.scientist_lab.sample_meta": "Purity %s%%  Stability %s%%",
+  "gui.fib_mod.scientist_lab.darwin_motto": "\"Survival of the Fittest\"",
+  "gui.fib_mod.scientist_lab.darwin_immune": "IMMUNE"
 }

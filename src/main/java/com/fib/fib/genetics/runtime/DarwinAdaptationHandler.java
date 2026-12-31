@@ -317,6 +317,9 @@ public final class DarwinAdaptationHandler {
             } finally {
                 exitManagedHurt();
             }
+        } else {
+            // 被任意伤害类型/武器致死时也计入一次达尔文适应（同 tick 去重，重生时由 PlayerEvent.Clone 保留）
+            consumeOrPeekMultiplier(entity, event.getSource());
         }
     }
 

@@ -7,7 +7,7 @@
   "item_input": {
     "item": "createdieselgenerators:mold",
     "nbt": {
-      "Mold":"createdieselgenerators:lines"
+      "Mold": "createdieselgenerators:lines"
     }
   },
   "consume_item": false,
@@ -16,5 +16,11 @@
     "count": 1
   },
   "processing_time": 100,
-  "energy_per_tick": 64
+  "energy_per_tick": 64,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "createdieselgenerators"
+    }
+  ]
 }
