@@ -76,19 +76,16 @@ public class SnapHoneycombEntity extends ThrowableItemProjectile {
         sl.sendParticles(ParticleTypes.WAX_ON, x, y, z, 18, 0.55D, 0.45D, 0.55D, 0.12D);
         sl.sendParticles(ParticleTypes.CRIT, x, y, z, 12, 0.4D, 0.4D, 0.4D, 0.15D);
 
-        Entity owner = this.getOwner();
+        final Entity owner = this.getOwner();
+        final Entity directHit = (result instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
         DamageSource snapSource = sl.damageSources().thrown(this, owner);
         Set<Mob> affectedMobs = new HashSet<>();
 
         // 直接碰撞伤害（不误伤友方玩家/村民/驯服宠物）
-        Entity directHit = null;
-        if (result instanceof EntityHitResult ehr) {
-            directHit = ehr.getEntity();
-            if (directHit != owner && directHit.isAlive() && !isProtectedFriendly(directHit)) {
-                directHit.hurt(snapSource, DIRECT_DAMAGE);
-                if (directHit instanceof Mob mob) {
-                    affectedMobs.add(mob);
-                }
+        if (directHit != null && directHit != owner && directHit.isAlive() && !isProtectedFriendly(directHit)) {
+            directHit.hurt(snapSource, DIRECT_DAMAGE);
+            if (directHit instanceof Mob mob) {
+                affectedMobs.add(mob);
             }
         }
 
