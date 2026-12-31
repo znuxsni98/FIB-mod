@@ -115,9 +115,35 @@ public final class FibEyeQuotes {
                 addSubtitlesMethod.invoke(quote, subtitles);
                 QUOTES.put(id, quote);
             }
+
+            // 将 EnigmaticLegacy 原版 3 条激活语音的字幕替换为单段 19.6s（对齐 eye_01_bind.ogg），
+            // 防止旧版双段字幕在中途切到第二行（甚至空行触发 greatestWidth 崩溃）。
+            overrideNarratorIntroSubtitles(quoteClass, subtitlesClass, subtitlesCtor);
+
             FIBMod.LOGGER.info("[FIBMod] Registered {} EnigmaticLegacy eye quotes.", QUOTES.size());
         } catch (Throwable t) {
             FIBMod.LOGGER.error("[FIBMod] Failed to register EnigmaticLegacy eye quotes.", t);
+        }
+    }
+
+    private static void overrideNarratorIntroSubtitles(Class<?> quoteClass, Class<?> subtitlesClass,
+                                                       Constructor<?> subtitlesCtor) {
+        try {
+            java.lang.reflect.Field subtitlesField = quoteClass.getDeclaredField("subtitles");
+            subtitlesField.setAccessible(true);
+            Method setQuoteMethod = subtitlesClass.getMethod("setQuote", quoteClass);
+            double duration = QUOTE_SPECS.getOrDefault("eye_01_bind", 19.6);
+            String[] introFields = {"ANOTHER_DEMIGOD", "ANOTHER_EON", "PERHAPS_YOU"};
+            for (String fieldName : introFields) {
+                Object introQuote = quoteClass.getField(fieldName).get(null);
+                if (introQuote == null) continue;
+                Object newSubtitles = subtitlesCtor.newInstance(duration);
+                setQuoteMethod.invoke(newSubtitles, introQuote);
+                subtitlesField.set(introQuote, newSubtitles);
+            }
+            FIBMod.LOGGER.info("[FIBMod] Replaced EnigmaticLegacy NARRATOR_INTROS subtitles with {}s single-line subtitles.", duration);
+        } catch (Throwable t) {
+            FIBMod.LOGGER.warn("[FIBMod] Failed to override EnigmaticLegacy NARRATOR_INTROS subtitles.", t);
         }
     }
 
