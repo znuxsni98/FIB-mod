@@ -99,20 +99,33 @@ public class PsychicDominatorItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-
         Mode mode = getMode(stack);
+
+        // 非控制模式下潜行右键：直接释放全部受控单位
+        if (player.isShiftKeyDown() && mode != Mode.PULSE) {
+            if (!level.isClientSide && player instanceof ServerPlayer sp) {
+                MindControlManager.releaseAllByOwner(sp);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
+            boolean creative = sp.getAbilities().instabuild;
             switch (mode) {
                 case PULSE -> {
-                    if (sp.getCooldowns().isOnCooldown(this)) {
+                    if (!creative && sp.getCooldowns().isOnCooldown(this)) {
                         return InteractionResultHolder.fail(stack);
                     }
                     MindControlManager.triggerDominatorPulse(sp);
-                    sp.getCooldowns().addCooldown(this, MindControlManager.PULSE_COOLDOWN_TICKS);
+                    if (!creative) {
+                        sp.getCooldowns().addCooldown(this, MindControlManager.PULSE_COOLDOWN_TICKS);
+                    }
                 }
                 case FOLLOW -> {
                     MindControlManager.issueFollowOrder(sp);
-                    sp.getCooldowns().addCooldown(this, 8);
+                    if (!creative) {
+                        sp.getCooldowns().addCooldown(this, 8);
+                    }
                 }
                 case ATTACK -> {
                     LivingEntity target = raycastLivingTarget(sp, 40.0);
@@ -122,7 +135,9 @@ public class PsychicDominatorItem extends Item {
                         sp.displayClientMessage(
                                 Component.translatable("message.fib_mod.psychic_dominator.no_target"), true);
                     }
-                    sp.getCooldowns().addCooldown(this, 8);
+                    if (!creative) {
+                        sp.getCooldowns().addCooldown(this, 8);
+                    }
                 }
                 case MOVE_HOLD -> {
                     var hit = sp.pick(40.0, 0.0F, false);
@@ -130,7 +145,9 @@ public class PsychicDominatorItem extends Item {
                         BlockPos pos = BlockPos.containing(hit.getLocation());
                         MindControlManager.issueMoveOrder(sp, pos);
                     }
-                    sp.getCooldowns().addCooldown(this, 8);
+                    if (!creative) {
+                        sp.getCooldowns().addCooldown(this, 8);
+                    }
                 }
             }
         }
@@ -144,9 +161,17 @@ public class PsychicDominatorItem extends Item {
             return InteractionResult.PASS;
         }
         Mode mode = getMode(ctx.getItemInHand());
+        if (player.isShiftKeyDown() && mode != Mode.PULSE) {
+            if (!ctx.getLevel().isClientSide && player instanceof ServerPlayer sp) {
+                MindControlManager.releaseAllByOwner(sp);
+            }
+            return InteractionResult.sidedSuccess(ctx.getLevel().isClientSide());
+        }
         if (mode == Mode.MOVE_HOLD && !ctx.getLevel().isClientSide && player instanceof ServerPlayer sp) {
             MindControlManager.issueMoveOrder(sp, ctx.getClickedPos());
-            sp.getCooldowns().addCooldown(this, 8);
+            if (!sp.getAbilities().instabuild) {
+                sp.getCooldowns().addCooldown(this, 8);
+            }
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
@@ -156,9 +181,17 @@ public class PsychicDominatorItem extends Item {
     public InteractionResult interactLivingEntity(ItemStack stack, Player player,
                                                   LivingEntity target, InteractionHand hand) {
         Mode mode = getMode(stack);
+        if (player.isShiftKeyDown() && mode != Mode.PULSE) {
+            if (!player.level().isClientSide && player instanceof ServerPlayer sp) {
+                MindControlManager.releaseAllByOwner(sp);
+            }
+            return InteractionResult.sidedSuccess(player.level().isClientSide());
+        }
         if (mode == Mode.ATTACK && !player.level().isClientSide && player instanceof ServerPlayer sp) {
             MindControlManager.issueAttackOrder(sp, target);
-            sp.getCooldowns().addCooldown(this, 8);
+            if (!sp.getAbilities().instabuild) {
+                sp.getCooldowns().addCooldown(this, 8);
+            }
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

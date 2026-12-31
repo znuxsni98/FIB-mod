@@ -26,15 +26,22 @@ import java.util.Map;
 /**
  * 科学家实验平台（基因检测分析仪）PNG 纹理界面（224×214，零冗余 DNA 装饰）：
  * <ul>
- *   <li>左侧样本检测槽 + 实时生物体征脉搏示波器（取代冗余 DNA 装饰）。</li>
- *   <li>右侧可滚动展示已植入基因、纯合/杂合状态、排异值与代谢负荷，支持 Shift 展开达尔文适应表。</li>
+ *   <li>左侧样本检测槽 + 实时生物体征脉搏示波器。</li>
+ *   <li>右侧可滚动展示已植入基因、纯合/杂合状态、排异值与代谢负荷。</li>
+ *   <li>检测到「原型基因·达尔文」时，既可点击右上角「达尔文适应」切换按钮，也可按住 Shift 直接查看已免疫/已适应的伤害列表（支持血液样本与自身扫描）。</li>
  * </ul>
  */
 public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu> {
 
     private static final ResourceLocation GUI_TEX = new ResourceLocation("fib_mod", "textures/gui/scientist_lab_gui.png");
 
+    private static final int TAB_BTN_X = 160;
+    private static final int TAB_BTN_Y = 23;
+    private static final int TAB_BTN_W = 54;
+    private static final int TAB_BTN_H = 11;
+
     private int listScroll = 0;
+    private boolean showDarwinTab = false;
 
     public ScientistLabScreen(ScientistLabMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -42,6 +49,18 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         this.imageHeight = 214;
         this.inventoryLabelX = 32;
         this.inventoryLabelY = 121;
+    }
+
+    private IGeneData resolveActiveGeneData() {
+        ItemStack sample = menu.getAnalyzedSample();
+        if (!sample.isEmpty() && sample.getItem() instanceof GeneSampleItem) {
+            if (GeneSampleItem.isBloodSample(sample)) {
+                return GeneSampleItem.getBloodGeneData(sample);
+            }
+            return null;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null ? GeneDataProvider.get(mc.player).orElse(null) : null;
     }
 
     @Override
@@ -70,6 +89,16 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             };
             int py = midY + offset;
             gg.fill(bx + dx, py, bx + dx + 1, py + 2, 0xFF4CF2B0);
+        }
+
+        // 若受检者持有达尔文基因，绘制右上角「达尔文适应 / 基因列表」切换按钮
+        IGeneData activeData = resolveActiveGeneData();
+        if (activeData != null && activeData.hasExpressedGene(DarwinAdaptationHandler.DARWIN_GENE_ID)) {
+            boolean hoverTab = GeneGuiRenderer.isInside(mouseX, mouseY, x + TAB_BTN_X, y + TAB_BTN_Y, TAB_BTN_W, TAB_BTN_H);
+            boolean viewingDarwin = showDarwinTab || Screen.hasShiftDown();
+            Component tabLabel = Component.literal(viewingDarwin ? "基因列表" : "达尔文适应");
+            GeneGuiRenderer.drawSciFiButton(gg, this.font, x + TAB_BTN_X, y + TAB_BTN_Y, TAB_BTN_W, TAB_BTN_H,
+                    tabLabel, viewingDarwin, hoverTab, 0xFFFFD866);
         }
     }
 
@@ -101,6 +130,9 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             subjectTitle = Component.translatable("gui.fib_mod.scientist_lab.self_subject").getString();
         }
 
+        if (this.font.width(subjectTitle) > 96) {
+            subjectTitle = this.font.plainSubstrByWidth(subjectTitle, 90) + "…";
+        }
         gg.drawString(this.font, subjectTitle, 61, 25, 0xFF6CE5FF, false);
 
         if (analyzingRawSample) {
@@ -131,8 +163,11 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         GeneGuiRenderer.drawProgressBar(gg, 61, 48, 150, 4, rejPct, 100, rejCol);
 
         boolean hasDarwin = activeData.hasExpressedGene(DarwinAdaptationHandler.DARWIN_GENE_ID);
-        if (hasDarwin && Screen.hasShiftDown()) {
-            renderDarwinAdaptationList(gg, activeData.getDarwinAdaptations());
+        Map<String, Integer> adaptMap = activeData.getDarwinAdaptations();
+
+        // 若持有达尔文基因且点击了「达尔文适应」按钮或按住 Shift，展示可滚动的伤害免疫/适应表
+        if (hasDarwin && (showDarwinTab || Screen.hasShiftDown())) {
+            renderDarwinAdaptationList(gg, adaptMap);
             return;
         }
 
@@ -156,7 +191,14 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             int col = isDarwin ? 0xFFFFD866 : (slot.isHomozygous() ? 0xFF5CF2C2 : 0xFFCDEFFF);
 
             if (isDarwin) {
-                gg.drawString(this.font, DarwinTooltipHelper.animatedGradientText(nameComp.getString() + " " + zygosity), 61, rowY, 0xFFFFFFFF, false);
+                int immuneCount = 0;
+                for (int hits : adaptMap.values()) {
+                    if (DarwinAdaptationHandler.getMultiplierForHits(hits) <= 0.0001F) {
+                        immuneCount++;
+                    }
+                }
+                String darwinText = nameComp.getString() + " [免疫" + immuneCount + "/适应" + adaptMap.size() + "]";
+                gg.drawString(this.font, DarwinTooltipHelper.animatedGradientText(darwinText), 61, rowY, 0xFFFFFFFF, false);
             } else {
                 gg.drawString(this.font, "• " + nameComp.getString() + " " + zygosity, 61, rowY, col, false);
             }
@@ -164,11 +206,24 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         }
 
         if (hasDarwin) {
-            gg.drawString(this.font, Component.translatable("tooltip.fib_mod.darwin.hold_shift"), 61, 104, 0xFF5CE1FF, false);
+            String hint = adaptMap.isEmpty()
+                    ? "点击右上「达尔文适应」或按住 Shift 查看"
+                    : ("已免疫 " + countImmune(adaptMap) + " 项伤害 · 点右上或按Shift查看");
+            gg.drawString(this.font, hint, 61, 104, 0xFF5CE1FF, false);
         } else if (slots.size() > maxRows) {
             gg.drawString(this.font, Component.translatable("gui.fib_mod.scientist_lab.scroll_hint",
                     listScroll + 1, Math.min(slots.size(), listScroll + maxRows), slots.size()), 61, 106, 0xFF6B9BB5, false);
         }
+    }
+
+    private static int countImmune(Map<String, Integer> adaptMap) {
+        int c = 0;
+        for (int hits : adaptMap.values()) {
+            if (DarwinAdaptationHandler.getMultiplierForHits(hits) <= 0.0001F) {
+                c++;
+            }
+        }
+        return c;
     }
 
     private void renderSampleGeneList(GuiGraphics gg, ItemStack sample) {
@@ -229,6 +284,21 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
             gg.drawString(this.font, Component.translatable("tooltip.fib_mod.darwin.scroll_hint",
                     listScroll + 1, Math.min(entries.size(), listScroll + maxRows), entries.size()), 61, 106, 0xFF6B9BB5, false);
         }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            IGeneData activeData = resolveActiveGeneData();
+            if (activeData != null && activeData.hasExpressedGene(DarwinAdaptationHandler.DARWIN_GENE_ID)
+                    && GeneGuiRenderer.isInside((int) mouseX, (int) mouseY,
+                    this.leftPos + TAB_BTN_X, this.topPos + TAB_BTN_Y, TAB_BTN_W, TAB_BTN_H)) {
+                showDarwinTab = !showDarwinTab;
+                listScroll = 0;
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override

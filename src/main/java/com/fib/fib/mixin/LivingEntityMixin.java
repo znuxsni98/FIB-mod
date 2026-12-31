@@ -127,4 +127,24 @@ public abstract class LivingEntityMixin {
         }
         original.call(source);
     }
+
+    /**
+     * 原型基因·达尔文拦截 /kill（LivingEntity#kill）：走达尔文适应曲线，前 4 次按比例扣血并累积适应，第 5 次起完全免疫。
+     */
+    @WrapMethod(method = "kill")
+    private void fib$darwinWrapKill(Operation<Void> original) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (!self.level().isClientSide && DarwinAdaptationHandler.hasDarwinGene(self)
+                && com.fib.fib.Config.DARWIN_BLOCK_KILL_COMMAND.get()) {
+            DamageSource killSrc = self.damageSources().genericKill();
+            if (DarwinAdaptationHandler.shouldBlockHurt(self, killSrc, Float.MAX_VALUE)) {
+                return;
+            }
+            // 未完全免疫前：以可控伤害触发一次 hurt 流程（配合 onLivingHurt 钳制）而不直接秒杀
+            float safeDmg = Math.max(1.0F, self.getMaxHealth() * 0.25F);
+            self.hurt(killSrc, safeDmg);
+            return;
+        }
+        original.call();
+    }
 }

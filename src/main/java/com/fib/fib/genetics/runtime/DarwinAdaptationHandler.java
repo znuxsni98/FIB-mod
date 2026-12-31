@@ -17,6 +17,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -47,6 +48,7 @@ public final class DarwinAdaptationHandler {
 
     /** 按实体与伤害键分别缓存同 tick 已结算结果，避免多伤害源同 tick 覆盖导致重复计数。 */
     private static final Map<LivingEntity, Map<String, LastHitRecord>> LAST_HITS = new WeakHashMap<>();
+    private static final Map<LivingEntity, Long> LAST_FEEDBACK_TICK = new WeakHashMap<>();
 
     private record LastHitRecord(long gameTime, float multiplier) {}
 
@@ -126,9 +128,12 @@ public final class DarwinAdaptationHandler {
 
     public static boolean isKillOrVoidDamage(DamageSource source) {
         if (source == null) return false;
+        String msgId = source.getMsgId();
         return source.is(DamageTypes.GENERIC_KILL)
                 || source.is(DamageTypes.FELL_OUT_OF_WORLD)
-                || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+                || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || "genericKill".equals(msgId)
+                || "outOfWorld".equals(msgId);
     }
 
     /**
@@ -293,21 +298,53 @@ public final class DarwinAdaptationHandler {
         }
     }
 
+    /**
+     * Forge 事件层死亡兜底（ServerPlayer.die 不调用 super.die，必须在此层拦截 /kill 与已免疫致死伤害）。
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onLivingDeath(LivingDeathEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide || !hasDarwinGene(entity)) {
+            return;
+        }
+        if (shouldPreventDeath(entity, event.getSource())) {
+            event.setCanceled(true);
+            enterManagedHurt();
+            try {
+                if (entity.getHealth() <= 0.0F) {
+                    entity.setHealth(Math.max(1.0F, entity.getMaxHealth() * 0.25F));
+                }
+            } finally {
+                exitManagedHurt();
+            }
+        }
+    }
+
+    private static boolean canEmitFeedback(LivingEntity entity) {
+        long now = entity.level().getGameTime();
+        Long last = LAST_FEEDBACK_TICK.get(entity);
+        if (last != null && now - last < 10L) {
+            return false;
+        }
+        LAST_FEEDBACK_TICK.put(entity, now);
+        return true;
+    }
+
     private static void emitAdaptFeedback(LivingEntity entity) {
-        if (entity.level() instanceof ServerLevel sl) {
+        if (entity.level() instanceof ServerLevel sl && canEmitFeedback(entity)) {
             sl.sendParticles(ParticleTypes.ENCHANT,
                     entity.getX(), entity.getY() + entity.getBbHeight() * 0.6D, entity.getZ(),
-                    8, 0.35, 0.4, 0.35, 0.12);
+                    3, 0.3, 0.35, 0.3, 0.08);
         }
     }
 
     private static void emitImmuneFeedback(LivingEntity entity) {
-        if (entity.level() instanceof ServerLevel sl) {
+        if (entity.level() instanceof ServerLevel sl && canEmitFeedback(entity)) {
             sl.sendParticles(ParticleTypes.END_ROD,
                     entity.getX(), entity.getY() + entity.getBbHeight() * 0.6D, entity.getZ(),
-                    10, 0.4, 0.45, 0.4, 0.05);
+                    2, 0.3, 0.35, 0.3, 0.03);
             sl.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
-                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.45F);
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7F, 1.45F);
         }
     }
 }
