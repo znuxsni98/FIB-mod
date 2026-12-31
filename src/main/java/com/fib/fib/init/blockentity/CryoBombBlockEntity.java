@@ -8,6 +8,7 @@ import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.init.entity.custom.CryoShrapnelEntity;
 import com.fib.fib.miscellaneous.turret.TurretSporeCompat;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
