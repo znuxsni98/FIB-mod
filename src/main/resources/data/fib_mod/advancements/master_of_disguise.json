@@ -1,0 +1,23 @@
+{
+  "parent": "fib_mod:root",
+  "display": {
+    "icon": {
+      "item": "fib_mod:unstable_ginger"
+    },
+    "title": {
+      "translate": "advancements.fib_mod.master_of_disguise.title"
+    },
+    "description": {
+      "translate": "advancements.fib_mod.master_of_disguise.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "ate_disguised_ginger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

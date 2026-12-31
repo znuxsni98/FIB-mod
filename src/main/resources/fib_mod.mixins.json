@@ -23,7 +23,8 @@
     "fungified.GameRendererAccessor",
     "fungified.PostChainAccessor",
     "client.LivingEntityRendererFrozenMixin",
-    "client.GeoEntityRendererFrozenMixin"
+    "client.GeoEntityRendererFrozenMixin",
+    "client.GuiGraphicsGingerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

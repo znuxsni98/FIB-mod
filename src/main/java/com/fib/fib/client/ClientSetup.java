@@ -201,6 +201,16 @@ public class ClientSetup {
         );
 
         event.registerEntityRenderer(
+                ModEntities.EXPLOSIVE_BANDAGE.get(),
+                com.fib.fib.client.render.entity.ExplosiveBandageRenderer::new
+        );
+
+        event.registerEntityRenderer(
+                ModEntities.SNAP_HONEYCOMB.get(),
+                net.minecraft.client.renderer.entity.ThrownItemRenderer::new
+        );
+
+        event.registerEntityRenderer(
                 ModEntities.TURRET_TRACER.get(),
                 com.fib.fib.client.render.entity.TurretTracerRenderer::new
         );

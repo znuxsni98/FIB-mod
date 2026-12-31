@@ -235,6 +235,27 @@ public class ModItems {
             ITEMS.register("ork_waaagh_mutagen", () -> new com.fib.fib.init.item.custom.genetics.OrkGeneBrewItem(
                     new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON), true));
 
+    // ---------- 整活食物与武器 ----------
+    /** 锟斤拷：随机编码溢出整活食物。 */
+    public static final RegistryObject<Item> MOJIBAKE_SKEWER =
+            ITEMS.register("mojibake_skewer", () -> new com.fib.fib.init.item.custom.MojibakeSkewerItem(
+                    new Item.Properties().stacksTo(64).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
+    /** 姜（不稳定紫红黑闪烁）：可与任意食物合成伪装的姜（不消耗原食物）。 */
+    public static final RegistryObject<Item> UNSTABLE_GINGER =
+            ITEMS.register("unstable_ginger", () -> new com.fib.fib.init.item.custom.UnstableGingerItem(
+                    new Item.Properties().stacksTo(64).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
+    /** 炸绷：可无限叠加贴附在生物或方块上的爆性绷带，遇火/打火石引爆。 */
+    public static final RegistryObject<Item> EXPLOSIVE_BANDAGE =
+            ITEMS.register("explosive_bandage", () -> new com.fib.fib.init.item.custom.ExplosiveBandageItem(
+                    new Item.Properties().stacksTo(64)));
+
+    /** 炸脾：蜜脾外形摔炮投掷物，受击敌对生物立刻丢失追逐目标。 */
+    public static final RegistryObject<Item> SNAP_HONEYCOMB =
+            ITEMS.register("snap_honeycomb", () -> new com.fib.fib.init.item.custom.SnapHoneycombItem(
+                    new Item.Properties().stacksTo(64)));
+
     public static void register(IEventBus eventBus) {
         com.fib.fib.miscellaneous.turret.TurretItems.init();
         ITEMS.register(eventBus);

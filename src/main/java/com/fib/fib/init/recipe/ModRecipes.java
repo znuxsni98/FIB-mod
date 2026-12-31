@@ -39,6 +39,11 @@ public class ModRecipes {
     public static final RegistryObject<RecipeSerializer<IceMakerRecipe>> ICE_MAKER_SERIALIZER =
             RECIPE_SERIALIZERS.register("ice_maker", IceMakerRecipeSerializer::new);
 
+    public static final RegistryObject<RecipeSerializer<com.fib.fib.init.recipe.custom.DisguisedGingerRecipe>> DISGUISED_GINGER_SERIALIZER =
+            RECIPE_SERIALIZERS.register("disguised_ginger", () ->
+                    new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
+                            com.fib.fib.init.recipe.custom.DisguisedGingerRecipe::new));
+
     public static void register(IEventBus eventBus) {
         RECIPE_TYPES.register(eventBus);
         RECIPE_SERIALIZERS.register(eventBus);

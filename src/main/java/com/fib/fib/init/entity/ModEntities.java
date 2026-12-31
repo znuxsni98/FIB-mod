@@ -240,6 +240,30 @@ public class ModEntities {
                             .build("tripwire_anchor")
             );
 
+    /** 贴附在方块上的炸绷实体（无限叠加层数）。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.ExplosiveBandageEntity>> EXPLOSIVE_BANDAGE =
+            ENTITIES.register("explosive_bandage", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.ExplosiveBandageEntity>of(
+                                    com.fib.fib.init.entity.custom.ExplosiveBandageEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.42F, 0.42F)
+                            .clientTrackingRange(64)
+                            .updateInterval(4)
+                            .build("explosive_bandage")
+            );
+
+    /** 炸脾摔炮投射物。 */
+    public static final RegistryObject<EntityType<com.fib.fib.init.entity.custom.SnapHoneycombEntity>> SNAP_HONEYCOMB =
+            ENTITIES.register("snap_honeycomb", () ->
+                    EntityType.Builder.<com.fib.fib.init.entity.custom.SnapHoneycombEntity>of(
+                                    com.fib.fib.init.entity.custom.SnapHoneycombEntity::new,
+                                    MobCategory.MISC)
+                            .sized(0.25F, 0.25F)
+                            .clientTrackingRange(64)
+                            .updateInterval(4)
+                            .build("snap_honeycomb")
+            );
+
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
     }

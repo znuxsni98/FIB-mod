@@ -26,6 +26,10 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModItems.CANNED_MUSHROOMS.get());
                         pOutput.accept(ModItems.SPRING_AND_AUTUMN_INTESTINES.get());
                         pOutput.accept(ModItems.WILD_DOG_MILK.get());
+                        pOutput.accept(ModItems.MOJIBAKE_SKEWER.get());
+                        pOutput.accept(ModItems.UNSTABLE_GINGER.get());
+                        pOutput.accept(ModItems.EXPLOSIVE_BANDAGE.get());
+                        pOutput.accept(ModItems.SNAP_HONEYCOMB.get());
                         pOutput.accept(ModItems.SOLAR_PANEL_CONTROLLER.get());
                         pOutput.accept(ModItems.ICE_BALL.get());
                         pOutput.accept(ModItems.COAL_BALL.get());
