@@ -39,8 +39,8 @@ import java.util.List;
 /**
  * 基因离心提纯机方块实体：
  * <ul>
- *   <li>槽位 0：主输入（血肉模组精华 / 任意 essence 物品，或纯度 &lt; 100 的基因样本）</li>
- *   <li>槽位 1：培养基/溶剂（水瓶、糖、营养膏等；粗提取必需，二次提纯放入可减缓稳定度损耗）</li>
+ *   <li>槽位 0：主输入（血肉重铸精华提取器产出的生物精华 {@code biomancy:essence}，或纯度 &lt; 100 的基因样本）</li>
+ *   <li>槽位 1：培养基/溶剂（水瓶、糖、骨粉，或血肉重铸血清/药剂/营养膏；使用血肉重铸药剂作为高效溶剂时可显著提升提取纯度并降低稳定度损耗）</li>
  *   <li>槽位 2：主输出（基因样本）</li>
  *   <li>槽位 3：副产物输出（25% 概率产出突变废液）</li>
  * </ul>
@@ -125,6 +125,9 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
         return data;
     }
 
+    /**
+     * 仅接受血肉重铸（Biomancy）精华提取器提取的生物精华（如 {@code biomancy:essence}）。
+     */
     public static boolean isEssenceItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
@@ -133,16 +136,37 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
         if (key == null) {
             return false;
         }
-        String ns = key.getNamespace();
+        return "biomancy".equals(key.getNamespace()) && key.getPath().contains("essence");
+    }
+
+    /**
+     * 是否为血肉重铸（Biomancy）血清/药剂/营养介质（作为高效增强溶剂）。
+     */
+    public static boolean isBiomancySerumSolvent(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (key == null || !"biomancy".equals(key.getNamespace())) {
+            return false;
+        }
         String path = key.getPath();
-        return ("biomancy".equals(ns) && path.contains("essence"))
-                || path.endsWith("_essence")
-                || path.equals("essence");
+        return path.contains("serum")
+                || path.equals("healing_additive")
+                || path.equals("unstable_compound")
+                || path.equals("nutrient_paste")
+                || path.equals("nutrient_bar")
+                || path.equals("absorption_boost")
+                || path.equals("breeding_stimulant")
+                || path.equals("insomnia_cure");
     }
 
     public static boolean isSolventItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
+        }
+        if (isBiomancySerumSolvent(stack)) {
+            return true;
         }
         if (stack.is(Items.SUGAR) || stack.is(Items.BONE_MEAL)) {
             return true;
@@ -203,19 +227,23 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
     private void finishProcess(Level level) {
         ItemStack input = itemHandler.getStackInSlot(SLOT_INPUT);
         ItemStack solvent = itemHandler.getStackInSlot(SLOT_SOLVENT);
+        boolean bioBoost = isBiomancySerumSolvent(solvent);
 
         if (isEssenceItem(input)) {
             String sourceEntity = extractSourceEntityFromEssence(input);
             List<ResourceLocation> rolled = GeneRegistry.rollSampleGenes(sourceEntity, level.random);
-            ItemStack sample = GeneSampleItem.createSample(rolled, 30, 85, false, sourceEntity);
+            int basePurity = bioBoost ? 55 : 30;
+            int baseStability = bioBoost ? 92 : 85;
+            ItemStack sample = GeneSampleItem.createSample(rolled, basePurity, baseStability, false, sourceEntity);
             itemHandler.setStackInSlot(SLOT_OUTPUT, sample);
             input.shrink(1);
             consumeSolvent(solvent);
         } else if (input.getItem() instanceof GeneSampleItem) {
             ItemStack purified = input.copy();
             purified.setCount(1);
-            int nextPurity = Math.min(100, GeneSampleItem.getPurity(purified) + 20);
-            int stabPenalty = isSolventItem(solvent) ? 8 : 15;
+            int purityGain = bioBoost ? 30 : 20;
+            int stabPenalty = bioBoost ? 4 : (isSolventItem(solvent) ? 8 : 15);
+            int nextPurity = Math.min(100, GeneSampleItem.getPurity(purified) + purityGain);
             int nextStability = Math.max(0, GeneSampleItem.getStability(purified) - stabPenalty);
             GeneSampleItem.setPurity(purified, nextPurity);
             GeneSampleItem.setStability(purified, nextStability);
@@ -259,12 +287,21 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
             if (sub.contains("entity_type")) {
                 return sub.getString("entity_type");
             }
+            if (sub.contains("entity_id")) {
+                return sub.getString("entity_id");
+            }
         }
         if (tag.contains("entity_type")) {
             return tag.getString("entity_type");
         }
         if (tag.contains("EntityType")) {
             return tag.getString("EntityType");
+        }
+        if (tag.contains("entity_id")) {
+            return tag.getString("entity_id");
+        }
+        if (tag.contains("Entity")) {
+            return tag.getString("Entity");
         }
         return null;
     }

@@ -3,7 +3,6 @@ package com.fib.fib.init.item.custom.genetics;
 import com.fib.fib.genetics.capability.GeneData;
 import com.fib.fib.genetics.capability.GeneDataProvider;
 import com.fib.fib.genetics.capability.IGeneData;
-import com.fib.fib.genetics.client.DarwinTooltipHelper;
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneRegistry;
 import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
@@ -76,10 +75,10 @@ public class GeneSampleItem extends Item {
         List<ResourceLocation> expressed = new ArrayList<>();
         IGeneData data = GeneDataProvider.get(entity).orElse(null);
         if (data != null) {
-            tag.put(TAG_BLOOD_DATA, data.saveNbt());
+            tag.put(TAG_BLOOD_DATA, data.serializeNBT());
             for (var slot : data.getSlots()) {
-                if (slot.getGeneId() != null) {
-                    expressed.add(slot.getGeneId());
+                if (slot.getDominant() != null) {
+                    expressed.add(slot.getDominant());
                 }
             }
         }
@@ -107,7 +106,7 @@ public class GeneSampleItem extends Item {
             return null;
         }
         GeneData data = new GeneData();
-        data.loadNbt(tag.getCompound(TAG_BLOOD_DATA));
+        data.deserializeNBT(tag.getCompound(TAG_BLOOD_DATA));
         return data;
     }
 
@@ -115,6 +114,9 @@ public class GeneSampleItem extends Item {
         List<ResourceLocation> out = new ArrayList<>();
         CompoundTag tag = stack.getTag();
         if (tag == null || !tag.contains(TAG_GENES, Tag.TAG_LIST)) {
+            if (stack.getItem() instanceof ArchetypeDarwinSampleItem) {
+                out.add(DarwinAdaptationHandler.DARWIN_GENE_ID);
+            }
             return out;
         }
         ListTag list = tag.getList(TAG_GENES, Tag.TAG_STRING);
@@ -137,7 +139,10 @@ public class GeneSampleItem extends Item {
 
     public static int getPurity(ItemStack stack) {
         CompoundTag tag = stack.getTag();
-        return tag != null && tag.contains(TAG_PURITY) ? Mth.clamp(tag.getInt(TAG_PURITY), 0, 100) : 30;
+        if (tag != null && tag.contains(TAG_PURITY)) {
+            return Mth.clamp(tag.getInt(TAG_PURITY), 0, 100);
+        }
+        return stack.getItem() instanceof ArchetypeDarwinSampleItem ? 100 : 30;
     }
 
     public static void setPurity(ItemStack stack, int purity) {
@@ -146,7 +151,10 @@ public class GeneSampleItem extends Item {
 
     public static int getStability(ItemStack stack) {
         CompoundTag tag = stack.getTag();
-        return tag != null && tag.contains(TAG_STABILITY) ? Mth.clamp(tag.getInt(TAG_STABILITY), 0, 100) : 80;
+        if (tag != null && tag.contains(TAG_STABILITY)) {
+            return Mth.clamp(tag.getInt(TAG_STABILITY), 0, 100);
+        }
+        return stack.getItem() instanceof ArchetypeDarwinSampleItem ? 100 : 80;
     }
 
     public static void setStability(ItemStack stack, int stability) {
@@ -155,7 +163,10 @@ public class GeneSampleItem extends Item {
 
     public static boolean isIdentified(ItemStack stack) {
         CompoundTag tag = stack.getTag();
-        return tag != null && tag.getBoolean(TAG_IDENTIFIED);
+        if (tag != null && tag.contains(TAG_IDENTIFIED)) {
+            return tag.getBoolean(TAG_IDENTIFIED);
+        }
+        return stack.getItem() instanceof ArchetypeDarwinSampleItem;
     }
 
     public static void setIdentified(ItemStack stack, boolean identified) {
@@ -195,7 +206,8 @@ public class GeneSampleItem extends Item {
             tooltip.add(Component.translatable("tooltip.fib_mod.gene_sample.blood_hint")
                     .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             if (getGenes(stack).contains(DarwinAdaptationHandler.DARWIN_GENE_ID)) {
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> DarwinTooltipHelper.appendDarwinTooltip(tooltip));
+                DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                        () -> () -> com.fib.fib.genetics.client.DarwinClientBridge.appendDarwinTooltip(tooltip));
             }
             return;
         }
@@ -250,7 +262,8 @@ public class GeneSampleItem extends Item {
         }
 
         if (hasDarwin) {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> DarwinTooltipHelper.appendDarwinTooltip(tooltip));
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.fib.fib.genetics.client.DarwinClientBridge.appendDarwinTooltip(tooltip));
         }
     }
 }

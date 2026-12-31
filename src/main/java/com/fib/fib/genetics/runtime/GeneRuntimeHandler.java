@@ -32,8 +32,10 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -49,7 +51,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 基因运行时效果、属性修饰、代谢排异循环、伤害钩子与网络同步处理器。
+ * 基因运行时效果、属性修饰、代谢排异循环、伤害钩子、血肉重铸药剂联动与网络同步处理器。
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class GeneRuntimeHandler {
@@ -120,7 +122,12 @@ public final class GeneRuntimeHandler {
             }
 
             if (entity.getHealth() > entity.getMaxHealth()) {
-                entity.setHealth(entity.getMaxHealth());
+                DarwinAdaptationHandler.enterManagedHurt();
+                try {
+                    entity.setHealth(entity.getMaxHealth());
+                } finally {
+                    DarwinAdaptationHandler.exitManagedHurt();
+                }
             }
         });
     }
@@ -135,6 +142,82 @@ public final class GeneRuntimeHandler {
                 ModMessages.sendToTrackingAndSelf(pkt, sp);
             } else {
                 ModMessages.sendToTracking(pkt, entity);
+            }
+        });
+    }
+
+    /**
+     * 血肉重铸（Biomancy）药剂/血清联动：
+     * 饮用或使用血肉重铸血清时直接影响基因排异值或触发超频增幅。
+     */
+    @SubscribeEvent
+    public static void onUseItemFinish(LivingEntityUseItemEvent.Finish event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide) {
+            return;
+        }
+        ItemStack stack = event.getItem();
+        if (stack.isEmpty()) {
+            return;
+        }
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (key == null || !"biomancy".equals(key.getNamespace())) {
+            return;
+        }
+        String path = key.getPath();
+
+        GeneDataProvider.get(entity).ifPresent(data -> {
+            boolean changed = false;
+
+            if (path.contains("cleansing_serum")) {
+                if (data.getRejection() > 0.0F) {
+                    data.addRejection(-35.0F);
+                    changed = true;
+                }
+                entity.removeEffect(MobEffects.WEAKNESS);
+                entity.removeEffect(MobEffects.CONFUSION);
+                if (entity instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(
+                            Component.translatable("message.fib_mod.genetics.biomancy_cleanse")
+                                    .withStyle(ChatFormatting.AQUA), true);
+                }
+            } else if (path.contains("healing_additive") || path.contains("rejuvenation_serum")) {
+                if (data.getRejection() > 0.0F) {
+                    data.addRejection(-15.0F);
+                    changed = true;
+                }
+                if (entity instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(
+                            Component.translatable("message.fib_mod.genetics.biomancy_soothe")
+                                    .withStyle(ChatFormatting.GREEN), true);
+                }
+            } else if (path.contains("frenzy_serum") || path.contains("unstable_compound") || path.contains("enlargement_serum")) {
+                if (!data.getSlots().isEmpty()) {
+                    data.addRejection(6.0F);
+                    changed = true;
+                    entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 240, 0));
+                    entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 240, 0));
+                    if (entity instanceof ServerPlayer sp) {
+                        sp.displayClientMessage(
+                                Component.translatable("message.fib_mod.genetics.biomancy_overclock")
+                                        .withStyle(ChatFormatting.GOLD), true);
+                    }
+                }
+            } else if (path.contains("absorption_boost") || path.contains("breeding_stimulant")) {
+                if (data.getRejection() > 0.0F) {
+                    data.addRejection(-10.0F);
+                    changed = true;
+                }
+                entity.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 0));
+                if (entity instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(
+                            Component.translatable("message.fib_mod.genetics.biomancy_stabilize")
+                                    .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                }
+            }
+
+            if (changed) {
+                syncToClient(entity);
             }
         });
     }

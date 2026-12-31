@@ -108,7 +108,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         // 排异值 & 代谢负荷紧凑状态栏
         int usedMetab = 0;
         for (GeneSlot slot : activeData.getSlots()) {
-            GeneDefinition def = GeneRegistry.get(slot.getGeneId());
+            GeneDefinition def = GeneRegistry.get(slot.getDominant());
             if (def != null) {
                 usedMetab += def.getMetabolism();
             }
@@ -116,7 +116,7 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         String stats = Component.translatable("gui.fib_mod.scientist_lab.stats",
                 activeData.getSlots().size(), IGeneData.MAX_SLOTS,
                 String.format("%.0f", activeData.getRejection()),
-                usedMetab, IGeneData.BASE_METABOLISM_BUDGET).getString();
+                usedMetab, activeData.getMetabolismBudget()).getString();
         gg.drawString(this.font, stats, 61, 37, 0xFFB8E9FF, false);
 
         // 排异值微进度条
@@ -146,9 +146,9 @@ public class ScientistLabScreen extends AbstractContainerScreen<ScientistLabMenu
         int rowY = 55;
         for (int i = listScroll; i < Math.min(slots.size(), listScroll + maxRows); i++) {
             GeneSlot slot = slots.get(i);
-            GeneDefinition def = GeneRegistry.get(slot.getGeneId());
-            boolean isDarwin = DarwinAdaptationHandler.DARWIN_GENE_ID.equals(slot.getGeneId());
-            Component nameComp = def != null ? def.getDisplayName() : Component.literal(slot.getGeneId().getPath());
+            GeneDefinition def = GeneRegistry.get(slot.getDominant());
+            boolean isDarwin = DarwinAdaptationHandler.DARWIN_GENE_ID.equals(slot.getDominant());
+            Component nameComp = def != null ? def.getDisplayName() : Component.literal(slot.getDominant().getPath());
             String zygosity = slot.isHomozygous() ? "[纯合]" : "[杂合]";
             int col = isDarwin ? 0xFFFFD866 : (slot.isHomozygous() ? 0xFF5CF2C2 : 0xFFCDEFFF);
 

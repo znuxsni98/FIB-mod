@@ -44,7 +44,7 @@ import java.util.Set;
  * 基因重组催化仪方块实体：
  * <ul>
  *   <li>槽位 0~2：放入 2~3 枚基因碎片，根据谱系标签重组为 T3/T4 嵌合基因或复合高纯度样本。</li>
- *   <li>槽位 3：魔法催化剂（魔导基因稳定剂、紫水晶碎片、回响碎片、下界之星、魂能/魔导精华等），提升至 100% 成功率与 100% 纯度，并解锁禁忌基因（虚空潜行者、奥术代谢）。</li>
+ *   <li>槽位 3：催化剂（魔导基因稳定剂、血肉重铸血清/药剂、紫水晶碎片、回响碎片、下界之星等），提升至 100% 成功率与 100% 纯度，并解锁禁忌基因（虚空潜行者、奥术代谢）。</li>
  *   <li>槽位 4：产出已测序高纯度基因样本（无催化剂时有 25% 概率失败变为突变废液）。</li>
  * </ul>
  */
@@ -132,7 +132,15 @@ public class GeneSynthesizerBlockEntity extends BlockEntity implements MenuProvi
         }
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         if (key == null) return false;
+        String ns = key.getNamespace();
         String path = key.getPath();
+        if ("biomancy".equals(ns) && (path.contains("serum")
+                || path.equals("unstable_compound")
+                || path.equals("healing_additive")
+                || path.equals("absorption_boost")
+                || path.equals("breeding_stimulant"))) {
+            return true;
+        }
         return path.contains("hex_essence") || path.contains("essenceoflife")
                 || path.contains("soul") || path.contains("mana")
                 || path.contains("arcane") || path.contains("catalyst");
@@ -179,7 +187,7 @@ public class GeneSynthesizerBlockEntity extends BlockEntity implements MenuProvi
             if (st.getItem() instanceof GeneFragmentItem) {
                 tags.add(GeneFragmentItem.getFragmentTag(st));
                 ResourceLocation g = GeneFragmentItem.getGeneId(st);
-                if (g != null && !sourceGenes.contains(g)) {
+                if (g != null && !"archetype_darwin".equals(g.getPath()) && !sourceGenes.contains(g)) {
                     sourceGenes.add(g);
                 }
                 st.shrink(1);
@@ -193,7 +201,7 @@ public class GeneSynthesizerBlockEntity extends BlockEntity implements MenuProvi
             catalyst.shrink(1);
         }
 
-        // 无魔法催化剂时 25% 重组失败
+        // 无催化剂时 25% 重组失败
         if (!hasCatalyst && level.random.nextFloat() < 0.25F) {
             itemHandler.setStackInSlot(SLOT_OUTPUT, new ItemStack(ModItems.MUTAGEN_SLUDGE.get()));
             return;

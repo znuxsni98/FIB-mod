@@ -1,5 +1,8 @@
 package com.fib.fib.init.blockentity.genetics;
 
+import com.fib.fib.genetics.gene.GeneDefinition;
+import com.fib.fib.genetics.gene.GeneKind;
+import com.fib.fib.genetics.gene.GeneRegistry;
 import com.fib.fib.gui.container.menu.genetics.ThermalIncubatorMenu;
 import com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock;
 import com.fib.fib.init.blockentity.ModBlockEntities;
@@ -38,6 +41,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -45,9 +49,9 @@ import java.util.List;
  * <ul>
  *   <li>自动侦测下方方块温度态：0 = 常温，1 = 高温（烈焰人燃烧室/岩浆/营火），2 = 低温（蓝冰/浮冰/冰/制冰机/低温源）。</li>
  *   <li>常温/高温：已污染的基因注射器高温/常压灭菌（槽 0 → 槽 2）。</li>
- *   <li>常温/低温：基因样本 + 稳定剂/紫水晶/糖 → 稳定度恢复至 100% 且纯度 +15%。</li>
+ *   <li>常温/低温：基因样本 + 稳定剂/紫水晶/糖 → 稳定度恢复至 100% 且纯度 +15%；放入血肉重铸净化/治疗/再生血清则恢复 100% 稳定度且纯度 +25%，其中净化血清（{@code biomancy:cleansing_serum}）还会自动清除样本中 1 条负面缺陷基因。</li>
  *   <li>低温（COLD）：基因碎片或已测序样本 + 玻璃瓶 → 培育目标基因的「反质粒药剂」。</li>
- *   <li>高温（HOT）：基因碎片或已测序样本 + 玻璃瓶/突变废液 → 反转生成可喷洒感染的「病毒突变药剂」。</li>
+ *   <li>高温（HOT）：基因碎片或已测序样本 + 玻璃瓶/突变废液/血肉不稳定化合物或狂暴血清 → 反转生成可喷洒感染的「病毒突变药剂」。</li>
  * </ul>
  */
 public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProvider {
@@ -80,7 +84,9 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
                         || stack.is(Items.SUGAR)
                         || stack.is(Items.AMETHYST_SHARD)
                         || stack.getItem() instanceof StabilizerElixirItem
-                        || stack.getItem() instanceof MutagenSludgeItem;
+                        || stack.getItem() instanceof MutagenSludgeItem
+                        || isBiomancyStabilizerReagent(stack)
+                        || isBiomancyMutagenReagent(stack);
                 default -> false;
             };
         }
@@ -138,6 +144,44 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
 
     public ContainerData getContainerData() {
         return data;
+    }
+
+    public static boolean isBiomancyMutagenReagent(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (key == null || !"biomancy".equals(key.getNamespace())) {
+            return false;
+        }
+        String path = key.getPath();
+        return path.equals("unstable_compound")
+                || path.contains("frenzy_serum")
+                || path.contains("ageing_serum");
+    }
+
+    public static boolean isBiomancyStabilizerReagent(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (key == null || !"biomancy".equals(key.getNamespace())) {
+            return false;
+        }
+        String path = key.getPath();
+        if (isBiomancyMutagenReagent(stack)) {
+            return false;
+        }
+        return path.contains("serum")
+                || path.equals("healing_additive")
+                || path.equals("nutrient_paste")
+                || path.equals("absorption_boost")
+                || path.equals("breeding_stimulant");
+    }
+
+    private static boolean isBiomancyCleansingSerum(ItemStack stack) {
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return key != null && "biomancy".equals(key.getNamespace()) && key.getPath().contains("cleansing_serum");
     }
 
     public static int detectTemperature(Level level, BlockPos pos) {
@@ -203,16 +247,46 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
             return clean;
         }
 
-        // 2. 样本稳定/提纯（常温或低温 + 稳定剂/紫水晶/糖）
-        if (main.getItem() instanceof GeneSampleItem
-                && (reagent.getItem() instanceof StabilizerElixirItem || reagent.is(Items.AMETHYST_SHARD) || reagent.is(Items.SUGAR))
-                && (GeneSampleItem.getStability(main) < 100 || GeneSampleItem.getPurity(main) < 100)
-                && currentTemp != TEMP_HOT) {
-            ItemStack out = main.copy();
-            out.setCount(1);
-            GeneSampleItem.setStability(out, 100);
-            GeneSampleItem.setPurity(out, Math.min(100, GeneSampleItem.getPurity(out) + 15));
-            return out;
+        // 2. 样本稳定/提纯（常温或低温 + 稳定剂/紫水晶/糖 或 血肉重铸稳定血清）
+        if (main.getItem() instanceof GeneSampleItem && currentTemp != TEMP_HOT) {
+            boolean bioStab = isBiomancyStabilizerReagent(reagent);
+            boolean stdStab = reagent.getItem() instanceof StabilizerElixirItem
+                    || reagent.is(Items.AMETHYST_SHARD)
+                    || reagent.is(Items.SUGAR);
+            if (bioStab || stdStab) {
+                boolean isCleansing = bioStab && isBiomancyCleansingSerum(reagent);
+                boolean hasNegative = false;
+                if (isCleansing) {
+                    for (ResourceLocation gId : GeneSampleItem.getGenes(main)) {
+                        GeneDefinition def = GeneRegistry.get(gId);
+                        if (def != null && def.getKind() == GeneKind.NEGATIVE) {
+                            hasNegative = true;
+                            break;
+                        }
+                    }
+                }
+                if (GeneSampleItem.getStability(main) < 100
+                        || GeneSampleItem.getPurity(main) < 100
+                        || hasNegative) {
+                    ItemStack out = main.copy();
+                    out.setCount(1);
+                    GeneSampleItem.setStability(out, 100);
+                    int purityGain = bioStab ? 25 : 15;
+                    GeneSampleItem.setPurity(out, Math.min(100, GeneSampleItem.getPurity(out) + purityGain));
+                    if (hasNegative) {
+                        List<ResourceLocation> updated = new ArrayList<>(GeneSampleItem.getGenes(out));
+                        for (int i = 0; i < updated.size(); i++) {
+                            GeneDefinition def = GeneRegistry.get(updated.get(i));
+                            if (def != null && def.getKind() == GeneKind.NEGATIVE) {
+                                updated.remove(i);
+                                break;
+                            }
+                        }
+                        GeneSampleItem.setGenes(out, updated);
+                    }
+                    return out;
+                }
+            }
         }
 
         // 3. 反质粒培育（低温）或 病毒突变反转（高温）
@@ -226,10 +300,15 @@ public class ThermalIncubatorBlockEntity extends BlockEntity implements MenuProv
             }
         }
 
-        if (targetGene != null && (reagent.is(Items.GLASS_BOTTLE) || reagent.getItem() instanceof MutagenSludgeItem)) {
-            if (currentTemp == TEMP_COLD) {
+        if (targetGene != null) {
+            if (currentTemp == TEMP_COLD
+                    && (reagent.is(Items.GLASS_BOTTLE) || reagent.getItem() instanceof MutagenSludgeItem)) {
                 return AntiPlasmidItem.createForGene(targetGene);
-            } else if (currentTemp == TEMP_HOT) {
+            }
+            if (currentTemp == TEMP_HOT
+                    && (reagent.is(Items.GLASS_BOTTLE)
+                    || reagent.getItem() instanceof MutagenSludgeItem
+                    || isBiomancyMutagenReagent(reagent))) {
                 return MutagenPotionItem.createViralAgent(targetGene);
             }
         }

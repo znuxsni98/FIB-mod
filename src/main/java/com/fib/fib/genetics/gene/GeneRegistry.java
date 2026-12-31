@@ -129,6 +129,7 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
                 }
             }
         }
+        result.remove(id("archetype_darwin"));
         return result;
     }
 
@@ -149,15 +150,12 @@ public final class GeneRegistry extends SimpleJsonResourceReloadListener {
         } else if (lower.contains("warden")) {
             pool.add(id("warden_resonance"));
             pool.add(id("titan_muscle"));
-            pool.add(id("archetype_darwin"));
         } else if (lower.contains("wither_skeleton") || lower.contains("wither")) {
             pool.add(id("wither_blood"));
             pool.add(id("iron_poise"));
             if (lower.endsWith(":wither") || lower.equals("wither")) {
-                pool.add(id("archetype_darwin"));
-            }
+                }
         } else if (lower.contains("ender_dragon")) {
-            pool.add(id("archetype_darwin"));
             pool.add(id("ender_blink"));
             pool.add(id("titan_muscle"));
         } else if (lower.contains("iron_golem") || lower.contains("ravager") || lower.contains("piglin_brute")) {

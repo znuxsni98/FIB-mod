@@ -213,6 +213,11 @@ public class ModItems {
             ITEMS.register("mutagen_potion", () -> new com.fib.fib.init.item.custom.genetics.MutagenPotionItem(
                     new Item.Properties().stacksTo(16)));
 
+    /** 原型基因·达尔文专属样本（生存不可获取，不加入创造物品栏）。 */
+    public static final RegistryObject<Item> ARCHETYPE_DARWIN_SAMPLE =
+            ITEMS.register("archetype_darwin_sample", () -> new com.fib.fib.init.item.custom.genetics.ArchetypeDarwinSampleItem(
+                    new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)));
+
     public static final RegistryObject<Item> STABILIZER_ELIXIR =
             ITEMS.register("stabilizer_elixir", () -> new com.fib.fib.init.item.custom.genetics.StabilizerElixirItem(
                     new Item.Properties().stacksTo(16)));

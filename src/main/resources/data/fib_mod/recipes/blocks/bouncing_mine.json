@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "IMI",
+    "ISI"
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:stone_pressure_plate"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "fib_mod:landmine"
+    },
+    "S": {
+      "item": "minecraft:piston"
+    }
+  },
+  "result": {
+    "item": "fib_mod:bouncing_mine",
+    "count": 2
+  }
+}

@@ -4,7 +4,7 @@
   "temp_mode": "normal",
   "allowed_entities": "all",
   "fragment_tag": "agility",
-  "scares_entity_tag": "creeper",
+  "scares_entity_tag": "fib_mod:creepers",
   "attribute_modifiers": [
     {
       "attribute": "minecraft:generic.movement_speed",

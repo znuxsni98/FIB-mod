@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "fib_mod:item/dna_tube_bg",
+    "layer1": "fib_mod:item/dna_strand_a_0",
+    "layer2": "fib_mod:item/dna_strand_b_0",
+    "layer3": "fib_mod:item/dna_rungs_0"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "fib_mod:dna_variant": 1
+      },
+      "model": "fib_mod:item/gene_sample_1"
+    },
+    {
+      "predicate": {
+        "fib_mod:dna_variant": 2
+      },
+      "model": "fib_mod:item/gene_sample_2"
+    },
+    {
+      "predicate": {
+        "fib_mod:dna_variant": 3
+      },
+      "model": "fib_mod:item/gene_sample_3"
+    }
+  ]
+}

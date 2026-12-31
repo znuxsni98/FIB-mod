@@ -46,6 +46,11 @@ public class ClientSetup {
                     new net.minecraft.resources.ResourceLocation(FIBMod.MOD_ID, "dna_variant"),
                     (stack, level, entity, seed) -> com.fib.fib.genetics.gene.GeneVisualHash.getBackboneVariant(stack)
             );
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                    com.fib.fib.init.item.ModItems.ARCHETYPE_DARWIN_SAMPLE.get(),
+                    new net.minecraft.resources.ResourceLocation(FIBMod.MOD_ID, "dna_variant"),
+                    (stack, level, entity, seed) -> com.fib.fib.genetics.gene.GeneVisualHash.getBackboneVariant(stack)
+            );
             com.fib.fib.interaction.client.PlayerAnimatorBridge.init();
             top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(
                     com.fib.fib.init.item.ModItems.FLESH_SERUM_BELT.get(),
@@ -208,7 +213,8 @@ public class ClientSetup {
     public static void onRegisterItemColors(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item event) {
         event.register(
                 com.fib.fib.genetics.gene.GeneVisualHash::getTintColor,
-                com.fib.fib.init.item.ModItems.GENE_SAMPLE.get()
+                com.fib.fib.init.item.ModItems.GENE_SAMPLE.get(),
+                com.fib.fib.init.item.ModItems.ARCHETYPE_DARWIN_SAMPLE.get()
         );
     }
 

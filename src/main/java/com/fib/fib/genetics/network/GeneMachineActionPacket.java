@@ -70,8 +70,8 @@ public class GeneMachineActionPacket {
                 switch (action) {
                     case ACTION_SPLICER_PURGE -> splicer.setMode(GeneSplicerBlockEntity.MODE_PURGE);
                     case ACTION_SPLICER_DISSECT -> splicer.setMode(GeneSplicerBlockEntity.MODE_DISSECT);
-                    case ACTION_SPLICER_CUT_NODE -> splicer.cutGeneAt(param);
-                    case ACTION_SPLICER_SPLICE_NODE -> splicer.spliceGeneFromB(param);
+                    case ACTION_SPLICER_CUT_NODE -> { if (splicer.cutGeneAt(param)) menu.broadcastChanges(); }
+                    case ACTION_SPLICER_SPLICE_NODE -> { if (splicer.spliceGeneFromB(param)) menu.broadcastChanges(); }
                     default -> {}
                 }
             } else if (be instanceof GeneSequencerBlockEntity sequencer && action == ACTION_SEQUENCER_COPY) {
