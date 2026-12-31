@@ -85,6 +85,7 @@ public class MojibakeSkewerItem extends Item {
                         if (level.isLoaded(bp) && level.isEmptyBlock(bp) && level.isEmptyBlock(bp.above())
                                 && !level.isEmptyBlock(bp.below())) {
                             entity.teleportTo(tx, ty, tz);
+                            entity.resetFallDistance();
                             break;
                         }
                     }

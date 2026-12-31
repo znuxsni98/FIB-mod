@@ -13,7 +13,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
@@ -26,7 +29,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 炸脾投掷物：落地/碰撞瞬间摔炮式炸裂（无地形破坏），受击敌对生物立刻丢失追逐目标。
+ * 炸脾投掷物：落地/碰撞瞬间摔炮式炸裂（无地形破坏），受击敌对生物立刻丢失追逐目标；
+ * 不会误伤友方玩家、村民或已驯服宠物。
  */
 public class SnapHoneycombEntity extends ThrowableItemProjectile {
 
@@ -46,6 +50,12 @@ public class SnapHoneycombEntity extends ThrowableItemProjectile {
     @Override
     protected Item getDefaultItem() {
         return ModItems.SNAP_HONEYCOMB.get();
+    }
+
+    private static boolean isProtectedFriendly(Entity entity) {
+        if (entity instanceof Player) return true;
+        if (entity instanceof AbstractVillager) return true;
+        return entity instanceof TamableAnimal tamable && tamable.isTame();
     }
 
     @Override
@@ -70,11 +80,11 @@ public class SnapHoneycombEntity extends ThrowableItemProjectile {
         DamageSource snapSource = sl.damageSources().thrown(this, owner);
         Set<Mob> affectedMobs = new HashSet<>();
 
-        // 1) 直接碰撞伤害
+        // 直接碰撞伤害（不误伤友方玩家/村民/驯服宠物）
         Entity directHit = null;
         if (result instanceof EntityHitResult ehr) {
             directHit = ehr.getEntity();
-            if (directHit != owner && directHit.isAlive()) {
+            if (directHit != owner && directHit.isAlive() && !isProtectedFriendly(directHit)) {
                 directHit.hurt(snapSource, DIRECT_DAMAGE);
                 if (directHit instanceof Mob mob) {
                     affectedMobs.add(mob);
@@ -82,21 +92,19 @@ public class SnapHoneycombEntity extends ThrowableItemProjectile {
             }
         }
 
-        // 2) 摔炮范围爆炸溅射伤害
+        // 摔炮范围爆炸溅射伤害（仅作用于非友方生物）
         AABB box = new AABB(x - POP_RADIUS, y - POP_RADIUS, z - POP_RADIUS,
                 x + POP_RADIUS, y + POP_RADIUS, z + POP_RADIUS);
-        List<LivingEntity> nearby = sl.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
-        for (LivingEntity target : nearby) {
-            if (target == owner || target == directHit) continue;
+        List<Mob> nearby = sl.getEntitiesOfClass(Mob.class, box,
+                m -> m.isAlive() && m != owner && m != directHit && !isProtectedFriendly(m));
+        for (Mob target : nearby) {
             if (target.distanceToSqr(x, y, z) <= POP_RADIUS * POP_RADIUS) {
                 target.hurt(snapSource, SPLASH_DAMAGE);
-                if (target instanceof Mob mob) {
-                    affectedMobs.add(mob);
-                }
+                affectedMobs.add(target);
             }
         }
 
-        // 3) 清除所有受击生物的追逐目标、仇恨记忆并施加 4 秒失目标锁定
+        // 清除所有受击生物的追逐目标、仇恨记忆并施加 4 秒失目标锁定
         long until = sl.getGameTime() + DAZE_TICKS;
         for (Mob mob : affectedMobs) {
             clearChaseTarget(mob, until);

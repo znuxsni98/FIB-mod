@@ -38,7 +38,7 @@ public class ExplosiveBandageRenderer extends EntityRenderer<ExplosiveBandageEnt
         int visualLayers = Math.min(5, Math.max(1, entity.getBandageCount()));
 
         poseStack.pushPose();
-        poseStack.translate(0.0D, 0.15D, 0.0D);
+        poseStack.translate(0.0D, ExplosiveBandageEntity.HALF_HEIGHT, 0.0D);
 
         switch (face) {
             case UP -> poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
