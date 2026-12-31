@@ -24,6 +24,14 @@ public class DisguisedGingerRecipe extends CustomRecipe {
         super(id, category);
     }
 
+    private static boolean isValidDisguiseTarget(ItemStack stack) {
+        return !stack.isEmpty()
+                && !stack.is(ModItems.UNSTABLE_GINGER.get())
+                && !(stack.getItem() instanceof UnstableGingerItem)
+                && stack.isEdible()
+                && !DisguisedGingerHandler.isDisguisedGinger(stack);
+    }
+
     @Override
     public boolean matches(CraftingContainer inv, Level level) {
         boolean foundGinger = false;
@@ -36,9 +44,7 @@ public class DisguisedGingerRecipe extends CustomRecipe {
             if (stack.is(ModItems.UNSTABLE_GINGER.get())) {
                 if (foundGinger) return false;
                 foundGinger = true;
-            } else if (stack.isEdible()
-                    && !(stack.getItem() instanceof UnstableGingerItem)
-                    && !DisguisedGingerHandler.isDisguisedGinger(stack)) {
+            } else if (isValidDisguiseTarget(stack)) {
                 if (foundFood) return false;
                 foundFood = true;
             } else {
@@ -53,7 +59,7 @@ public class DisguisedGingerRecipe extends CustomRecipe {
         ItemStack food = ItemStack.EMPTY;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
-            if (!stack.isEmpty() && !stack.is(ModItems.UNSTABLE_GINGER.get()) && stack.isEdible()) {
+            if (isValidDisguiseTarget(stack)) {
                 food = stack;
                 break;
             }
@@ -72,7 +78,7 @@ public class DisguisedGingerRecipe extends CustomRecipe {
         NonNullList<ItemStack> remaining = NonNullList.withSize(inv.getContainerSize(), ItemStack.EMPTY);
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
-            if (!stack.isEmpty() && !stack.is(ModItems.UNSTABLE_GINGER.get()) && stack.isEdible()) {
+            if (isValidDisguiseTarget(stack)) {
                 ItemStack kept = stack.copy();
                 kept.setCount(1);
                 remaining.set(i, kept);

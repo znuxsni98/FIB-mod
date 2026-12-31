@@ -37,6 +37,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public class ExplosiveBandageEntity extends Entity {
 
+    public static final double HALF_HEIGHT = 0.21D;
+
     private static final EntityDataAccessor<Integer> DATA_COUNT =
             SynchedEntityData.defineId(ExplosiveBandageEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Direction> DATA_FACE =
@@ -71,7 +73,7 @@ public class ExplosiveBandageEntity extends Entity {
         double cx = pos.getX() + 0.5D + face.getStepX() * 0.52D;
         double cy = pos.getY() + 0.5D + face.getStepY() * 0.52D;
         double cz = pos.getZ() + 0.5D + face.getStepZ() * 0.52D;
-        this.setPos(cx, cy - 0.15D, cz);
+        this.setPos(cx, cy - HALF_HEIGHT, cz);
     }
 
     public BlockPos getAttachedPos() {
@@ -96,6 +98,21 @@ public class ExplosiveBandageEntity extends Entity {
         return next;
     }
 
+    public boolean isDetonating() {
+        return this.detonating;
+    }
+
+    /** 标记并销毁当前实体，返回引爆前的层数，供迭代连锁引爆队列安全调用。 */
+    public int consumeForDetonation() {
+        if (this.detonating || !this.isAlive()) {
+            return 0;
+        }
+        this.detonating = true;
+        int stacks = getBandageCount();
+        this.discard();
+        return stacks;
+    }
+
     @Override
     public boolean isPickable() {
         return true;
@@ -113,16 +130,18 @@ public class ExplosiveBandageEntity extends Entity {
             if (this.tickCount % 16 == 0) {
                 this.level().addParticle(ParticleTypes.SMOKE,
                         this.getX() + (this.random.nextDouble() - 0.5D) * 0.25D,
-                        this.getY() + 0.18D,
+                        this.getY() + HALF_HEIGHT,
                         this.getZ() + (this.random.nextDouble() - 0.5D) * 0.25D,
                         0.0D, 0.015D, 0.0D);
             }
             return;
         }
 
-        // 遇火 / 岩浆 / 身处火方块立即引爆
+        // 遇火 / 岩浆 / 身处或紧贴火方块（含 UP 面相邻格）立即引爆
+        BlockPos frontPos = getAttachedPos().relative(getAttachedFace());
         if (this.isOnFire() || this.isInLava()
-                || this.level().getBlockState(this.blockPosition()).is(BlockTags.FIRE)) {
+                || this.level().getBlockState(this.blockPosition()).is(BlockTags.FIRE)
+                || this.level().getBlockState(frontPos).is(BlockTags.FIRE)) {
             detonate(null);
             return;
         }
@@ -204,16 +223,13 @@ public class ExplosiveBandageEntity extends Entity {
     }
 
     public void detonate(@Nullable Entity igniter) {
-        if (this.detonating || this.level().isClientSide || !(this.level() instanceof ServerLevel sl)) {
+        if (this.level().isClientSide || !(this.level() instanceof ServerLevel sl)) {
             return;
         }
-        this.detonating = true;
-        int stacks = getBandageCount();
-        double x = this.getX();
-        double y = this.getY() + 0.15D;
-        double z = this.getZ();
-        this.discard();
-        ExplosiveBandageHandler.triggerBandageBlast(sl, x, y, z, stacks, igniter, null);
+        int stacks = consumeForDetonation();
+        if (stacks <= 0) return;
+        ExplosiveBandageHandler.triggerBandageBlast(sl, this.getX(), this.getY() + HALF_HEIGHT, this.getZ(),
+                stacks, igniter, null);
     }
 
     private void dropBandages(int count) {

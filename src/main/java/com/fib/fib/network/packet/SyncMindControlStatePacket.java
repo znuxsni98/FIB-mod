@@ -1,7 +1,8 @@
 package com.fib.fib.network.packet;
 
-import com.fib.fib.mindcontrol.client.MindControlClientHandler;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -70,7 +71,8 @@ public class SyncMindControlStatePacket {
 
     public void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
         NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() -> MindControlClientHandler.applySyncPacket(this));
+        ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> com.fib.fib.mindcontrol.client.MindControlClientHandler.applySyncPacket(this)));
         ctx.setPacketHandled(true);
     }
 }

@@ -27,10 +27,12 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 
 /**
- * 炸绷（生物贴附/引爆/连锁）与炸脾（4秒失目标锁定）统一事件处理器。
+ * 炸绷（生物贴附/引爆/迭代连锁）与炸脾（4秒失目标锁定）统一事件处理器。
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ExplosiveBandageHandler {
@@ -38,6 +40,14 @@ public final class ExplosiveBandageHandler {
     public static final String TAG_BANDAGE_COUNT = "fib_explosive_bandage_count";
     public static final String TAG_BANDAGE_DETONATING = "fib_explosive_bandage_detonating";
     public static final String TAG_SNAP_DAZED_UNTIL = "fib_snap_dazed_until";
+
+    private static final int MAX_CHAIN_BLASTS_PER_WAVE = 128;
+
+    private record BlastNode(double x, double y, double z, int stacks,
+                             @Nullable Entity igniter, @Nullable LivingEntity directHost) {}
+
+    private static final Deque<BlastNode> PENDING_BLASTS = new ArrayDeque<>();
+    private static boolean drainingBlasts = false;
 
     private ExplosiveBandageHandler() {}
 
@@ -53,66 +63,113 @@ public final class ExplosiveBandageHandler {
 
     public static void detonateMobBandages(LivingEntity host, @Nullable Entity igniter) {
         if (host.level().isClientSide || !(host.level() instanceof ServerLevel sl)) return;
-        int stacks = getMobBandageCount(host);
-        if (stacks <= 0 || host.getPersistentData().getBoolean(TAG_BANDAGE_DETONATING)) return;
+        int stacks = consumeMobBandages(host);
+        if (stacks <= 0) return;
+        triggerBandageBlast(sl, host.getX(), host.getY() + host.getBbHeight() * 0.5D, host.getZ(),
+                stacks, igniter, host);
+    }
 
+    private static int consumeMobBandages(LivingEntity host) {
+        int stacks = getMobBandageCount(host);
+        if (stacks <= 0 || host.getPersistentData().getBoolean(TAG_BANDAGE_DETONATING)) {
+            return 0;
+        }
         host.getPersistentData().putBoolean(TAG_BANDAGE_DETONATING, true);
         host.getPersistentData().putInt(TAG_BANDAGE_COUNT, 0);
-        try {
-            triggerBandageBlast(sl, host.getX(), host.getY() + host.getBbHeight() * 0.5D, host.getZ(),
-                    stacks, igniter, host);
-        } finally {
-            host.getPersistentData().remove(TAG_BANDAGE_DETONATING);
-        }
+        return stacks;
     }
 
     /**
-     * 执行炸绷爆炸：伤害随无上限层数线性叠加，地形破坏半径做对数封顶以保护服务器性能，并触发连锁引爆。
+     * 使用迭代队列执行炸绷爆炸与连锁反应，避免大规模连锁导致递归栈溢出；
+     * 伤害随无上限层数线性叠加，地形破坏半径对数封顶，并避免与原版爆炸重复计算一倍伤害。
      */
     public static void triggerBandageBlast(ServerLevel level, double x, double y, double z,
                                            int stacks, @Nullable Entity igniter, @Nullable LivingEntity directHost) {
-        int safeStacks = Math.max(1, stacks);
-        float terrainPower = (float) Math.min(10.0D, 1.8D + Math.log1p(safeStacks) * 1.9D);
-        double damageRadius = Math.min(14.0D, 3.0D + Math.log1p(safeStacks) * 2.2D);
-        float maxDamage = 6.0F * safeStacks;
-
-        level.explode(igniter, x, y, z, terrainPower, Level.ExplosionInteraction.TNT);
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, Math.min(6, 1 + safeStacks / 5),
-                0.6D, 0.6D, 0.6D, 0.0D);
-        level.sendParticles(ParticleTypes.FLAME, x, y, z, Math.min(60, 12 + safeStacks * 3),
-                0.8D, 0.8D, 0.8D, 0.14D);
-
-        DamageSource dmgSrc = igniter != null
-                ? level.damageSources().explosion(igniter, igniter)
-                : level.damageSources().explosion(null, null);
-
-        // 对直贴宿主施加全额线性叠加伤害（绕过无敌帧以便高层数瞬间清算）
-        if (directHost != null && directHost.isAlive()) {
-            directHost.invulnerableTime = 0;
-            directHost.hurt(dmgSrc, maxDamage);
+        PENDING_BLASTS.addLast(new BlastNode(x, y, z, Math.max(1, stacks), igniter, directHost));
+        if (drainingBlasts) {
+            return;
         }
+        drainingBlasts = true;
+        int processed = 0;
+        try {
+            while (!PENDING_BLASTS.isEmpty() && processed < MAX_CHAIN_BLASTS_PER_WAVE) {
+                BlastNode node = PENDING_BLASTS.pollFirst();
+                processed++;
+                executeSingleBlast(level, node);
+            }
+        } finally {
+            PENDING_BLASTS.clear();
+            drainingBlasts = false;
+        }
+    }
 
-        // 范围内溅射伤害 + 连锁引爆其他贴附生物与方块炸绷
-        AABB box = new AABB(x - damageRadius, y - damageRadius, z - damageRadius,
-                x + damageRadius, y + damageRadius, z + damageRadius);
+    private static void executeSingleBlast(ServerLevel level, BlastNode node) {
+        int safeStacks = node.stacks();
+        double x = node.x();
+        double y = node.y();
+        double z = node.z();
+        Entity igniter = node.igniter();
+        LivingEntity directHost = node.directHost();
 
-        List<LivingEntity> nearbyLiving = level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
-        for (LivingEntity target : nearbyLiving) {
-            if (target == directHost) continue;
-            double dist = Math.sqrt(target.distanceToSqr(x, y, z));
-            if (dist <= damageRadius) {
-                float falloff = (float) Math.max(0.2D, 1.0D - (dist / (damageRadius + 0.5D)));
-                target.hurt(dmgSrc, maxDamage * falloff * 0.75F);
-                if (getMobBandageCount(target) > 0) {
-                    detonateMobBandages(target, igniter);
+        try {
+            float terrainPower = (float) Math.min(10.0D, 1.8D + Math.log1p(safeStacks) * 1.9D);
+            double damageRadius = Math.min(14.0D, 3.0D + Math.log1p(safeStacks) * 2.2D);
+            float directDamage = 6.0F * safeStacks;
+
+            level.explode(igniter, x, y, z, terrainPower, Level.ExplosionInteraction.TNT);
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, Math.min(6, 1 + safeStacks / 5),
+                    0.6D, 0.6D, 0.6D, 0.0D);
+            level.sendParticles(ParticleTypes.FLAME, x, y, z, Math.min(60, 12 + safeStacks * 3),
+                    0.8D, 0.8D, 0.8D, 0.14D);
+
+            DamageSource dmgSrc = igniter != null
+                    ? level.damageSources().explosion(igniter, igniter)
+                    : level.damageSources().explosion(null, null);
+
+            // 对直贴宿主施加全额线性叠加伤害（绕过无敌帧以便高层数瞬间清算）
+            if (directHost != null && directHost.isAlive()) {
+                directHost.invulnerableTime = 0;
+                directHost.hurt(dmgSrc, directDamage);
+            }
+
+            // 仅对多层叠加补充额外溅射伤害（1 层由原版爆炸结算，避免双倍伤害）+ 收集连锁节点
+            AABB box = new AABB(x - damageRadius, y - damageRadius, z - damageRadius,
+                    x + damageRadius, y + damageRadius, z + damageRadius);
+
+            List<LivingEntity> nearbyLiving = level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive);
+            for (LivingEntity target : nearbyLiving) {
+                if (target == directHost) continue;
+                double dist = Math.sqrt(target.distanceToSqr(x, y, z));
+                if (dist <= damageRadius) {
+                    if (safeStacks > 1) {
+                        float bonusSplash = 5.0F * (safeStacks - 1);
+                        float falloff = (float) Math.max(0.2D, 1.0D - (dist / (damageRadius + 0.5D)));
+                        target.invulnerableTime = 0;
+                        target.hurt(dmgSrc, bonusSplash * falloff);
+                    }
+                    int chainedMobStacks = consumeMobBandages(target);
+                    if (chainedMobStacks > 0) {
+                        PENDING_BLASTS.addLast(new BlastNode(
+                                target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                                chainedMobStacks, igniter, target));
+                    }
                 }
             }
-        }
 
-        List<ExplosiveBandageEntity> nearbyBlockBandages = level.getEntitiesOfClass(
-                ExplosiveBandageEntity.class, box, Entity::isAlive);
-        for (ExplosiveBandageEntity bandage : nearbyBlockBandages) {
-            bandage.detonate(igniter);
+            List<ExplosiveBandageEntity> nearbyBlockBandages = level.getEntitiesOfClass(
+                    ExplosiveBandageEntity.class, box, Entity::isAlive);
+            for (ExplosiveBandageEntity bandage : nearbyBlockBandages) {
+                int chainedStacks = bandage.consumeForDetonation();
+                if (chainedStacks > 0) {
+                    PENDING_BLASTS.addLast(new BlastNode(
+                            bandage.getX(), bandage.getY() + ExplosiveBandageEntity.HALF_HEIGHT, bandage.getZ(),
+                            chainedStacks, igniter, null));
+                }
+            }
+        } finally {
+            if (directHost != null) {
+                directHost.getPersistentData().remove(TAG_BANDAGE_DETONATING);
+            }
         }
     }
 
