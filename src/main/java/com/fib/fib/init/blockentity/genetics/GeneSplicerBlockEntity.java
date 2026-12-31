@@ -3,6 +3,7 @@ package com.fib.fib.init.blockentity.genetics;
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneKind;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.gui.container.menu.genetics.GeneSplicerMenu;
 import com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock;
 import com.fib.fib.init.blockentity.ModBlockEntities;
@@ -172,7 +173,7 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider,
             return false;
         }
         List<ResourceLocation> genes = new ArrayList<>(GeneSampleItem.getGenes(inputA));
-        if (index < 0 || index >= genes.size()) {
+        if (index < 0 || index >= genes.size() || DarwinAdaptationHandler.DARWIN_GENE_ID.equals(genes.get(index))) {
             return false;
         }
 
@@ -219,7 +220,7 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider,
         }
 
         ResourceLocation donorGene = genesB.get(indexFromB);
-        if (genesA.contains(donorGene)) {
+        if (DarwinAdaptationHandler.DARWIN_GENE_ID.equals(donorGene) || genesA.contains(donorGene)) {
             return false;
         }
 
@@ -274,7 +275,7 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider,
         }
 
         List<ResourceLocation> genesA = new ArrayList<>(GeneSampleItem.getGenes(inputA));
-        if (targetIndex < 0 || targetIndex >= genesA.size()) {
+        if (targetIndex < 0 || targetIndex >= genesA.size() || DarwinAdaptationHandler.DARWIN_GENE_ID.equals(genesA.get(targetIndex))) {
             return false;
         }
 
@@ -298,6 +299,9 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider,
             return false;
         }
 
+        if (DarwinAdaptationHandler.DARWIN_GENE_ID.equals(replacementGene)) {
+            return false;
+        }
         // 不允许替换为链上其他位置已存在的重复基因
         for (int i = 0; i < genesA.size(); i++) {
             if (i != targetIndex && replacementGene.equals(genesA.get(i))) {
@@ -393,7 +397,7 @@ public class GeneSplicerBlockEntity extends BlockEntity implements MenuProvider,
             }
             return false;
         } else {
-            return GeneSampleItem.getPurity(input) >= 60 && itemHandler.getStackInSlot(SLOT_OUT_2).isEmpty();
+            return !genes.contains(DarwinAdaptationHandler.DARWIN_GENE_ID) && GeneSampleItem.getPurity(input) >= 60 && itemHandler.getStackInSlot(SLOT_OUT_2).isEmpty();
         }
     }
 

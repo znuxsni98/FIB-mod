@@ -111,6 +111,7 @@ public class ModCreativeModeTabs {
                         pOutput.accept(ModBlocks.SOLAR_PANEL.get());
                         pOutput.accept(ModBlocks.RTG.get());
                         pOutput.accept(ModBlocks.BIO_REACTOR.get());
+                        pOutput.accept(ModItems.EMPTY_SAMPLE_CONTAINER.get());
                         pOutput.accept(ModItems.GENE_SAMPLE.get());
                         pOutput.accept(ModItems.GENE_FRAGMENT.get());
                         pOutput.accept(ModItems.GENE_SYRINGE.get());

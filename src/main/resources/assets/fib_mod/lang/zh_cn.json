@@ -693,5 +693,7 @@
   "gui.fib_mod.sequencer.copy": "拓印蓝图",
   "tooltip.fib_mod.ork_gene.warning": "警告：跳过测序与纯化，排异极高且有 35% 概率混入缺陷基因。",
   "tooltip.fib_mod.ork_gene.slurry": "在机械动力搅拌盆中直接把血肉与糖/史莱姆暴力搅成的土法基因糊。",
-  "tooltip.fib_mod.ork_gene.waaagh": "机械动力加热搅拌的高烈度绿皮狂暴基因汤——喝下即刻大干一场！"
+  "tooltip.fib_mod.ork_gene.waaagh": "机械动力加热搅拌的高烈度绿皮狂暴基因汤——喝下即刻大干一场！",
+  "item.fib_mod.empty_sample_container": "空样本容器",
+  "message.fib_mod.genetics.darwin_immutable": "原型基因·达尔文已锁定宿主基因组，无法被切除或修改！"
 }

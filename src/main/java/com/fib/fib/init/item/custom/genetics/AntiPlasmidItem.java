@@ -4,6 +4,7 @@ import com.fib.fib.genetics.capability.GeneDataProvider;
 import com.fib.fib.genetics.capability.IGeneData;
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.genetics.runtime.GeneRuntimeHandler;
 import com.fib.fib.init.item.ModItems;
 import net.minecraft.ChatFormatting;
@@ -71,6 +72,12 @@ public class AntiPlasmidItem extends Item {
     private static boolean applyTo(Player operator, LivingEntity target, ItemStack stack) {
         ResourceLocation targetGene = getTargetGene(stack);
         if (targetGene == null) {
+            return false;
+        }
+        if (DarwinAdaptationHandler.DARWIN_GENE_ID.equals(targetGene)) {
+            operator.displayClientMessage(
+                    Component.translatable("message.fib_mod.genetics.darwin_immutable")
+                            .withStyle(ChatFormatting.GOLD), true);
             return false;
         }
         IGeneData data = GeneDataProvider.get(target).orElse(null);

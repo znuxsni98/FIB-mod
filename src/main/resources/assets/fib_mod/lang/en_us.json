@@ -693,5 +693,7 @@
   "gui.fib_mod.sequencer.copy": "Copy",
   "tooltip.fib_mod.ork_gene.warning": "Warning: Skips sequencing/purification. High rejection & 35% defect chance.",
   "tooltip.fib_mod.ork_gene.slurry": "Crude gene paste violently blended in a Create Mechanical Mixer.",
-  "tooltip.fib_mod.ork_gene.waaagh": "Heated Create Mixer greenskin mutagen brew — drink and charge!"
+  "tooltip.fib_mod.ork_gene.waaagh": "Heated Create Mixer greenskin mutagen brew — drink and charge!",
+  "item.fib_mod.empty_sample_container": "Empty Sample Container",
+  "message.fib_mod.genetics.darwin_immutable": "Archetype Gene: Darwin is locked into the host genome and cannot be removed or modified!"
 }

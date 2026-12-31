@@ -522,7 +522,8 @@ public class ModBlocks {
                             .strength(3.5F, 6.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 8 : 0)));
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 8 : 0)
+                            .noOcclusion()));
 
     public static final RegistryObject<Block> GENE_SEQUENCER =
             registryBlock("gene_sequencer", () -> new com.fib.fib.init.block.custom.genetics.GeneSequencerBlock(
@@ -531,7 +532,8 @@ public class ModBlocks {
                             .strength(3.5F, 6.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)));
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)
+                            .noOcclusion()));
 
     public static final RegistryObject<Block> GENE_SPLICER =
             registryBlock("gene_splicer", () -> new com.fib.fib.init.block.custom.genetics.GeneSplicerBlock(
@@ -540,7 +542,8 @@ public class ModBlocks {
                             .strength(3.5F, 6.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)));
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 9 : 0)
+                            .noOcclusion()));
 
     // ---------- 基因工程实验室机器（Phase 2 & 3） ----------
     public static final RegistryObject<Block> THERMAL_INCUBATOR =
@@ -550,7 +553,8 @@ public class ModBlocks {
                             .strength(3.5F, 6.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 10 : 0)));
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 10 : 0)
+                            .noOcclusion()));
 
     public static final RegistryObject<Block> GENE_SYNTHESIZER =
             registryBlock("gene_synthesizer", () -> new com.fib.fib.init.block.custom.genetics.GeneSynthesizerBlock(
@@ -559,7 +563,8 @@ public class ModBlocks {
                             .strength(4.0F, 7.0F)
                             .sound(SoundType.METAL)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 2)));
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 2)
+                            .noOcclusion()));
 
     public static final RegistryObject<Block> BIO_CLONING_VAT =
             registryBlock("bio_cloning_vat", () -> new com.fib.fib.init.block.custom.genetics.BioCloningVatBlock(
@@ -568,7 +573,8 @@ public class ModBlocks {
                             .strength(4.0F, 8.0F)
                             .sound(SoundType.GLASS)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 3)));
+                            .lightLevel(state -> state.getValue(com.fib.fib.init.block.custom.genetics.AbstractGeneMachineBlock.LIT) ? 12 : 3)
+                            .noOcclusion()));
 
 
     // ==================================================================

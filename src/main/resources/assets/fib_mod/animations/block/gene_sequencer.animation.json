@@ -28,22 +28,22 @@
     },
     "working": {
       "loop": true,
-      "animation_length": 1.0,
+      "animation_length": 0.9,
       "bones": {
         "scanner_head": {
           "position": {
             "0.0": [
-              -4.2,
+              -3.6,
               0,
               0
             ],
-            "0.5": [
-              4.2,
+            "0.45": [
+              3.6,
               0,
               0
             ],
-            "1.0": [
-              -4.2,
+            "0.9": [
+              -3.6,
               0,
               0
             ]

@@ -2,6 +2,7 @@ package com.fib.fib.genetics.capability;
 
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -98,22 +99,31 @@ public class GeneData implements IGeneData {
 
     @Override
     public boolean removeGene(ResourceLocation geneId) {
+        if (DarwinAdaptationHandler.DARWIN_GENE_ID.equals(geneId)) {
+            return false;
+        }
         return slots.removeIf(s -> s.getDominant().equals(geneId));
     }
 
     @Override
     @Nullable
     public ResourceLocation removeRandomGene(RandomSource random) {
-        if (slots.isEmpty()) {
+        List<Integer> removable = new ArrayList<>();
+        for (int i = 0; i < slots.size(); i++) {
+            if (!DarwinAdaptationHandler.DARWIN_GENE_ID.equals(slots.get(i).getDominant())) {
+                removable.add(i);
+            }
+        }
+        if (removable.isEmpty()) {
             return null;
         }
-        int idx = random.nextInt(slots.size());
+        int idx = removable.get(random.nextInt(removable.size()));
         return slots.remove(idx).getDominant();
     }
 
     @Override
     public void clearGenes() {
-        slots.clear();
+        slots.removeIf(s -> !DarwinAdaptationHandler.DARWIN_GENE_ID.equals(s.getDominant()));
     }
 
     @Override

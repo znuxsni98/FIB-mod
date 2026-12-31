@@ -72,7 +72,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return switch (slot) {
                 case SLOT_INPUT -> isEssenceItem(stack) || stack.getItem() instanceof GeneSampleItem;
-                case SLOT_SOLVENT -> isSolventItem(stack);
+                case SLOT_SOLVENT -> isEmptyContainer(stack) || isSolventItem(stack);
                 default -> false;
             };
         }
@@ -167,6 +167,10 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
                 || path.equals("insomnia_cure");
     }
 
+    public static boolean isEmptyContainer(ItemStack stack) {
+        return !stack.isEmpty() && stack.is(ModItems.EMPTY_SAMPLE_CONTAINER.get());
+    }
+
     public static boolean isSolventItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
@@ -222,7 +226,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
             return false;
         }
         if (isEssenceItem(input)) {
-            return isSolventItem(itemHandler.getStackInSlot(SLOT_SOLVENT));
+            return isEmptyContainer(itemHandler.getStackInSlot(SLOT_SOLVENT));
         }
         if (input.getItem() instanceof GeneSampleItem) {
             return GeneSampleItem.getPurity(input) < 100;
@@ -243,7 +247,7 @@ public class GeneCentrifugeBlockEntity extends BlockEntity implements MenuProvid
             ItemStack sample = GeneSampleItem.createSample(rolled, basePurity, baseStability, false, sourceEntity);
             itemHandler.setStackInSlot(SLOT_OUTPUT, sample);
             input.shrink(1);
-            consumeSolvent(solvent);
+            solvent.shrink(1);
         } else if (input.getItem() instanceof GeneSampleItem) {
             ItemStack purified = input.copy();
             purified.setCount(1);

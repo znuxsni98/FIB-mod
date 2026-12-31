@@ -184,6 +184,9 @@ public class ModItems {
             ITEMS.register("thermal_suit", com.fib.fib.init.item.custom.curio.ThermalSuitItem::new);
 
     // ---------- 基因工程物品（Phase 1） ----------
+    public static final RegistryObject<Item> EMPTY_SAMPLE_CONTAINER =
+            ITEMS.register("empty_sample_container", () -> new Item(new Item.Properties().stacksTo(64)));
+
     public static final RegistryObject<Item> GENE_SAMPLE =
             ITEMS.register("gene_sample", () -> new com.fib.fib.init.item.custom.genetics.GeneSampleItem(
                     new Item.Properties().stacksTo(1)));
