@@ -133,7 +133,7 @@ public final class GeneDebugCommands {
 
     private static int executeDarwinKill(CommandSourceStack source, Collection<? extends Entity> targets) {
         if (!Config.DARWIN_ENABLE_FORCE_KILL_COMMAND.get()) {
-            source.sendFailure(Component.literal("达尔文强制处决指令已在配置中关闭（config/fib_mod-common.toml -> enableForceKillCommand = false）。"));
+            source.sendFailure(Component.translatable("command.fib_mod.darwinkill.disabled"));
             return 0;
         }
         int killed = 0;
@@ -143,11 +143,11 @@ public final class GeneDebugCommands {
             }
         }
         if (killed <= 0) {
-            source.sendFailure(Component.literal("选中的目标中没有携带达尔文基因的存活生物。"));
+            source.sendFailure(Component.translatable("command.fib_mod.darwinkill.none"));
             return 0;
         }
         final int finalKilled = killed;
-        source.sendSuccess(() -> Component.literal("已穿透达尔文免疫并处决 " + finalKilled + " 个携带达尔文基因的生物。")
+        source.sendSuccess(() -> Component.translatable("command.fib_mod.darwinkill.success", finalKilled)
                 .withStyle(ChatFormatting.GOLD), true);
         return finalKilled;
     }

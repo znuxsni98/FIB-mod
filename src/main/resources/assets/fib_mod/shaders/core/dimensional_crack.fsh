@@ -5,7 +5,7 @@
 // 2) 深空多视差虚空内核：双层无缝深空星云 + 3 层程序化亚像素锐利星点（贴脸观察永不糊、无贴图感）；
 // 3) 高压虚空电弧与边界：白紫炽热切口 + 紫红/靛蓝空间畸变晕 + 沿裂口跳跃闪烁的锯齿电弧。
 
-uniform sampler2D Sampler0;      // 无缝深空星云（已启用线性过滤与 Mipmap）
+uniform sampler2D Sampler0;      // 无缝深空星云（已启用双线性过滤）
 uniform sampler2D Sampler1;      // 水波纹/空间畸变遮罩
 uniform sampler2D Sampler2;      // 闪电纹理细节
 
@@ -110,8 +110,9 @@ float evalMainCrackDist(vec2 p, float t) {
     float yn = p.y / halfLen;
     float ay = abs(yn);
 
-    // 上下尖锐撕裂端头（非圆弧）
-    float tipTaper = pow(max(0.0, 1.0 - ay * ay), 0.78);
+    // 上下尖锐撕裂端头（避免 pow(0.0, 0.78) 在严格驱动上产生 NaN）
+    float tipBase = max(0.0, 1.0 - ay * ay);
+    float tipTaper = tipBase > 1e-5 ? pow(tipBase, 0.78) : 0.0;
     // 非对称鼓肚 + 局部收窄，彻底打破椭圆对称
     float asymBelly = 1.0 + 0.24 * sin(yn * 3.4 + 0.6) - 0.16 * cos(yn * 6.2 - 0.5);
 
@@ -190,7 +191,7 @@ vec3 starLayer(vec2 uv, float density, float t, float seedOffset) {
             vec2 diff = f - starPos;
             float dist = length(diff);
 
-            float size = mix(0.014, 0.055, pow(rnd.y, 2.2));
+            float size = mix(0.014, 0.055, pow(max(rnd.y, 1e-5), 2.2));
             float core = exp(-dist * dist / max(size * size * 0.35, 0.00005));
 
             // 亮星附带细微星芒十字衍射
@@ -232,16 +233,16 @@ void main() {
             discard;
         }
 
-        // 靠近锯齿边缘的轻微引力透镜扭曲
+        // 靠近锯齿边缘的轻微引力透镜扭曲（避免 normalize 零向量 NaN）
         float edgePull = smoothstep(-0.26, 0.0, d);
-        vec2 lensOffset = normalize(p + vec2(0.0001)) * edgePull * 0.035;
+        vec2 lensOffset = (p / max(length(p), 1e-4)) * edgePull * 0.035;
 
         vec2 baseUV = vec2(p.x, -p.y) * vec2(CrackScaleU, CrackScaleV) + lensOffset;
         vec2 par = vec2(CrackParU, CrackParV);
 
-        // 双层不同视差深度的无缝深空星云
-        vec2 uvFar = fract(vec2(0.5) + baseUV * 0.82 + par * 0.50);
-        vec2 uvMid = fract(vec2(0.23, 0.71) + baseUV * 1.18 + par * 1.05 + vec2(t * 0.00008, -t * 0.00005));
+        // 双层不同视差深度的无缝深空星云（直接依赖 GL_REPEAT，避免 fract 引发偏导数接缝）
+        vec2 uvFar = vec2(0.5) + baseUV * 0.82 + par * 0.50;
+        vec2 uvMid = vec2(0.23, 0.71) + baseUV * 1.18 + par * 1.05 + vec2(t * 0.00008, -t * 0.00005);
 
         vec3 nebFar = texture(Sampler0, uvFar).rgb;
         vec3 nebMid = texture(Sampler0, uvMid).rgb;
@@ -272,47 +273,68 @@ void main() {
     float rimMid  = 1.0 - smoothstep(0.018, 0.068, ad);
     float rimAura = 1.0 - smoothstep(0.045, 0.240, max(d, 0.0));
 
-    // 边缘能量沿纵轴缓慢流动
-    float rimFlow = 0.78 + 0.22 * sin(p.y * 8.0 - t * 0.12 + fbm(p * 4.0) * 4.0);
+    // 边缘能量沿纵轴缓慢流动（仅在边缘有效区间内计算噪声）
+    float rimFlow = rimMid > 0.001
+            ? (0.78 + 0.22 * sin(p.y * 8.0 - t * 0.12 + fbm(p * 4.0) * 4.0))
+            : 1.0;
     col += RIM_OUTER * rimAura * 0.65
          + RIM_MID   * rimMid  * 1.15 * rimFlow
          + mix(RIM_HOT, RIM_CYAN, 0.35) * rimCore * 1.15;
     alpha = max(alpha, max(rimCore * 0.98, max(rimMid * 0.88, rimAura * 0.42)));
 
-    // 2) 辐射状细碎分支裂纹（只在裂口外或边缘处显示）
-    float branches = evalBranchCracks(p, t) * smoothstep(-0.03, 0.03, d);
-    col += mix(RIM_MID, RIM_HOT, branches) * branches * 1.15;
-    alpha = max(alpha, branches * 0.92);
+    // 2) 辐射状细碎分支裂纹（只在裂口外/边缘且包围盒内计算）
+    if (d > -0.04 && abs(p.x) < 1.35 && abs(p.y) < 1.85) {
+        float branches = evalBranchCracks(p, t) * smoothstep(-0.03, 0.03, d);
+        col += mix(RIM_MID, RIM_HOT, branches) * branches * 1.15;
+        alpha = max(alpha, branches * 0.92);
+    }
 
     // 3) 高压动态电弧：沿锯齿轮廓跳动 + 跨过上下窄裂口放电
     float arcRegion = (1.0 - smoothstep(0.0, 0.42, ad)) * smoothstep(1.65, 1.10, abs(p.y));
-    float arcNoise1 = abs(fbm(vec2(p.x * 4.5 + t * 0.08, p.y * 4.5 - t * 0.11)) * 2.0 - 1.0);
-    float arcNoise2 = abs(fbm(vec2(p.x * 7.2 - t * 0.13, p.y * 6.8 + t * 0.09)) * 2.0 - 1.0);
-    float filament1 = pow(max(0.0, 1.0 - arcNoise1 * 2.4), 9.0);
-    float filament2 = pow(max(0.0, 1.0 - arcNoise2 * 2.6), 11.0);
+    float arcs = 0.0;
+    if (arcRegion > 0.001) {
+        float arcNoise1 = abs(fbm(vec2(p.x * 4.5 + t * 0.08, p.y * 4.5 - t * 0.11)) * 2.0 - 1.0);
+        float arcNoise2 = abs(fbm(vec2(p.x * 7.2 - t * 0.13, p.y * 6.8 + t * 0.09)) * 2.0 - 1.0);
+        float f1 = max(0.0, 1.0 - arcNoise1 * 2.4);
+        float f1_2 = f1 * f1;
+        float f1_4 = f1_2 * f1_2;
+        float filament1 = f1_4 * f1_4 * f1;
 
-    // 离散脉冲闪烁：让电弧有真实高压噼啪抽搐感
-    float strobe1 = smoothstep(0.35, 0.85, hash11(floor(t * 0.45) + floor(p.y * 2.0) * 13.7));
-    float strobe2 = smoothstep(0.42, 0.90, hash11(floor(t * 0.65 + 7.1) - floor(p.x * 2.0) * 19.3));
+        float f2 = max(0.0, 1.0 - arcNoise2 * 2.6);
+        float f2_2 = f2 * f2;
+        float f2_4 = f2_2 * f2_2;
+        float filament2 = f2_4 * f2_4 * f2_2 * f2;
 
-    // 叠加 Sampler2 闪电纹理作为外围细微电丝
-    float boltTex = texture(Sampler2, p * 0.26 + vec2(0.5, 0.48)).r;
-    float boltDetail = smoothstep(0.42, 0.82, boltTex)
-                     * smoothstep(0.38, 0.68, fbm(p * 1.1 + vec2(t * 0.014, -t * 0.011)))
-                     * (1.0 - smoothstep(0.02, 0.48, max(d, 0.0)))
-                     * smoothstep(-0.02, 0.04, d);
+        // 离散脉冲闪烁：让电弧有真实高压噼啪抽搐感
+        float strobe1 = smoothstep(0.35, 0.85, hash11(floor(t * 0.45) + floor(p.y * 2.0) * 13.7));
+        float strobe2 = smoothstep(0.42, 0.90, hash11(floor(t * 0.65 + 7.1) - floor(p.x * 2.0) * 19.3));
+        arcs += (filament1 * strobe1 * 1.35 + filament2 * strobe2 * 1.15) * arcRegion;
+    }
 
-    float arcs = (filament1 * strobe1 * 1.35 + filament2 * strobe2 * 1.15) * arcRegion + boltDetail * 0.85;
-    col += mix(RIM_CYAN, RIM_HOT, clamp(arcs, 0.0, 1.0)) * arcs * 1.25;
-    alpha = max(alpha, clamp(arcs * 1.05, 0.0, 1.0));
+    // 叠加 Sampler2 闪电纹理作为外围细微电丝（UV 限制在 [0,1] 内避免非无缝边缘回绕）
+    if (d > -0.03 && d < 0.50) {
+        vec2 boltUV = clamp(p * 0.24 + vec2(0.5, 0.5), 0.0, 1.0);
+        float boltTex = texture(Sampler2, boltUV).r;
+        float boltDetail = smoothstep(0.42, 0.82, boltTex)
+                         * smoothstep(0.38, 0.68, fbm(p * 1.1 + vec2(t * 0.014, -t * 0.011)))
+                         * (1.0 - smoothstep(0.02, 0.48, max(d, 0.0)))
+                         * smoothstep(-0.02, 0.04, d);
+        arcs += boltDetail * 0.85;
+    }
+
+    if (arcs > 0.001) {
+        col += mix(RIM_CYAN, RIM_HOT, clamp(arcs, 0.0, 1.0)) * arcs * 1.25;
+        alpha = max(alpha, clamp(arcs * 1.05, 0.0, 1.0));
+    }
 
     // 4) 微弱空间畸变涟漪（沿不规则锯齿距离场向外扩散，无同心圆靶子感）
     if (d > 0.0 && d < 0.72) {
         float warp = (fbm(p * 2.8 + vec2(t * 0.012, -t * 0.009)) - 0.5) * 0.16;
         float rw = d + warp;
-        float wave = sin(rw * 16.0 - t * 0.085);
-        wave = pow(max(0.0, wave), 6.0);
-        float ripTex = texture(Sampler1, fract(p * 0.35 + vec2(t * 0.004, -t * 0.006))).r;
+        float w = max(0.0, sin(rw * 16.0 - t * 0.085));
+        float w2 = w * w;
+        float wave = w2 * w2 * w2;
+        float ripTex = texture(Sampler1, p * 0.35 + vec2(t * 0.004, -t * 0.006)).r;
         float ripMask = (1.0 - smoothstep(0.05, 0.70, d)) * smoothstep(0.0, 0.06, d);
         float rip = wave * (0.25 + 1.10 * ripTex) * ripMask;
         col += mix(RIM_OUTER, RIM_MID, 0.65) * rip * 0.62;

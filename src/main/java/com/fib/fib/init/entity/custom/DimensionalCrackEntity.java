@@ -61,7 +61,7 @@ public class DimensionalCrackEntity extends Entity {
     }
 
     /**
-     * 渲染出来的裂缝是一个 3.8 × 5.7 格的四边形（外圈还要再算上气焰和水波纹），比碰撞箱大得多，
+     * 渲染出来的裂缝是一个 4.31 × 6.36 格的四边形（外圈包含分支裂纹、电弧和水波纹），比碰撞箱大得多，
      * 而 EntityRenderer#shouldRender 用的是这个盒子。
      * 不放大盒子的话，贴着裂缝看边缘时碰撞箱会先离开视锥，整条裂缝会毫无征兆地消失。
      */
@@ -82,7 +82,22 @@ public class DimensionalCrackEntity extends Entity {
                 this.entityData.set(DATA_AGE, age);
             }
         } else {
-            age = this.entityData.get(DATA_AGE);
+            age++;
+            if (age >= 40 && !fullyOpened) {
+                fullyOpened = true;
+            }
+        }
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_AGE.equals(key) && level().isClientSide) {
+            int syncedAge = this.entityData.get(DATA_AGE);
+            if (Math.abs(syncedAge - this.age) > 2) {
+                this.age = syncedAge;
+                this.fullyOpened = this.age >= 40;
+            }
         }
     }
 

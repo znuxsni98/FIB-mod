@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -99,32 +100,32 @@ public class DimensionalCrackRenderer extends EntityRenderer<DimensionalCrackEnt
         int prevTex1 = RenderSystem.getShaderTexture(1);
         int prevTex2 = RenderSystem.getShaderTexture(2);
         try {
-            RenderSystem.setShaderTexture(1, RIPPLE_TEXTURE);
-            RenderSystem.setShaderTexture(2, LIGHTNING_TEXTURE);
+            bindLinearTexture(1, RIPPLE_TEXTURE);
+            bindLinearTexture(2, LIGHTNING_TEXTURE);
 
             shader.safeGetUniform("CrackTime").set(time);
             shader.safeGetUniform("CrackParU").set(parallaxU);
             shader.safeGetUniform("CrackParV").set(parallaxV);
-            shader.safeGetUniform("CrackScaleU").set(HALF_W * UV_PER_BLOCK);
-            shader.safeGetUniform("CrackScaleV").set(HALF_H * UV_PER_BLOCK);
+            // 随开裂尺寸同步缩放 UV，避免开裂初期星空被横向压扁
+            shader.safeGetUniform("CrackScaleU").set(hw * UV_PER_BLOCK);
+            shader.safeGetUniform("CrackScaleV").set(hh * UV_PER_BLOCK);
             shader.safeGetUniform("CrackAlpha").set(openAlpha);
 
+            // 若外部模组封装了 MultiBufferSource，则退回主 BufferSource 以确保两遍立即 flush 不串态
             MultiBufferSource.BufferSource immediate =
-                    bufferSource instanceof MultiBufferSource.BufferSource bs ? bs : null;
+                    bufferSource instanceof MultiBufferSource.BufferSource bs
+                            ? bs
+                            : Minecraft.getInstance().renderBuffers().bufferSource();
 
             // 第一遍：锯齿裂口内部深空虚空（写深度，遮挡后方实体）
             shader.safeGetUniform("CrackMode").set(0.0F);
-            emitQuad(bufferSource.getBuffer(ModShaders.crackCoreRenderType()), matrix, normal, hw, hh);
-            if (immediate != null) {
-                immediate.endBatch(ModShaders.crackCoreRenderType());
-            }
+            emitQuad(immediate.getBuffer(ModShaders.crackCoreRenderType()), matrix, normal, hw, hh);
+            immediate.endBatch(ModShaders.crackCoreRenderType());
 
             // 第二遍：锯齿撕裂边 + 分支细裂纹 + 动态电弧（不写深度）
             shader.safeGetUniform("CrackMode").set(1.0F);
-            emitQuad(bufferSource.getBuffer(ModShaders.crackGlowRenderType()), matrix, normal, hw, hh);
-            if (immediate != null) {
-                immediate.endBatch(ModShaders.crackGlowRenderType());
-            }
+            emitQuad(immediate.getBuffer(ModShaders.crackGlowRenderType()), matrix, normal, hw, hh);
+            immediate.endBatch(ModShaders.crackGlowRenderType());
         } finally {
             RenderSystem.setShaderTexture(1, prevTex1);
             RenderSystem.setShaderTexture(2, prevTex2);
@@ -133,6 +134,14 @@ public class DimensionalCrackRenderer extends EntityRenderer<DimensionalCrackEnt
         poseStack.popPose();
 
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    }
+
+    private static void bindLinearTexture(int slot, ResourceLocation texture) {
+        AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        if (tex != null) {
+            tex.setFilter(true, false);
+        }
+        RenderSystem.setShaderTexture(slot, texture);
     }
 
     private void emitQuad(VertexConsumer consumer, Matrix4f matrix, Matrix3f normal, float hw, float hh) {

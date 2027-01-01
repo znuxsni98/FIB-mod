@@ -20,7 +20,8 @@ import java.io.IOException;
  * 维度裂缝用的自定义 core shader 与 RenderType。
  *
  * <p>资源在 {@code assets/fib_mod/shaders/core/dimensional_crack.{json,vsh,fsh}}。
- * 星空贴图启用线性插值（blur=true）与 mipmap（mipmap=true），避免玩家近距离观察时出现像素锯齿。
+ * 星空贴图启用双线性插值（blur=true）并关闭 mipmap（mipmap=false），
+ * 避免 Minecraft 1.20.1 SimpleTexture 未生成多级 mipmap 时触发 OpenGL 纹理不完整黑屏。
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class ModShaders {
@@ -34,7 +35,7 @@ public final class ModShaders {
     /** shader 未加载完成时为 null，渲染器会直接跳过 */
     private static ShaderInstance crackShader;
 
-    /** 标准 alpha 混合 */
+    /** 标准 alpha 混合（深度写入交由各 RenderType 的 WriteMaskStateShard 独立控制） */
     private static final RenderStateShard.TransparencyStateShard CRACK_TRANSPARENCY =
             new RenderStateShard.TransparencyStateShard(
                     "fib_crack_translucent",
@@ -45,10 +46,8 @@ public final class ModShaders {
                                 GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                                 GlStateManager.SourceFactor.ONE,
                                 GlStateManager.DestFactor.ZERO);
-                        RenderSystem.depthMask(false);
                     },
                     () -> {
-                        RenderSystem.depthMask(true);
                         RenderSystem.disableBlend();
                         RenderSystem.defaultBlendFunc();
                     });
@@ -72,8 +71,8 @@ public final class ModShaders {
                 false,
                 RenderType.CompositeState.builder()
                         .setShaderState(CRACK_SHADER_STATE)
-                        // 启用线性过滤 + Mipmap，贴近裂缝时星云丝滑无马赛克
-                        .setTextureState(new RenderStateShard.TextureStateShard(STARS_TEXTURE, true, true))
+                        // 启用双线性过滤、禁用 mipmap，避免独立 SimpleTexture 缺少 mip 层级导致黑块
+                        .setTextureState(new RenderStateShard.TextureStateShard(STARS_TEXTURE, true, false))
                         .setTransparencyState(CRACK_TRANSPARENCY)
                         .setCullState(new RenderStateShard.CullStateShard(false))
                         .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, writeDepth))

@@ -25,11 +25,11 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 原型基因·达尔文（{@code fib_mod:archetype_darwin}）适应与终极强免疫核心处理器。
@@ -52,18 +52,25 @@ public final class DarwinAdaptationHandler {
     /** 标记当前线程正处于合法的 hurt 或内部属性钳制流程中，允许正常扣血/上限对齐。 */
     private static final ThreadLocal<Integer> MANAGED_HURT_DEPTH = ThreadLocal.withInitial(() -> 0);
 
+    /** 标记当前线程正处于 LivingHurtEvent / LivingDamageEvent 外部监听器分发期，禁止监听器绕过 setHealth 防护。 */
+    private static final ThreadLocal<Integer> IN_HURT_EVENT_DEPTH = ThreadLocal.withInitial(() -> 0);
+
     /** 标记当前线程正在执行 /darwinkill 管理员处决指令，临时绕过全部达尔文防护。 */
     private static final ThreadLocal<Integer> FORCE_KILL_BYPASS = ThreadLocal.withInitial(() -> 0);
 
     /** 按实体与伤害键分别缓存同 tick 已结算结果，避免多伤害源同 tick 覆盖导致重复计数。 */
-    private static final Map<LivingEntity, Map<String, LastHitRecord>> LAST_HITS = new WeakHashMap<>();
-    private static final Map<LivingEntity, Long> LAST_FEEDBACK_TICK = new WeakHashMap<>();
+    private static final Map<LivingEntity, Map<String, LastHitRecord>> LAST_HITS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<LivingEntity, Long> LAST_FEEDBACK_TICK =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     /** 记录各达尔文实体最近一次合法生命值，用于反制直接篡改 DATA_HEALTH_ID 或反射置零。 */
-    private static final Map<LivingEntity, Float> LAST_KNOWN_HEALTH = new WeakHashMap<>();
+    private static final Map<LivingEntity, Float> LAST_KNOWN_HEALTH =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     /** 标记已通过未拦截正常死亡流程的实体，放行其自然死亡动画与清理，不误拦区块卸载。 */
-    private static final Set<LivingEntity> LEGITIMATE_DEATHS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<LivingEntity> LEGITIMATE_DEATHS =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private record LastHitRecord(long gameTime, float multiplier) {}
 
@@ -77,9 +84,27 @@ public final class DarwinAdaptationHandler {
         int next = MANAGED_HURT_DEPTH.get() - 1;
         if (next <= 0) {
             MANAGED_HURT_DEPTH.remove();
+            IN_HURT_EVENT_DEPTH.remove();
         } else {
             MANAGED_HURT_DEPTH.set(next);
         }
+    }
+
+    private static void enterHurtEvent() {
+        IN_HURT_EVENT_DEPTH.set(IN_HURT_EVENT_DEPTH.get() + 1);
+    }
+
+    private static void exitHurtEvent() {
+        int next = IN_HURT_EVENT_DEPTH.get() - 1;
+        if (next <= 0) {
+            IN_HURT_EVENT_DEPTH.remove();
+        } else {
+            IN_HURT_EVENT_DEPTH.set(next);
+        }
+    }
+
+    private static boolean isManagedHurtAllowed() {
+        return MANAGED_HURT_DEPTH.get() > 0 && IN_HURT_EVENT_DEPTH.get() <= 0;
     }
 
     public static boolean isForceKillBypassActive() {
@@ -87,10 +112,12 @@ public final class DarwinAdaptationHandler {
     }
 
     /**
-     * 管理员处决入口：临时穿透全部达尔文免疫与反抹除保护，安全击杀带有达尔文基因的目标生物。
+     * 管理员处决入口：临时穿透全部达尔文免疫与反抹除保护，安全击杀带有达尔文基因的存活目标生物。
      */
     public static boolean forceKillDarwinEntity(LivingEntity target) {
-        if (target == null || target.level().isClientSide || !hasDarwinGene(target)) {
+        if (target == null || target.level().isClientSide
+                || !target.isAlive() || target.isDeadOrDying()
+                || !hasDarwinGene(target)) {
             return false;
         }
         FORCE_KILL_BYPASS.set(FORCE_KILL_BYPASS.get() + 1);
@@ -141,7 +168,7 @@ public final class DarwinAdaptationHandler {
     }
 
     public static void recordKnownHealth(LivingEntity entity, float health) {
-        if (entity != null && !Float.isNaN(health) && !Float.isInfinite(health) && health > 0.0F) {
+        if (entity != null && Float.isFinite(health) && health > 0.0F) {
             LAST_KNOWN_HEALTH.put(entity, Math.min(health, Math.max(1.0F, entity.getMaxHealth())));
             LEGITIMATE_DEATHS.remove(entity);
         }
@@ -275,8 +302,8 @@ public final class DarwinAdaptationHandler {
         if (!hasDarwinGene(entity)) {
             return false;
         }
-        // 已正常走完未拦截的死亡流程并结束死亡动画时放行
-        if (isLegitimateDeath(entity) && entity.getHealth() <= 0.0F && entity.deathTime >= 19) {
+        // 已正常走完未拦截的死亡流程且生命值归零时放行（兼容原版 20 tick 死亡动画与瞬时移除的模组生物）
+        if (isLegitimateDeath(entity) && entity.getHealth() <= 0.0F) {
             return false;
         }
 
@@ -311,15 +338,25 @@ public final class DarwinAdaptationHandler {
         if (entity == null || entity.level().isClientSide || !Config.DARWIN_BLOCK_SET_HEALTH_INJECTION.get()) {
             return requestedHealth;
         }
-        if (Float.isNaN(requestedHealth) || Float.isInfinite(requestedHealth)) {
+        if (!Float.isFinite(requestedHealth)) {
             if (hasDarwinGene(entity)) {
                 consumeOrPeekKey(entity, "dmg:direct_injection");
                 emitImmuneFeedback(entity);
-                return Math.max(1.0F, Float.isNaN(currentHealth) ? entity.getMaxHealth() : currentHealth);
+                float fallback = Float.isFinite(currentHealth) && currentHealth > 0.0F
+                        ? currentHealth
+                        : entity.getMaxHealth();
+                return Math.max(1.0F, fallback);
             }
             return requestedHealth;
         }
-        if (requestedHealth >= currentHealth || MANAGED_HURT_DEPTH.get() > 0) {
+        if (!Float.isFinite(currentHealth)) {
+            float recovered = requestedHealth > 0.0F ? requestedHealth : Math.max(1.0F, entity.getMaxHealth());
+            if (hasDarwinGene(entity)) {
+                recordKnownHealth(entity, recovered);
+            }
+            return recovered;
+        }
+        if (requestedHealth >= currentHealth || isManagedHurtAllowed()) {
             if (requestedHealth > 0.0F && hasDarwinGene(entity)) {
                 recordKnownHealth(entity, requestedHealth);
             }
@@ -362,9 +399,14 @@ public final class DarwinAdaptationHandler {
         }
         float cur = entity.getHealth();
         if (isLegitimateDeath(entity)) {
-            return -1.0F;
+            // 若下游模组取消了死亡并恢复了实体血量，则清除残留标记重新启用看门狗
+            if (Float.isFinite(cur) && cur > 0.0F && !isDeadFlag && deathTimeVal == 0) {
+                clearLegitimateDeath(entity);
+            } else {
+                return -1.0F;
+            }
         }
-        boolean tampered = Float.isNaN(cur) || Float.isInfinite(cur) || cur <= 0.0F || isDeadFlag || deathTimeVal > 0;
+        boolean tampered = !Float.isFinite(cur) || cur <= 0.0F || isDeadFlag || deathTimeVal > 0;
         if (!tampered) {
             recordKnownHealth(entity, cur);
             return -1.0F;
@@ -391,7 +433,7 @@ public final class DarwinAdaptationHandler {
 
     private static float consumeOrPeekKey(LivingEntity entity, String key) {
         long now = entity.level().getGameTime();
-        Map<String, LastHitRecord> entityMap = LAST_HITS.computeIfAbsent(entity, k -> new HashMap<>());
+        Map<String, LastHitRecord> entityMap = LAST_HITS.computeIfAbsent(entity, k -> new ConcurrentHashMap<>());
         LastHitRecord prev = entityMap.get(key);
         if (prev != null && prev.gameTime == now) {
             return prev.multiplier;
@@ -431,7 +473,11 @@ public final class DarwinAdaptationHandler {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingHurt(LivingHurtEvent event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide || !hasDarwinGene(entity)) {
+        if (entity.level().isClientSide) {
+            return;
+        }
+        enterHurtEvent();
+        if (!hasDarwinGene(entity)) {
             return;
         }
         float mult = consumeOrPeekMultiplier(entity, event.getSource());
@@ -453,10 +499,21 @@ public final class DarwinAdaptationHandler {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onLivingHurtLowest(LivingHurtEvent event) {
+        if (!event.getEntity().level().isClientSide) {
+            exitHurtEvent();
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingDamage(LivingDamageEvent event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide || !hasDarwinGene(entity)) {
+        if (entity.level().isClientSide) {
+            return;
+        }
+        enterHurtEvent();
+        if (!hasDarwinGene(entity)) {
             return;
         }
         String key = resolveDamageKey(event.getSource());
@@ -472,6 +529,13 @@ public final class DarwinAdaptationHandler {
         if (isExtremeDamage(dmg) && Config.DARWIN_BLOCK_KILL_COMMAND.get()) {
             float mult = rec != null && rec.gameTime == now ? rec.multiplier : 1.0F;
             event.setAmount(Math.max(1.0F, entity.getMaxHealth() * 0.25F) * mult);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onLivingDamageLowest(LivingDamageEvent event) {
+        if (!event.getEntity().level().isClientSide) {
+            exitHurtEvent();
         }
     }
 

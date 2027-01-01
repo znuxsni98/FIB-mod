@@ -755,5 +755,14 @@
   "item.fib.fungified_potion.tip.failed.already": "你已经处于真菌化状态，无需重复饮用。",
   "item.fib.fungified_potion.tip.failed.lichdom": "亡灵之躯排斥了真菌菌丝的寄生！",
   "item.fib.fungified_potion.tip.success": "菌丝在你的血管中蔓延……你已踏上真菌化之路。",
-  "item.goety.undeath_potion.tip.failed": "体内的真菌菌丝排斥了不死药剂的力量！"
+  "item.goety.undeath_potion.tip.failed": "体内的真菌菌丝排斥了不死药剂的力量！",
+  "stage.fungified.0": "未感染",
+  "stage.fungified.1": "一阶·感染体",
+  "stage.fungified.2": "二阶·进化体",
+  "stage.fungified.3": "三阶·超进化体",
+  "stage.fungified.4": "四阶·灾厄",
+  "stage.fungified.5": "五阶·心智",
+  "command.fib_mod.darwinkill.disabled": "达尔文强制处决指令已在配置中关闭（config/fib_mod-common.toml -> enableForceKillCommand = false）。",
+  "command.fib_mod.darwinkill.none": "选中的目标中没有携带达尔文基因的存活生物。",
+  "command.fib_mod.darwinkill.success": "已穿透达尔文免疫并处决 %s 个携带达尔文基因的生物。"
 }
