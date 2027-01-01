@@ -67,7 +67,7 @@ public class DimensionalCrackEntity extends Entity {
      */
     @Override
     public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(1.5D, 2.1D, 1.5D);
+        return super.getBoundingBoxForCulling().inflate(2.0D, 2.5D, 2.0D);
     }
 
     @Override
