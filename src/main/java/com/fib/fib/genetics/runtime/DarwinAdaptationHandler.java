@@ -52,6 +52,9 @@ public final class DarwinAdaptationHandler {
     /** 标记当前线程正处于合法的 hurt 或内部属性钳制流程中，允许正常扣血/上限对齐。 */
     private static final ThreadLocal<Integer> MANAGED_HURT_DEPTH = ThreadLocal.withInitial(() -> 0);
 
+    /** 标记当前线程正在执行 /darwinkill 管理员处决指令，临时绕过全部达尔文防护。 */
+    private static final ThreadLocal<Integer> FORCE_KILL_BYPASS = ThreadLocal.withInitial(() -> 0);
+
     /** 按实体与伤害键分别缓存同 tick 已结算结果，避免多伤害源同 tick 覆盖导致重复计数。 */
     private static final Map<LivingEntity, Map<String, LastHitRecord>> LAST_HITS = new WeakHashMap<>();
     private static final Map<LivingEntity, Long> LAST_FEEDBACK_TICK = new WeakHashMap<>();
@@ -79,8 +82,43 @@ public final class DarwinAdaptationHandler {
         }
     }
 
+    public static boolean isForceKillBypassActive() {
+        return FORCE_KILL_BYPASS.get() > 0;
+    }
+
+    /**
+     * 管理员处决入口：临时穿透全部达尔文免疫与反抹除保护，安全击杀带有达尔文基因的目标生物。
+     */
+    public static boolean forceKillDarwinEntity(LivingEntity target) {
+        if (target == null || target.level().isClientSide || !hasDarwinGene(target)) {
+            return false;
+        }
+        FORCE_KILL_BYPASS.set(FORCE_KILL_BYPASS.get() + 1);
+        enterManagedHurt();
+        try {
+            markLegitimateDeath(target);
+            target.kill();
+            if (target.isAlive() && !target.isDeadOrDying()) {
+                target.setHealth(0.0F);
+                target.die(target.damageSources().genericKill());
+            }
+            if (target.isAlive() && !(target instanceof net.minecraft.world.entity.player.Player)) {
+                target.discard();
+            }
+            return true;
+        } finally {
+            exitManagedHurt();
+            int next = FORCE_KILL_BYPASS.get() - 1;
+            if (next <= 0) {
+                FORCE_KILL_BYPASS.remove();
+            } else {
+                FORCE_KILL_BYPASS.set(next);
+            }
+        }
+    }
+
     public static boolean hasDarwinGene(LivingEntity entity) {
-        if (entity == null) return false;
+        if (entity == null || isForceKillBypassActive()) return false;
         return GeneDataProvider.get(entity)
                 .map(d -> d.hasExpressedGene(DARWIN_GENE_ID))
                 .orElse(false);

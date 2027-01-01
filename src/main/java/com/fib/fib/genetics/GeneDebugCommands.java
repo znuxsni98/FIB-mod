@@ -1,30 +1,40 @@
 package com.fib.fib.genetics;
 
+import com.fib.fib.Config;
 import com.fib.fib.FIBMod;
 import com.fib.fib.genetics.capability.GeneDataProvider;
 import com.fib.fib.genetics.capability.GeneSlot;
 import com.fib.fib.genetics.gene.GeneDefinition;
 import com.fib.fib.genetics.gene.GeneRegistry;
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.genetics.runtime.GeneRuntimeHandler;
 import com.fib.fib.init.item.custom.genetics.GeneSampleItem;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
- * 基因工程调试命令：{@code /fibgene list|add|remove|clear|rejection|sample|skill}。
+ * 基因工程调试与管理命令：
+ * <ul>
+ *   <li>{@code /fibgene list|add|remove|clear|rejection|sample|skill|darwinkill}</li>
+ *   <li>{@code /darwinkill <targets>}（受 {@code config/fib_mod-common.toml} 中 {@code enableForceKillCommand} 开关控制）</li>
+ * </ul>
  */
 @Mod.EventBusSubscriber(modid = FIBMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class GeneDebugCommands {
@@ -33,8 +43,17 @@ public final class GeneDebugCommands {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
+        // 顶层快捷指令：/darwinkill <targets>
+        event.getDispatcher().register(Commands.literal("darwinkill")
+                .requires(src -> src.hasPermission(2))
+                .then(Commands.argument("targets", EntityArgument.entities())
+                        .executes(ctx -> executeDarwinKill(ctx.getSource(), EntityArgument.getEntities(ctx, "targets")))));
+
         event.getDispatcher().register(Commands.literal("fibgene")
                 .requires(src -> src.hasPermission(2))
+                .then(Commands.literal("darwinkill")
+                        .then(Commands.argument("targets", EntityArgument.entities())
+                                .executes(ctx -> executeDarwinKill(ctx.getSource(), EntityArgument.getEntities(ctx, "targets")))))
                 .then(Commands.literal("list")
                         .executes(ctx -> listGenes(ctx.getSource().getPlayerOrException(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("target", EntityArgument.player())
@@ -110,6 +129,27 @@ public final class GeneDebugCommands {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             return GeneRuntimeHandler.triggerActiveSkill(player) ? 1 : 0;
                         })));
+    }
+
+    private static int executeDarwinKill(CommandSourceStack source, Collection<? extends Entity> targets) {
+        if (!Config.DARWIN_ENABLE_FORCE_KILL_COMMAND.get()) {
+            source.sendFailure(Component.literal("达尔文强制处决指令已在配置中关闭（config/fib_mod-common.toml -> enableForceKillCommand = false）。"));
+            return 0;
+        }
+        int killed = 0;
+        for (Entity entity : targets) {
+            if (entity instanceof LivingEntity living && DarwinAdaptationHandler.forceKillDarwinEntity(living)) {
+                killed++;
+            }
+        }
+        if (killed <= 0) {
+            source.sendFailure(Component.literal("选中的目标中没有携带达尔文基因的存活生物。"));
+            return 0;
+        }
+        final int finalKilled = killed;
+        source.sendSuccess(() -> Component.literal("已穿透达尔文免疫并处决 " + finalKilled + " 个携带达尔文基因的生物。")
+                .withStyle(ChatFormatting.GOLD), true);
+        return finalKilled;
     }
 
     private static int listGenes(ServerPlayer viewer, ServerPlayer target) {

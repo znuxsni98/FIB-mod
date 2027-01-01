@@ -35,6 +35,7 @@ public class Config {
     public static final ForgeConfigSpec.BooleanValue DARWIN_BLOCK_KILL_COMMAND;
     public static final ForgeConfigSpec.BooleanValue DARWIN_BLOCK_SET_HEALTH_INJECTION;
     public static final ForgeConfigSpec.IntValue DARWIN_MAX_TRACKED_TYPES;
+    public static final ForgeConfigSpec.BooleanValue DARWIN_ENABLE_FORCE_KILL_COMMAND;
 
     static {
         BUILDER.push("IceMaker");
@@ -90,6 +91,9 @@ public class Config {
         DARWIN_MAX_TRACKED_TYPES = BUILDER
                 .comment("单名生物最多同时记录的适应伤害类型上限")
                 .defineInRange("maxTrackedDamageTypes", 64, 8, 512);
+        DARWIN_ENABLE_FORCE_KILL_COMMAND = BUILDER
+                .comment("是否启用专门处决带有达尔文基因生物的指令（/darwinkill 与 /fibgene darwinkill），默认开启以防造出无法清除的生物")
+                .define("enableForceKillCommand", true);
         BUILDER.pop();
     }
 
