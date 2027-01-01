@@ -1,7 +1,10 @@
 package com.fib.fib.mixin;
 
+import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
 import com.fib.fib.init.effect.ModEffects;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.objectweb.asm.Opcodes;
@@ -9,11 +12,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * 让拥有 freezing 效果的实体在灭火判定中等同身处细雪。
- *
- * 原版 Entity.baseTick 用 Entity.isInPowderSnow 判定灭火（音效 + 清除火焰）。
- * 这里拦截 baseTick 中所有对 isInPowderSnow 的读取（GETFIELD），
- * 在拥有 freezing 效果时视为 true，从而立即灭火。
+ * 1) 让拥有 freezing 效果的实体在灭火判定中等同身处细雪。
+ * 2) 原型基因·达尔文反实体抹除拦截：阻止外部超模武器直接调用 remove(KILLED/DISCARDED) 或 setRemoved 蒸发实体
+ *    （绝不拦截区块卸载、下线与跨维度切换）。
  */
 @Mixin(Entity.class)
 public abstract class EntityMixin {
@@ -30,5 +31,23 @@ public abstract class EntityMixin {
         }
         return (Object) this instanceof LivingEntity living
                 && living.hasEffect(ModEffects.FREEZING.get());
+    }
+
+    @WrapMethod(method = "remove")
+    private void fib$darwinWrapRemove(Entity.RemovalReason reason, Operation<Void> original) {
+        if ((Object) this instanceof LivingEntity living
+                && DarwinAdaptationHandler.shouldBlockRemoval(living, reason)) {
+            return;
+        }
+        original.call(reason);
+    }
+
+    @WrapMethod(method = "setRemoved")
+    private void fib$darwinWrapSetRemoved(Entity.RemovalReason reason, Operation<Void> original) {
+        if ((Object) this instanceof LivingEntity living
+                && DarwinAdaptationHandler.shouldBlockRemoval(living, reason)) {
+            return;
+        }
+        original.call(reason);
     }
 }

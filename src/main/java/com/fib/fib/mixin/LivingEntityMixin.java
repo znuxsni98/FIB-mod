@@ -1,69 +1,45 @@
 package com.fib.fib.mixin;
 
-import com.fib.fib.init.effect.FreezingMobEffect;
-import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.genetics.runtime.DarwinAdaptationHandler;
+import com.fib.fib.init.effect.ModEffects;
 import com.fib.fib.init.effect.RadiationMobEffect;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 冻结与辐射机制增强 Mixin。
- * <ol>
- *   <li>拥有 freezing 药水效果时，视同身处细雪，阻止冻结值衰减；</li>
- *   <li>满冻结受击时，伤害乘以 FreezingMobEffect.DAMAGE_VALUE (1.5倍)；</li>
- *   <li>拥有 radiation 辐射效果时，在底层同时拦截 {@code heal()} 与 {@code setHealth()}，
- *       彻底杜绝其他模组（如 Spore 自愈、Boss 强制回血、吸血、急救）绕过 LivingHealEvent 回血。</li>
- * </ol>
+ * 1) 拥有 freezing 效果时，强制返回 isInPowderSnow = true，使原版 tick 内的冻伤与视野霜冻生效。
+ * 2) 辐射强力禁疗：拦截 heal() 与绕过 heal() 的 setHealth() 回血。
+ * 3) 原型基因·达尔文底层强免疫：拦截 hurt()、die()、kill()、setHealth()，并在 baseTick 守卫
+ *    绕过方法的 SynchedEntityData / 反射置零与 dead/deathTime 强制篡改。
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
 
-    /**
-     * 目标：LivingEntity.aiStep 内读取 Entity.isInPowderSnow 的那处判断。
-     * 作用：拥有 freezing 效果时，视同身处细雪，从而不进入冻结值衰减分支。
-     */
-    @ModifyExpressionValue(
-            method = "aiStep",
-            at = @At(value = "FIELD",
-                    opcode = Opcodes.GETFIELD,
-                    target = "Lnet/minecraft/world/entity/LivingEntity;isInPowderSnow:Z")
-    )
-    private boolean fib$freezingCountsAsPowderSnow(boolean original) {
-        return original || ((LivingEntity) (Object) this).hasEffect(ModEffects.FREEZING.get());
-    }
+    @Shadow
+    protected boolean dead;
 
-    /**
-     * 目标：LivingEntity.aiStep 内满冻结时造成的 freeze 伤害调用。
-     * 使用 @WrapOperation 显式校验 DamageTypes.FREEZE，避免多模组注入导致 ordinal 错位。
-     */
-    @WrapOperation(
-            method = "aiStep",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z")
-    )
-    private boolean fib$boostFreezeDamage(LivingEntity instance, DamageSource source, float amount, Operation<Boolean> original) {
-        if (source.is(DamageTypes.FREEZE) && instance.hasEffect(ModEffects.FREEZING.get())) {
-            return original.call(instance, source, amount * FreezingMobEffect.DAMAGE_VALUE);
+    @Shadow
+    public int deathTime;
+
+    @WrapMethod(method = "isInPowderSnow")
+    private boolean fib$forcePowderSnow(Operation<Boolean> original) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self.hasEffect(ModEffects.FREEZING.get())) {
+            return true;
         }
-        return original.call(instance, source, amount);
+        return original.call();
     }
 
-    /**
-     * 辐射强力禁疗（异常安全包装）：3~5 级或 2 级移动状态下直接阻断 heal() 调用；
-     * 使用 try/finally 包裹 ThreadLocal 深度计数，杜绝异常路径泄漏导致抑疗失效。
-     */
     @WrapMethod(method = "heal")
-    private void fib$radiationWrapHeal(float amount, Operation<Void> original) {
+    private void fib$radiationBlockHeal(float amount, Operation<Void> original) {
         if (amount <= 0.0F) {
             original.call(amount);
             return;
@@ -80,9 +56,6 @@ public abstract class LivingEntityMixin {
         }
     }
 
-    /**
-     * 辐射强力禁疗（终极兜底）：直接拦截一切绕过 heal()、调用 setHealth() 强行拉高血量的模组回血逻辑。
-     */
     @ModifyVariable(method = "setHealth", at = @At("HEAD"), argsOnly = true)
     private float fib$radiationClampSetHealth(float requestedHealth) {
         LivingEntity self = (LivingEntity) (Object) this;
@@ -90,10 +63,6 @@ public abstract class LivingEntityMixin {
         return DarwinAdaptationHandler.filterSetHealth(self, self.getHealth(), filtered);
     }
 
-    /**
-     * 原型基因·达尔文底层强免疫拦截：在 hurt() 入口阻断已免疫伤害（含 /kill 与无视无敌帧伤害），
-     * 并用 try/finally 标记合法 hurt 上下文，区分正常受击与外部模组绕过 hurt 直接 setHealth 注入。
-     */
     @WrapMethod(method = "hurt")
     private boolean fib$darwinWrapHurt(DamageSource source, float amount, Operation<Boolean> original) {
         LivingEntity self = (LivingEntity) (Object) this;
@@ -108,29 +77,30 @@ public abstract class LivingEntityMixin {
         }
     }
 
-    /**
-     * 原型基因·达尔文防死亡兜底：已免疫伤害源或 /kill 触发 die() 时阻止死亡并维持最低生命。
-     */
     @WrapMethod(method = "die")
     private void fib$darwinWrapDie(DamageSource source, Operation<Void> original) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (DarwinAdaptationHandler.shouldPreventDeath(self, source)) {
+            this.dead = false;
+            this.deathTime = 0;
             if (self.getHealth() <= 0.0F) {
                 DarwinAdaptationHandler.enterManagedHurt();
                 try {
-                    self.setHealth(Math.max(1.0F, self.getMaxHealth() * 0.25F));
+                    float restored = Math.max(1.0F, self.getMaxHealth() * 0.25F);
+                    self.setHealth(restored);
+                    DarwinAdaptationHandler.recordKnownHealth(self, restored);
                 } finally {
                     DarwinAdaptationHandler.exitManagedHurt();
                 }
             }
             return;
         }
+        if (!self.level().isClientSide && DarwinAdaptationHandler.hasDarwinGene(self)) {
+            DarwinAdaptationHandler.markLegitimateDeath(self);
+        }
         original.call(source);
     }
 
-    /**
-     * 原型基因·达尔文拦截 /kill（LivingEntity#kill）：走达尔文适应曲线，前 4 次按比例扣血并累积适应，第 5 次起完全免疫。
-     */
     @WrapMethod(method = "kill")
     private void fib$darwinWrapKill(Operation<Void> original) {
         LivingEntity self = (LivingEntity) (Object) this;
@@ -140,11 +110,30 @@ public abstract class LivingEntityMixin {
             if (DarwinAdaptationHandler.shouldBlockHurt(self, killSrc, Float.MAX_VALUE)) {
                 return;
             }
-            // 未完全免疫前：以可控伤害触发一次 hurt 流程（配合 onLivingHurt 钳制）而不直接秒杀
             float safeDmg = Math.max(1.0F, self.getMaxHealth() * 0.25F);
             self.hurt(killSrc, safeDmg);
             return;
         }
         original.call();
+    }
+
+    /**
+     * 每 tick 完整性看门狗：若外部模组绕过 hurt/setHealth/die 直接篡改 DATA_HEALTH_ID 或反射写死 dead/deathTime，
+     * 在 tick 入口立即复位并回写生命值。
+     */
+    @Inject(method = "baseTick", at = @At("HEAD"))
+    private void fib$darwinIntegrityGuard(CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        float restored = DarwinAdaptationHandler.checkDirectTamperRecovery(self, this.dead, this.deathTime);
+        if (restored > 0.0F) {
+            this.dead = false;
+            this.deathTime = 0;
+            DarwinAdaptationHandler.enterManagedHurt();
+            try {
+                self.setHealth(restored);
+            } finally {
+                DarwinAdaptationHandler.exitManagedHurt();
+            }
+        }
     }
 }

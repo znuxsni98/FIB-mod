@@ -755,5 +755,14 @@
   "item.fib.fungified_potion.tip.failed.already": "You are already Fungified.",
   "item.fib.fungified_potion.tip.failed.lichdom": "Your undead body rejects the fungal mycelium!",
   "item.fib.fungified_potion.tip.success": "Mycelium spreads through your veins... you are now Fungified.",
-  "item.goety.undeath_potion.tip.failed": "The fungal mycelium within you rejects the Undeath Potion!"
+  "item.goety.undeath_potion.tip.failed": "The fungal mycelium within you rejects the Undeath Potion!",
+  "stage.fungified.0": "Uninfected",
+  "stage.fungified.1": "Stage I: Infected",
+  "stage.fungified.2": "Stage II: Evolved",
+  "stage.fungified.3": "Stage III: Hyper-Evolved",
+  "stage.fungified.4": "Stage IV: Calamity",
+  "stage.fungified.5": "Stage V: Proto-Mind",
+  "command.fib_mod.darwinkill.disabled": "The Darwin force-kill command is disabled in config (config/fib_mod-common.toml -> enableForceKillCommand = false).",
+  "command.fib_mod.darwinkill.none": "No living entities carrying the Darwin gene were found among the selected targets.",
+  "command.fib_mod.darwinkill.success": "Bypassed Darwin immunity and executed %s entity(s) carrying the Darwin gene."
 }

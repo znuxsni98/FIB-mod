@@ -43,7 +43,7 @@ public final class ExplosiveBandageHandler {
 
     private static final int MAX_CHAIN_BLASTS_PER_WAVE = 128;
 
-    private record BlastNode(double x, double y, double z, int stacks,
+    private record BlastNode(ServerLevel level, double x, double y, double z, int stacks,
                              @Nullable Entity igniter, @Nullable LivingEntity directHost) {}
 
     private static final Deque<BlastNode> PENDING_BLASTS = new ArrayDeque<>();
@@ -85,7 +85,7 @@ public final class ExplosiveBandageHandler {
      */
     public static void triggerBandageBlast(ServerLevel level, double x, double y, double z,
                                            int stacks, @Nullable Entity igniter, @Nullable LivingEntity directHost) {
-        PENDING_BLASTS.addLast(new BlastNode(x, y, z, Math.max(1, stacks), igniter, directHost));
+        PENDING_BLASTS.addLast(new BlastNode(level, x, y, z, Math.max(1, stacks), igniter, directHost));
         if (drainingBlasts) {
             return;
         }
@@ -95,10 +95,16 @@ public final class ExplosiveBandageHandler {
             while (!PENDING_BLASTS.isEmpty() && processed < MAX_CHAIN_BLASTS_PER_WAVE) {
                 BlastNode node = PENDING_BLASTS.pollFirst();
                 processed++;
-                executeSingleBlast(level, node);
+                executeSingleBlast(node.level(), node);
             }
         } finally {
-            PENDING_BLASTS.clear();
+            // 若达到单波上限或异常中断，清除未执行节点的引爆中标记，防止宿主生物永久卡死
+            while (!PENDING_BLASTS.isEmpty()) {
+                BlastNode remaining = PENDING_BLASTS.pollFirst();
+                if (remaining != null && remaining.directHost() != null) {
+                    remaining.directHost().getPersistentData().remove(TAG_BANDAGE_DETONATING);
+                }
+            }
             drainingBlasts = false;
         }
     }
@@ -149,7 +155,9 @@ public final class ExplosiveBandageHandler {
                     }
                     int chainedMobStacks = consumeMobBandages(target);
                     if (chainedMobStacks > 0) {
+                        ServerLevel targetLevel = target.level() instanceof ServerLevel tsl ? tsl : level;
                         PENDING_BLASTS.addLast(new BlastNode(
+                                targetLevel,
                                 target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
                                 chainedMobStacks, igniter, target));
                     }
@@ -161,7 +169,9 @@ public final class ExplosiveBandageHandler {
             for (ExplosiveBandageEntity bandage : nearbyBlockBandages) {
                 int chainedStacks = bandage.consumeForDetonation();
                 if (chainedStacks > 0) {
+                    ServerLevel bandageLevel = bandage.level() instanceof ServerLevel bsl ? bsl : level;
                     PENDING_BLASTS.addLast(new BlastNode(
+                            bandageLevel,
                             bandage.getX(), bandage.getY() + ExplosiveBandageEntity.HALF_HEIGHT, bandage.getZ(),
                             chainedStacks, igniter, null));
                 }

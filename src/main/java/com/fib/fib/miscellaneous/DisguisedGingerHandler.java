@@ -17,6 +17,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -72,6 +73,13 @@ public final class DisguisedGingerHandler {
     public static void onStopUsingItem(LivingEntityUseItemEvent.Stop event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             PRE_EAT_FOOD_STATE.remove(sp.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() != null) {
+            PRE_EAT_FOOD_STATE.remove(event.getEntity().getUUID());
         }
     }
 
